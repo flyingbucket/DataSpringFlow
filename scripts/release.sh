@@ -53,7 +53,6 @@ podman run --rm \
 "
 
 echo "[Step 2] Collecting artifacts..."
-# 顺便改一下这里的复制路径，直接去我们专属的 target_container 目录拿
 echo "[Step 2] Collecting artifacts..."
 cp "rust/target_container_release/release/dsf" "$DIST_DIR/"
 cp rust/target_container_release/wheels/*.whl "$DIST_DIR/"
