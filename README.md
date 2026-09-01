@@ -1,3 +1,5 @@
+
+
 # DataSpringFlow
 
 DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入式**数据集元数据管理工具。
@@ -40,7 +42,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 - Python: `>=3.9`
 - Linux/Unix 系统（依赖 XDG 目录规范）
-- acl权限控制工具（setfalc,getfacl）
+- acl权限控制工具（setfacl,getfacl）
 
 *若从源码安装则另需rust工具链*
 
