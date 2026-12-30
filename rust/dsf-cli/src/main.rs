@@ -8,7 +8,7 @@ async fn main() -> Result<std::process::ExitCode> {
     let cli = Cli::parse();
     match run(cli).await {
         Ok(()) => Ok(std::process::ExitCode::SUCCESS),
-        Err(e) => match e.downcast::<dsf_cli::cli::VerificationExit>() {
+        Err(e) => match e.downcast::<dsf_cli::cli::CommandExit>() {
             Ok(status) => Ok(status.0.into()),
             Err(e) => Err(e),
         },

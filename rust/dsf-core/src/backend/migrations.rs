@@ -66,11 +66,50 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
      CREATE TRIGGER clear_checkpoints AFTER DELETE ON datasets BEGIN
        DELETE FROM hash_checkpoints WHERE dataset_id=OLD.id;
      END;",
+    // v9: view definitions only. Groups are always computed from metadata.
+    "CREATE TABLE views(
+        name TEXT PRIMARY KEY, definition TEXT NOT NULL, owner TEXT NOT NULL,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {
     Ok(c.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))? as usize)
 }
+pub fn backup_path(db: &std::path::Path, version: usize) -> std::path::PathBuf {
+    let mut file = db.as_os_str().to_owned();
+    file.push(format!(".bak-v{version}"));
+    file.into()
+}
+
+// The caller holds the writer reservation. A separate reader sees the last
+// committed snapshot, including WAL pages, without racing another migration.
+fn backup(tx: &Connection, current: usize) -> BackendResult<()> {
+    let Some(path) = tx.path().filter(|p| !p.is_empty()) else {
+        return Ok(());
+    };
+    if current == 0 && !tx.table_exists(None, "datasets")? {
+        return Ok(());
+    }
+    let db = std::path::Path::new(path);
+    let tmp = tempfile::NamedTempFile::new_in(db.parent().unwrap_or(std::path::Path::new(".")))?;
+    let source = Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    source.backup("main", tmp.path(), None)?;
+    tmp.as_file().sync_all()?;
+    let dest = backup_path(db, current);
+    tmp.persist(&dest).map_err(|e| e.error)?;
+    log::info!("Registry backup saved to {}", dest.display());
+    for v in 0..current {
+        let old = backup_path(db, v);
+        if let Err(e) = std::fs::remove_file(&old)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("Could not remove previous backup {}: {e}", old.display());
+        }
+    }
+    Ok(())
+}
+
 pub fn migrate(c: &mut Connection, readonly: bool) -> BackendResult<usize> {
     let before = version(c)?;
     if before > VERSION {
@@ -86,6 +125,9 @@ pub fn migrate(c: &mut Connection, readonly: bool) -> BackendResult<usize> {
     let current = version(&tx)?;
     if current > VERSION {
         return Err(BackendError::SchemaTooNew { version: current });
+    }
+    if current < VERSION {
+        backup(&tx, current)?;
     }
     for (i, sql) in STEPS.iter().enumerate().skip(current) {
         if i + 1 == 5 {

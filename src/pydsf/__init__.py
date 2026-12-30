@@ -1,4 +1,5 @@
 from .pydsf import (
+    DsfVersionWarning,
     DSFDataset,
     DSFService,
     DataSetVerifyRes,
@@ -12,6 +13,7 @@ from .pydsf import (
 )
 
 __all__ = [
+    "DsfVersionWarning",
     "DatasetStatus",
     "DataSetVerifyRes",
     "MetaData",

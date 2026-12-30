@@ -1,4 +1,5 @@
 mod description;
+mod grouping;
 mod registry;
 pub mod views;
 pub mod web_wrapper;

@@ -2,6 +2,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional
 
+class DsfVersionWarning(UserWarning):
+    """本机全局安装与当前 pydsf 版本不一致。"""
+
 class DatasetStatus:
     """校验状态。使用对象相等比较，避免依赖打印格式。
 
@@ -377,6 +380,110 @@ class DSFService:
         ('raw@v1', 1, 11, 7)
 
         11 是登记时普通文件的字节总数。读取此字段不会扫描目录。"""
+
+    def group(
+        self, group_by: list[str], where: Optional[list[str]] = None,
+        scope: Literal["all", "private", "global"] = "all",
+    ) -> dict[str, Any]:
+        """按元数据临时分组，不保存规则。
+
+        Parameters
+        ----------
+        group_by : list[str]
+            按层级排列的表达式。数组元素或跨月区间可以进入多个分组。
+        where : list[str], optional
+            筛选条件，多个条件同时满足时才纳入。
+        scope : str, optional
+            默认合并两个注册中心，同名登记私有优先。
+
+        Returns
+        -------
+        dict
+            完整分组树。每层的 dataset_count 和 total_bytes 按成员去重。
+
+        Examples
+        --------
+        >>> tree = svc.group(["tag"], where=["extra.source = lab"])
+        >>> tree["groups"]["v1"]["total_bytes"]
+        11
+
+        只有原始登记的来源为 lab，因此结果为 11 字节。"""
+
+    def view_create(
+        self, name: str, group_by: list[str], where: Optional[list[str]] = None,
+        scope: Literal["all", "private", "global"] = "all", description: Optional[str] = None,
+        overwrite: bool = False, target_backend: Optional[BackendAddr] = None,
+    ) -> dict[str, Any]:
+        """校验表达式并保存视图，返回覆盖情况。
+
+        Parameters
+        ----------
+        name : str
+            视图名，与数据集名称规则相同。
+        group_by, where : list[str]
+            分组键和可选的筛选条件。
+        scope : str, optional
+            数据来源。全局定义必须显式指定 global。
+        description : str, optional
+            可读说明。
+        overwrite : bool, optional
+            同名时是否改写定义。
+        target_backend : BackendAddr, optional
+            定义保存位置，默认私有库。全局库需要管理组权限。
+
+        Returns
+        -------
+        dict
+            dataset_count 表示纳入的登记数，missing 按分组键列出缺值数。
+
+        Examples
+        --------
+        >>> svc.view_create("sources", ["extra.source"])["missing"]
+        {'extra.source': 1}
+
+        派生登记没有来源键，查看时归入未设置组。"""
+
+    def view_list(self, target_backend: Optional[BackendAddr] = None) -> list[dict[str, Any]]:
+        """列出可见视图和来源。省略目标时保留两个库的同名定义。
+
+        Examples
+        --------
+        >>> _ = svc.view_create("tags", ["tag"])
+        >>> [(v["name"], v["source"]) for v in svc.view_list()]
+        [('tags', 'private')]
+        """
+
+    def view_show(self, name: str, at: Optional[str] = None, depth: int = 1, members: bool = False) -> dict[str, Any]:
+        """按当前元数据展开视图。重名时私有优先。
+
+        Parameters
+        ----------
+        name : str
+            已保存的视图名。
+        at : str, optional
+            以斜杠分隔的组路径。
+        depth : int, optional
+            展开的层数。0 仅汇总当前组。
+        members : bool, optional
+            是否附加成员 ID。
+
+        Examples
+        --------
+        >>> _ = svc.view_create("tags", ["tag"])
+        >>> svc.view_show("tags", at="v1", members=True)["members"]
+        ['clean@v1', 'raw@v1']
+        """
+
+    def view_delete(self, name: str, target_backend: Optional[BackendAddr] = None) -> None:
+        """删除指定库中的视图定义。默认删除私有定义，保留数据集及其文件。
+
+        Examples
+        --------
+        >>> _ = svc.view_create("tags", ["tag"])
+        >>> svc.view_delete("tags")
+        >>> svc.view_list()
+        []
+        """
 
     def register(
         self,

@@ -9,9 +9,7 @@ use rust_embed::RustEmbed;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use dsf_api::{
-    DatasetMetaDto, GraphQuery, IdQuery, MetaDetailDto, ReferrerDto, api::WebGraphResponse,
-};
+use dsf_api::{DatasetMetaDto, IdQuery, MetaDetailDto, ReferrerDto, api::WebGraphResponse};
 use dsf_core::service::DSFService;
 
 use crate::description;
@@ -54,6 +52,9 @@ pub async fn run_server(
 
     let app = Router::new()
         .route("/", get(index_ui_handler))
+        .route("/views", get(|| async { crate::grouping::Page }))
+        .route("/api/views", get(crate::grouping::list))
+        .route("/api/view", get(crate::grouping::show))
         .route("/graph", get(graph_ui_handler))
         .route("/workspace", get(workspace_ui_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))
@@ -128,16 +129,26 @@ async fn workspace_ui_handler(
     Ok(DatasetWorkspaceView {
         datasets,
         active_id,
+        global: params.get("global").is_some_and(|s| s == "true"),
     })
 }
 
 /// Direct dependencies are already present in the metadata, including missing IDs.
+#[derive(serde::Deserialize)]
+struct ScopedQuery {
+    #[serde(alias = "root_id")]
+    id: String,
+    #[serde(default)]
+    global: bool,
+}
+
 async fn detailed_panel_ui_handler(
     axum::Extension(policy): axum::Extension<VerifyPolicy>,
-    Query(query): Query<IdQuery>,
+    Query(query): Query<ScopedQuery>,
     State(service): State<Arc<DSFService>>,
 ) -> impl IntoResponse {
-    match service.query_meta(&query.id, None) {
+    let target = query.global.then(|| service.global_addr()).transpose();
+    match target.and_then(|addr| service.query_meta(&query.id, addr.as_ref())) {
         Ok(rows) => match rows.into_iter().next() {
             Some(row) => {
                 let detail: MetaDetailDto = row.1.into();
@@ -150,6 +161,7 @@ async fn detailed_panel_ui_handler(
                 .unwrap_or(Err("Could not load the description."));
                 DetailedPanelView {
                     allow_full_verify: policy.full,
+                    global: query.global,
                     detail,
                     description,
                 }
@@ -219,15 +231,13 @@ async fn list_all_metadata_handler(State(service): State<Arc<DSFService>>) -> im
 
 /// 接口 B：查询指定依赖拓扑子图
 async fn dependency_graph_handler(
-    Query(query): Query<GraphQuery>,
+    Query(query): Query<ScopedQuery>,
     State(service): State<Arc<DSFService>>,
 ) -> impl IntoResponse {
-    log::debug!(
-        "[DAG_API] Received request for root_id: '{}'",
-        query.root_id
-    );
+    log::debug!("[DAG_API] Received request for root_id: '{}'", query.id);
     let start_instant = std::time::Instant::now();
-    match service.query_dependency_graph(&query.root_id, None) {
+    let target = query.global.then(|| service.global_addr()).transpose();
+    match target.and_then(|addr| service.saved_graph(&query.id, addr.as_ref())) {
         Ok(dataset_graph) => {
             let db_elapsed = start_instant.elapsed();
 
@@ -247,14 +257,14 @@ async fn dependency_graph_handler(
         Err(e) => {
             log::error!(
                 "[DAG_API] Failed to build DAG for '{}' after {:?}: {:?}",
-                query.root_id,
+                query.id,
                 start_instant.elapsed(),
                 e
             );
             (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
-                    "error": format!("Failed to build DAG for '{}': {e}", query.root_id)
+                    "error": format!("Failed to build DAG for '{}': {e}", query.id)
                 })),
             )
                 .into_response()
@@ -328,6 +338,8 @@ async fn check_referenced_handler(
 
 #[derive(serde::Deserialize)]
 struct VerifyQuery {
+    #[serde(default)]
+    global: bool,
     id: String,
     mode: Option<dsf_core::merkle::VerifyMode>,
 }
@@ -360,7 +372,11 @@ async fn verify_handler(
         service.verify_deep_with(
             &query.id,
             true,
-            None,
+            query
+                .global
+                .then(|| service.global_addr())
+                .transpose()?
+                .as_ref(),
             dsf_core::merkle::HashOptions {
                 mode,
                 ..Default::default()
@@ -421,6 +437,7 @@ mod tests {
             verify_handler(
                 axum::Extension(policy.clone()),
                 Query(VerifyQuery {
+                    global: false,
                     id: "data@v1".into(),
                     mode,
                 }),

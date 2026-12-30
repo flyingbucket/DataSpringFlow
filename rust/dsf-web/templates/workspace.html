@@ -30,7 +30,7 @@
     </aside>
     <section id="detailed-panel" hx-history="false">
         {% if let Some(id) = active_id %}
-        <div hx-get="/ui/panel?id={{ id|urlencode_strict }}" hx-trigger="load" hx-target="#detailed-panel" hx-sync="#detailed-panel:replace">
+        <div hx-get="/ui/panel?id={{ id|urlencode_strict }}&amp;global={{ global }}" hx-trigger="load" hx-target="#detailed-panel" hx-sync="#detailed-panel:replace">
             <p aria-busy="true" class="empty">Loading dataset details…</p>
         </div>
         {% else %}

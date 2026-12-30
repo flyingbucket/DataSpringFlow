@@ -73,7 +73,7 @@ fn denied(msg: impl Into<String>) -> DsfError {
     }
 }
 
-fn require_admin(groups: &Groups) -> Result<()> {
+pub(super) fn require_admin(groups: &Groups) -> Result<()> {
     let output = Command::new("id").arg("-Gn").output()?;
     if !output.status.success()
         || !String::from_utf8_lossy(&output.stdout)
@@ -81,7 +81,7 @@ fn require_admin(groups: &Groups) -> Result<()> {
             .any(|g| g == groups.admin)
     {
         return Err(denied(format!(
-            "promote requires membership in global admin group {}",
+            "operation requires membership in global admin group {}",
             groups.admin
         )));
     }

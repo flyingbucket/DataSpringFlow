@@ -1,10 +1,14 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v8 · Merkle v2 · DataSpringFlow v0.3.1**
+**SQLite Schema v9 · Merkle v2 · DSF v0.4.0**
 
 已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 8 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 9 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+
+## views · 聚合视图定义
+
+v9 只新增 `views` 表。`name` 为文本主键，`owner` 记录创建者，`created_at` 和 `updated_at` 使用 UTC Unix 秒。`definition` 保存 JSON 格式的[视图规则](views.md)，其中 `version` 表示规则语法版本，当前为 1。数据库不保存展开的成员树。
 
 ## 三张基线表如何关联
 
@@ -99,7 +103,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(8,)
+(9,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """

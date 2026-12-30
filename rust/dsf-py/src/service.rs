@@ -62,8 +62,10 @@ use std::path::PathBuf;
 
 use super::core::{PyDataSetBusyStatus, PyDataSetVerifyRes};
 use super::router::{PyBackendAddr, PyScopedId, PyScopedMetaData, ToPyVec};
-use dsf_core::backend::build_backend_auto;
+use dsf_core::backend::{VersionCheck, build_configured, effective_config, global_version};
+pyo3::create_exception!(pydsf, DsfVersionWarning, PyUserWarning);
 use dsf_core::service::{DSFService, RegisterOptions};
+use dsf_core::view::{Definition, Selection, path};
 
 /// Python binding for DSFService
 #[pyclass(name = "DSFService")]
@@ -75,12 +77,120 @@ pub struct PyDSFService {
 impl PyDSFService {
     /// Initializes the service by automatically detecting and building the backend.
     #[new]
-    pub fn new() -> PyResult<Self> {
-        let backend = build_backend_auto().map_err(error)?;
+    pub fn new(py: Python<'_>) -> PyResult<Self> {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static WARNED: AtomicBool = AtomicBool::new(false);
+        let config = effective_config().map_err(error)?;
+        if !WARNED.load(Ordering::Relaxed)
+            && let VersionCheck::Mismatch { local, global } = global_version(&config)
+        {
+            let message = format!(
+                "pydsf {local} 与本机全局安装的 dsf {global} 版本不一致。更新命令为 python -m pip install /var/lib/dataspringflow/py/dataspringflow-{global}-*.whl"
+            );
+            py.import("warnings")?
+                .call_method1("warn", (message, py.get_type::<DsfVersionWarning>(), 2))?;
+            WARNED.store(true, Ordering::Relaxed);
+        }
+        let backend = build_configured(config).map_err(error)?;
 
         Ok(PyDSFService {
             inner: DSFService::new(backend),
         })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature=(name,group_by,r#where=None,scope="all",description=None,overwrite=false,target_backend=None))]
+    fn view_create(
+        &self,
+        py: Python<'_>,
+        name: String,
+        group_by: Vec<String>,
+        r#where: Option<Vec<String>>,
+        scope: &str,
+        description: Option<String>,
+        overwrite: bool,
+        target_backend: Option<PyBackendAddr>,
+    ) -> PyResult<Py<PyAny>> {
+        let def = Definition::new(
+            name,
+            group_by,
+            r#where.unwrap_or_default(),
+            scope.parse().map_err(error)?,
+            description,
+        );
+        let report = py
+            .detach(|| {
+                self.inner
+                    .view_create(&def, overwrite, target_backend.as_ref().map(|a| &a.inner))
+            })
+            .map_err(error)?;
+        json_object(py, &report)
+    }
+    #[pyo3(signature=(target_backend=None))]
+    fn view_list(
+        &self,
+        py: Python<'_>,
+        target_backend: Option<PyBackendAddr>,
+    ) -> PyResult<Py<PyAny>> {
+        json_object(
+            py,
+            &self
+                .inner
+                .view_list(target_backend.as_ref().map(|a| &a.inner))
+                .map_err(error)?,
+        )
+    }
+    #[pyo3(signature=(name,at=None,depth=1,members=false))]
+    fn view_show(
+        &self,
+        py: Python<'_>,
+        name: &str,
+        at: Option<&str>,
+        depth: usize,
+        members: bool,
+    ) -> PyResult<Py<PyAny>> {
+        let at = path(at);
+        let tree = py
+            .detach(|| {
+                self.inner.view_show(
+                    name,
+                    false,
+                    Selection {
+                        at: &at,
+                        depth: Some(depth),
+                        members,
+                        prefix: None,
+                    },
+                )
+            })
+            .map_err(error)?;
+        json_object(py, &tree)
+    }
+    #[pyo3(signature=(name,target_backend=None))]
+    fn view_delete(&self, name: &str, target_backend: Option<PyBackendAddr>) -> PyResult<()> {
+        self.inner
+            .view_delete(name, target_backend.as_ref().map(|a| &a.inner))
+            .map_err(error)
+    }
+    #[pyo3(signature=(group_by,r#where=None,scope="all"))]
+    fn group(
+        &self,
+        py: Python<'_>,
+        group_by: Vec<String>,
+        r#where: Option<Vec<String>>,
+        scope: &str,
+    ) -> PyResult<Py<PyAny>> {
+        let def = Definition::new(
+            "preview".into(),
+            group_by,
+            r#where.unwrap_or_default(),
+            scope.parse().map_err(error)?,
+            None,
+        );
+        let tree = py
+            .detach(|| self.inner.group(&def, Selection::default()))
+            .map_err(error)?;
+        json_object(py, &tree)
     }
 
     /// Query metadata for a specific dataset ID (e.g., "imagenet@v1.0")

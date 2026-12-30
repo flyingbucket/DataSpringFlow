@@ -142,6 +142,35 @@ impl SqliteBackend {
         Ok(backend)
     }
 
+    // Aggregation does not need file rows, script data or a per-dataset
+    // dependency subquery. Keep the projection local to view evaluation.
+    pub(crate) fn view_metadata(&self) -> BackendResult<Vec<MetaData>> {
+        let c = self.conn()?;
+        let mut stmt = c.prepare(
+            "SELECT name,tag,path,owner,extra_json,file_count,total_bytes,
+            created_at,updated_at,last_verified_at,last_verify_status FROM datasets",
+        )?;
+        let mut cursor = stmt.query([])?;
+        let mut result = Vec::new();
+        while let Some(r) = cursor.next()? {
+            result.push(MetaData {
+                name: r.get(0)?,
+                tag: r.get(1)?,
+                path: r.get::<_, String>(2)?.into(),
+                owner: r.get(3)?,
+                extra: serde_json::from_str(&r.get::<_, String>(4)?)?,
+                file_count: r.get(5)?,
+                total_bytes: r.get(6)?,
+                created_at: r.get(7)?,
+                updated_at: r.get(8)?,
+                last_verified_at: r.get(9)?,
+                last_verify_status: r.get(10)?,
+                ..Default::default()
+            });
+        }
+        Ok(result)
+    }
+
     fn conn(&self) -> BackendResult<PooledConnection<SqliteConnectionManager>> {
         let conn = self
             .pool
@@ -431,7 +460,74 @@ impl SqliteBackend {
         Ok(())
     }
 }
+use crate::view::{Definition, SavedView};
+fn view_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SavedView> {
+    let name: String = row.get(0)?;
+    let mut definition: Definition =
+        serde_json::from_str(&row.get::<_, String>(1)?).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, Box::new(e))
+        })?;
+    definition.name = name;
+    Ok(SavedView {
+        definition,
+        owner: row.get(2)?,
+        created_at: row.get(3)?,
+        updated_at: row.get(4)?,
+        source: String::new(),
+    })
+}
 impl DatasetBackend for SqliteBackend {
+    fn save_view(&self, def: &Definition, overwrite: bool) -> BackendResult<()> {
+        let t = crate::utils::now();
+        let count = self.writable()?.execute(
+            "INSERT INTO views(name,definition,owner,created_at,updated_at)
+            VALUES (?1,?2,?3,?4,?4) ON CONFLICT(name) DO UPDATE SET
+            definition=excluded.definition,updated_at=excluded.updated_at WHERE ?5",
+            params![
+                def.name,
+                serde_json::to_string(def)?,
+                crate::utils::get_username()?,
+                t,
+                overwrite
+            ],
+        )?;
+        if count == 0 {
+            return Err(BackendError::Io {
+                source: io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!("View already exists: {}", def.name),
+                ),
+            });
+        }
+        Ok(())
+    }
+    fn get_view(&self, name: &str) -> BackendResult<Option<SavedView>> {
+        Ok(self
+            .conn()?
+            .query_row(
+                "SELECT name,definition,owner,created_at,updated_at FROM views WHERE name=?",
+                [name],
+                view_row,
+            )
+            .optional()?)
+    }
+    fn list_views(&self) -> BackendResult<Vec<SavedView>> {
+        Ok(self
+            .conn()?
+            .prepare("SELECT name,definition,owner,created_at,updated_at FROM views ORDER BY name")?
+            .query_map([], view_row)?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+    fn delete_view(&self, name: &str) -> BackendResult<()> {
+        if self
+            .writable()?
+            .execute("DELETE FROM views WHERE name=?", [name])?
+            == 0
+        {
+            return Err(crate::view::missing(name));
+        }
+        Ok(())
+    }
     fn db_path(&self) -> BackendResult<&Path> {
         Ok(&self.cfg.db_path)
     }

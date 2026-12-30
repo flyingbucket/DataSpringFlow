@@ -1,5 +1,23 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
+
+NO_INIT=0
+if [[ "${1:-}" == --no-init ]]; then
+  NO_INIT=1
+  shift
+  [[ $# -eq 0 ]] || { echo "Unexpected options after --no-init" >&2; exit 2; }
+fi
+
+# A rename on the destination filesystem leaves running executables intact.
+atomic_install() (
+  set -e
+  local tmp
+  tmp=$(mktemp -- "${2}.tmp.XXXXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
+  cat -- "$1" > "$tmp"
+  chmod "$3" "$tmp"
+  mv -fT -- "$tmp" "$2"
+)
 
 echo "========================================="
 echo "    DataSpringFlow (DSF) Setup Wizard"
@@ -22,7 +40,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 MATCH=$(grep -a -n '^__ARCHIVE_BELOW__$' "$0" | cut -d ':' -f 1)
 PAYLOAD_LINE=$((MATCH + 1))
 
-tail -n +"${PAYLOAD_LINE}" "$0" | tar -xzf - -C "$TMP_DIR"
+tail -n +"${PAYLOAD_LINE}" "$0" | tar --no-same-owner -xzf - -C "$TMP_DIR"
 
 #  Execute differential installation logic based on the mode
 if [ "$IS_SUDO" -eq 1 ]; then
@@ -32,16 +50,21 @@ if [ "$IS_SUDO" -eq 1 ]; then
   PY_DIR="${DATA_DIR}/py"
 
   echo "--> 1. Copying binary file to system path..."
-  cp "${TMP_DIR}/dsf" "$BIN_DEST"
-  chmod +x "$BIN_DEST"
+  atomic_install "$TMP_DIR/dsf" "$BIN_DEST" 0755
 
-  echo "--> 2. Executing global service initialization (sudo dsf init --global)..."
+  echo "--> 2. Preparing global installation..."
   # Invoke your Rust CLI to establish global directories and internal database
-  "$BIN_DEST" init --global "$@"
+  if (( ! NO_INIT )); then "$BIN_DEST" init --global "$@"; fi
 
   echo "--> 3. Deploying and sharing global Python Wheel packages..."
   mkdir -p "$PY_DIR"
-  cp ${TMP_DIR}/*.whl "$PY_DIR/"
+  for wheel in "$TMP_DIR"/*.whl; do
+    atomic_install "$wheel" "$PY_DIR/$(basename "$wheel")" 0644
+  done
+
+  version=$("$BIN_DEST" --version)
+  printf '%s\n' "${version#dsf }" > "$TMP_DIR/VERSION"
+  atomic_install "$TMP_DIR/VERSION" "$DATA_DIR/VERSION" 0644
 
   # Preserve the registry's setgid bit, reader restrictions and inherited ACLs.
 
@@ -52,7 +75,7 @@ if [ "$IS_SUDO" -eq 1 ]; then
   echo "• Administrator CLI Path: $BIN_DEST"
   echo "• Shared Wheel Repository: $PY_DIR"
   echo "• User offline local installation command:"
-  echo "  pip install ${PY_DIR}/dataspringflow-*.whl"
+  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
 
 else
   #  Personal User Installation
@@ -65,8 +88,7 @@ else
 
   echo "--> 1. Copying binary file to user-level path..."
   mkdir -p "$USER_BIN_DIR"
-  cp "${TMP_DIR}/dsf" "$BIN_DEST"
-  chmod +x "$BIN_DEST"
+  atomic_install "$TMP_DIR/dsf" "$BIN_DEST" 0755
 
   # Prompt normal user to check their PATH environment variable
   if [[ ":$PATH:" != *":$USER_BIN_DIR:"* ]]; then
@@ -74,13 +96,15 @@ else
     echo "         Please append it to your ~/.bashrc or ~/.config/fish/config.fish later."
   fi
 
-  echo "--> 2. Executing user-level service initialization (dsf init)..."
+  echo "--> 2. Preparing user installation..."
   # Invoke your Rust CLI to establish private configuration and database based on ProjectDirs
-  "$BIN_DEST" init
+  if (( ! NO_INIT )); then "$BIN_DEST" init; fi
 
   echo "--> 3. Deploying private Python Wheel packages..."
   mkdir -p "$PY_DIR"
-  cp ${TMP_DIR}/*.whl "$PY_DIR/"
+  for wheel in "$TMP_DIR"/*.whl; do
+    atomic_install "$wheel" "$PY_DIR/$(basename "$wheel")" 0644
+  done
   # dsf init handles private permissions and any explicitly enabled audit ACL.
 
   echo ""
@@ -90,7 +114,7 @@ else
   echo "• Personal CLI Path: $BIN_DEST"
   echo "• Local Wheel Backup Path: $PY_DIR"
   echo "• Offline local installation command:"
-  echo "  pip install ${PY_DIR}/dataspringflow-*.whl"
+  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
 fi
 
 exit 0

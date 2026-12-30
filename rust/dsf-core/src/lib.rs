@@ -6,4 +6,5 @@ pub mod dag;
 pub mod merkle;
 pub mod service;
 pub mod utils;
+pub mod view;
 pub use backend::DsfError;

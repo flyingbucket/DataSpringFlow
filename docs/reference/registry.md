@@ -11,3 +11,17 @@
 ::: pydsf.DSFService.query_meta
 
 ::: pydsf.DSFService.list_all_metadata
+
+## 聚合视图
+
+[分组规则与完整示例](../views.md)
+
+::: pydsf.DSFService.group
+
+::: pydsf.DSFService.view_create
+
+::: pydsf.DSFService.view_list
+
+::: pydsf.DSFService.view_show
+
+::: pydsf.DSFService.view_delete

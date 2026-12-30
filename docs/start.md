@@ -7,7 +7,7 @@
 
 ## 可选方式 · 从源码构建
 
-使用预编译包可直接跳至第 1 节。若要从源码构建，请在 [v0.3.1 源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.1)根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
+使用预编译包可直接跳至第 1 节。若要从源码构建，请在 [v0.4.0 源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.4.0)根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
 
 ```bash
 python3 -m venv .venv
@@ -24,11 +24,12 @@ python -c 'from pydsf import FileRow; print(hasattr(FileRow, "sha256"))'
 
 ## 1. 安装 CLI 与 Python 包
 
-预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.3.1 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1) 下载安装脚本和 `SHA256SUMS`，在同一目录用普通用户执行。
+预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.4.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.0) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。请通过可信渠道核对[发布公钥](https://github.com/flyingbucket/DataSpringFlow/blob/v0.4.0/scripts/release.pub)。安装 minisign 后，在同一目录用普通用户执行。
 
 ```bash
-sha256sum -c SHA256SUMS
-bash dsf_installer_manylinux_2_28_x86_64.sh
+minisign -Vm SHA256SUMS -P RWQ8fPnNN37L9pKdvVSwaLOH3AsKovB5Qry3r5PCb9BtMLZryOiQtpVE && \
+  sha256sum -c SHA256SUMS && \
+  bash dsf_installer_manylinux_2_28_x86_64.sh
 export PATH="$HOME/.local/bin:$PATH"
 dsf --version
 ```
@@ -37,7 +38,7 @@ dsf --version
 
 ```text
 dsf_installer_manylinux_2_28_x86_64.sh: OK
-dsf 0.3.1
+dsf 0.4.0
 ```
 
 安装器已运行 `dsf init`。若管理员已经安装 CLI，普通用户先运行一次 `dsf init`，并把下一段的 `wheel_dir` 改为 `/var/lib/dataspringflow/py`。在受限环境中需先取得读者权限。
@@ -46,11 +47,11 @@ dsf 0.3.1
 python3 -m venv .venv
 source .venv/bin/activate
 wheel_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py"
-python -m pip install --no-index "$wheel_dir"/dataspringflow-0.3.1-*.whl
+python -m pip install --no-index "$wheel_dir"/dataspringflow-0.4.0-*.whl
 python -c 'from importlib.metadata import version; print(version("dataspringflow"))'
 ```
 
-最后一行应输出 `0.3.1`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
+最后一行应输出 `0.4.0`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
 
 ## 2. 登记一个最小目录
 

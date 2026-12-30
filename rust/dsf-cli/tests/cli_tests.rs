@@ -109,7 +109,7 @@ fn archive_commands_round_trip_and_compare_offline() {
         .arg("migrate")
         .assert()
         .success()
-        .stdout(predicate::str::contains("v0 -> v8"));
+        .stdout(predicate::str::contains("v0 -> v9"));
     let register = |name: &str, sha256: bool| {
         let mut cmd = cli();
         cmd.arg("register");

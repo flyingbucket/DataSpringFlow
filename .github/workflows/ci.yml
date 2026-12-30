@@ -1,0 +1,50 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare toolchains
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          python3 -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          echo "$PWD/rust/target/debug" >> "$GITHUB_PATH"
+          .venv/bin/pip install 'maturin>=1.5,<2' -r requirements-docs.txt
+      - name: Rust workspace and CLI
+        working-directory: rust
+        run: |
+          cargo fmt --all -- --check
+          cargo test --locked --workspace
+          cargo check --locked -p dsf-cli --no-default-features
+          cargo build --locked --bin dsf
+      - name: Web graph
+        run: node --test rust/dsf-web/tests/graph.test.mjs
+      - name: Build and test the Python wheel
+        run: |
+          maturin build --locked -i python --out wheels
+          python -m pip install --no-index wheels/*.whl
+          test "$(dsf --version)" = "dsf $(python -c 'from importlib.metadata import version; print(version("dataspringflow"))')"
+          python -m unittest discover -s tests
+      - name: Check examples and build the manual
+        run: |
+          python scripts/check_docs.py
+          cargo doc --manifest-path rust/Cargo.toml --workspace --no-deps --locked
+          mkdocs build --strict

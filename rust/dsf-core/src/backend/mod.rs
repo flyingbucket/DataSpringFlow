@@ -26,7 +26,20 @@ pub enum WriteMode<'a> {
     Overwrite,
     Update(&'a MetaData),
 }
+use crate::view::{Definition, SavedView};
 pub trait DatasetBackend {
+    fn save_view(&self, _: &Definition, _: bool) -> BackendResult<()> {
+        Err(unsupported())
+    }
+    fn get_view(&self, _: &str) -> BackendResult<Option<SavedView>> {
+        Err(unsupported())
+    }
+    fn list_views(&self) -> BackendResult<Vec<SavedView>> {
+        Err(unsupported())
+    }
+    fn delete_view(&self, _: &str) -> BackendResult<()> {
+        Err(unsupported())
+    }
     fn db_path(&self) -> BackendResult<&Path> {
         Err(unsupported())
     }
@@ -248,7 +261,51 @@ pub fn effective_config() -> BackendResult<AppConfig> {
 }
 pub fn build_backend_auto() -> BackendResult<StackedBackend> {
     let cfg = effective_config()?;
+    build_configured(cfg)
+}
+
+pub fn build_configured(cfg: AppConfig) -> BackendResult<StackedBackend> {
     let mut stack = StackedBackend::new(cfg.backend)?;
     stack.jobs = cfg.hash.max_parallel_files;
     Ok(stack)
+}
+
+#[derive(Debug, PartialEq)]
+pub enum VersionCheck {
+    Unknown,
+    Match,
+    Mismatch { local: &'static str, global: String },
+}
+
+pub fn global_version(cfg: &AppConfig) -> VersionCheck {
+    if !cfg
+        .backend
+        .global_repos
+        .iter()
+        .any(|r| matches!(r, GlobalBackendAddr::Sqlite { .. }))
+    {
+        return VersionCheck::Unknown;
+    }
+    let path = Path::new("/var/lib/dataspringflow/VERSION");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return VersionCheck::Unknown;
+    };
+    let global = text.trim();
+    if global.is_empty()
+        || global.len() > 100
+        || !global
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b".-+".contains(&c))
+    {
+        return VersionCheck::Unknown;
+    }
+    let local = env!("CARGO_PKG_VERSION");
+    if global == local {
+        VersionCheck::Match
+    } else {
+        VersionCheck::Mismatch {
+            local,
+            global: global.into(),
+        }
+    }
 }

@@ -26,6 +26,10 @@ fn pydsf(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBackendAddr>()?;
 
     // Register Service classes
+    m.add(
+        "DsfVersionWarning",
+        _py.get_type::<service::DsfVersionWarning>(),
+    )?;
     m.add_class::<PyDSFService>()?;
 
     Ok(())
