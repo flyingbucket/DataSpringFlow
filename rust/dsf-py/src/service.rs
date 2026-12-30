@@ -95,7 +95,7 @@ impl PyDSFService {
     }
 
     /// Register a new dataset with full options
-    #[pyo3(signature = (name, tag, path, script_path, owner_nickname=None,dependencies=None, description_path=None, target_backend=None,force_heal=false,overwrite=false,deps_check="full",script_commit=None,extra=None,jobs=None,progress=None))]
+    #[pyo3(signature = (name, tag, path, script_path, owner_nickname=None,dependencies=None, description_path=None, target_backend=None,force_heal=false,overwrite=false,deps_check="full",script_commit=None,extra=None,jobs=None,progress=None,sha256=false))]
     #[allow(clippy::too_many_arguments)]
     pub fn register(
         &self,
@@ -115,6 +115,7 @@ impl PyDSFService {
         extra: Option<&Bound<'_, pyo3::types::PyDict>>,
         jobs: Option<usize>,
         progress: Option<Py<PyAny>>,
+        sha256: bool,
     ) -> PyResult<()> {
         let opts = RegisterOptions {
             name,
@@ -126,6 +127,7 @@ impl PyDSFService {
             dependencies: dependencies.unwrap_or_default(),
             force_heal,
             overwrite,
+            sha256,
             deps_check: deps_check.parse().map_err(error)?,
             script_commit,
             extra: extra

@@ -75,6 +75,55 @@ fn quick_reuses_old_entries_but_full_reads_every_byte() {
 }
 
 #[test]
+fn sha256_tracks_only_regular_files_without_changing_merkle() {
+    let root = tempdir().unwrap();
+    let (svc, mut opts, cfg) = setup(root.path());
+    fs::create_dir(opts.path.join("dir")).unwrap();
+    fs::write(opts.path.join("dir/empty"), b"").unwrap();
+    std::os::unix::fs::symlink("a", opts.path.join("link")).unwrap();
+    svc.register(opts.clone(), None).unwrap();
+    let meta = || svc.query_meta(ID, None).unwrap().remove(0).1;
+    let baseline = meta();
+    assert!(!baseline.sha256_enabled);
+    assert!(
+        svc.list_files(ID, None)
+            .unwrap()
+            .iter()
+            .all(|r| r.sha256.is_none())
+    );
+
+    opts.sha256 = true;
+    opts.overwrite = true;
+    svc.register(opts.clone(), None).unwrap();
+    assert_eq!(meta().hash, baseline.hash);
+    assert!(meta().sha256_enabled);
+    let rows = svc.list_files(ID, None).unwrap();
+    assert_eq!(rows.len(), 4);
+    for row in &rows {
+        let digest = row.sha256.map(dsf_core::utils::hashres_to_hex);
+        match row.rel_path.to_str().unwrap() {
+            "a" => assert_eq!(
+                digest.as_deref(),
+                Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            ),
+            "dir/empty" => assert_eq!(
+                digest.as_deref(),
+                Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+            ),
+            "dir" | "link" => assert_eq!(digest, None),
+            other => panic!("Unexpected entry {other}"),
+        }
+    }
+
+    let conn = rusqlite::Connection::open(cfg.db_path).unwrap();
+    conn.execute_batch("CREATE TRIGGER reject BEFORE INSERT ON files BEGIN SELECT RAISE(ABORT,'write rejected'); END;").unwrap();
+    opts.sha256 = false;
+    assert!(svc.register(opts, None).is_err());
+    assert!(meta().sha256_enabled);
+    assert_eq!(svc.list_files(ID, None).unwrap(), rows);
+}
+
+#[test]
 fn failed_replacement_preserves_hash_files_and_metadata() {
     let root = tempdir().unwrap();
     let (svc, opts, cfg) = setup(root.path());
@@ -201,6 +250,7 @@ fn million_file_transaction() {
             mtime_ns: 0,
             entry_type: EntryType::File,
             content_hash: [0; 32],
+            sha256: None,
             extra: Extra::new(),
         })
         .collect();

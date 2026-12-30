@@ -1,8 +1,10 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v6 · Merkle v2 · DataSpringFlow v0.3.0**
+**SQLite Schema v7 · Merkle v2 · DataSpringFlow 开发版**
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 6 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+已发布的 v0.3.0 使用 Schema v6。开发版新增下方两个 SHA-256 字段。请先阅读[升级说明](upgrade.md)。
+
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 7 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
 
 ## 三张表如何关联
 
@@ -36,6 +38,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | --- | --- | --- |
 | `hash` | TEXT | 登记基线的 64 位十六进制根摘要。校验失败不会覆盖它 |
 | `merkle_version` | INTEGER | 1 表示待重算，当前规则为 2 |
+| `sha256_enabled` | INTEGER | 0 关闭、1 开启。控制登记和更新基线时是否同步计算普通文件 SHA-256，原有记录默认 0 |
 | `file_count` | INTEGER? | 普通文件数。空目录为 0，未知为 NULL |
 | `total_bytes` | INTEGER? | 普通文件的逻辑字节数总和，不代表磁盘实际分配空间 |
 | `created_at` | INTEGER? | 最初登记的 UTC Unix 秒，覆盖时保留，旧登记可能未知 |
@@ -66,6 +69,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | `size` | INTEGER | 字节数，目录为 0；符号链接使用目标信息 |
 | `mtime_ns` | INTEGER | UTC Unix **纳秒**。不要直接当成秒时间戳 |
 | `content_hash` | BLOB | 32 字节原始摘要，Python 返回 64 位十六进制字符串 |
+| `sha256` | BLOB? | [普通文件的实测 SHA-256](manifests.md#sha256)，32 字节。`row.sha256` 为 64 个小写十六进制字符或 `None`，不参与 Merkle 根计算 |
 | `extra_json` | TEXT? | 文件扩展对象，缺省读为 `row.extra == {}` |
 
 `COUNT(*)` 统计所有行，可能大于 `file_count`。只核对普通文件时需限制 `entry_type = 0`。子路径可以包含非 UTF-8 字节。文本报告对无法解码的路径以 `%XX` 显示每个字节；写回扩展信息优先直接使用 `FileRow.rel_path`。
@@ -87,7 +91,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(6,)
+(7,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """

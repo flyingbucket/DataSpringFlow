@@ -1,3 +1,4 @@
+import hashlib
 import os
 import tempfile
 import unittest
@@ -17,6 +18,48 @@ class ArchiveTests(unittest.TestCase):
         self.a.write_bytes(b"abc")
         os.utime(self.a, (100, 100))
         self.args = ("data", "v1", tmp.name, str(self.a))
+
+    def test_sha256_single_pass_and_updates(self):
+        # Cross the Rust read buffer boundary and include an incomplete final chunk.
+        payload = b"abcd" * (4 * 1024 * 1024) + b"end"
+        self.a.write_bytes(payload)
+        os.utime(self.a, (100, 100))
+        events = []
+        self.svc.register("data", "v1", str(self.a), str(self.data), sha256=True,
+                          progress=events.append)
+        self.assertEqual(events[-1]["bytes_read"], len(payload))
+        self.assertEqual(events[-1]["completed_files"], 1)
+        self.assertTrue(self.svc.query_meta("data@v1")[0].metadata.sha256_enabled)
+
+        def row():
+            item, = self.svc.list_files("data@v1")
+            return item
+
+        self.assertEqual(row().rel_path, Path("."))
+        expected = hashlib.sha256(payload).hexdigest()
+        self.assertEqual(row().sha256, expected)
+        self.svc.set_file_extra("data@v1", [{"path": ".", "extra": {"sha256": "vendor"}}])
+        self.svc.update_merkle("data@v1", mode="quick", progress=events.append)
+        self.assertEqual(events[-1]["bytes_read"], 0)
+        self.assertEqual(row().sha256, expected)
+        self.a.write_bytes(b"new")
+        self.assertEqual(self.svc.verify_self("data@v1").status, DatasetStatus.Broken)
+        self.assertEqual(row().sha256, expected)
+        self.svc.update_merkle("data@v1", mode="quick", progress=events.append)
+        self.assertEqual(events[-1]["bytes_read"], 3)
+        self.assertEqual(row().sha256, hashlib.sha256(b"new").hexdigest())
+        self.assertEqual(row().extra, {"sha256": "vendor"})
+        self.svc.register(*self.args, overwrite=True)
+        self.assertFalse(self.svc.query_meta("data@v1")[0].metadata.sha256_enabled)
+        self.assertIsNone(row().sha256)
+
+    def test_sha256_survives_empty_dataset(self):
+        self.a.unlink()
+        self.svc.register("empty", "v1", str(self.data), str(self.data), sha256=True)
+        self.a.write_bytes(b"hello")
+        self.svc.update_merkle("empty@v1")
+        item, = self.svc.list_files("empty@v1")
+        self.assertEqual(item.sha256, hashlib.sha256(b"hello").hexdigest())
 
     def test_metadata_files_progress_and_diff(self):
         events = []

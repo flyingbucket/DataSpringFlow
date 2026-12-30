@@ -109,10 +109,14 @@ fn archive_commands_round_trip_and_compare_offline() {
         .arg("migrate")
         .assert()
         .success()
-        .stdout(predicate::str::contains("v0 -> v6"));
-    let register = |name: &str| {
-        cli()
-            .args(["register", "--name", name, "--tag", "v1", "--path"])
+        .stdout(predicate::str::contains("v0 -> v7"));
+    let register = |name: &str, sha256: bool| {
+        let mut cmd = cli();
+        cmd.arg("register");
+        if sha256 {
+            cmd.arg("--sha256");
+        }
+        cmd.args(["--name", name, "--tag", "v1", "--path"])
             .arg(&data)
             .arg("--script-path")
             .arg(root.path())
@@ -121,7 +125,7 @@ fn archive_commands_round_trip_and_compare_offline() {
             .success()
             .stderr(predicate::str::contains("(3 read)"));
     };
-    register("first");
+    register("first", true);
     let manifest = root.path().join("files.jsonl");
     fs::write(
         &manifest,
@@ -134,7 +138,7 @@ fn archive_commands_round_trip_and_compare_offline() {
         .assert()
         .success();
     fs::rename(data.join("a"), data.join("b")).unwrap();
-    register("second");
+    register("second", false);
     let result = cli()
         .args(["query", "first@v1", "--show-diff", "--json"])
         .output()
@@ -167,6 +171,12 @@ fn archive_commands_round_trip_and_compare_offline() {
         .success()
         .stdout(predicate::str::contains("\"a,b\""))
         .stdout(predicate::str::contains(
+            "\"content_hash\",\"sha256\",\"extra.part\"",
+        ))
+        .stdout(predicate::str::contains(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ))
+        .stdout(predicate::str::contains(
             "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85",
         ));
     let result = cli()
@@ -182,4 +192,15 @@ fn archive_commands_round_trip_and_compare_offline() {
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["_meta"]["merkle_version"], 2);
     assert_eq!(lines[1]["extra.rows"], 12);
+    assert_eq!(
+        lines[1]["sha256"],
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    for format in ["jsonl", "csv"] {
+        cli()
+            .args(["export", "second@v1", "--format", format])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("sha256").not());
+    }
 }

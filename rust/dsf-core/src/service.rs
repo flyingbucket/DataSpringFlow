@@ -48,6 +48,8 @@ pub struct RegisterOptions {
     pub dependencies: Vec<String>,
     pub force_heal: bool,
     pub overwrite: bool,
+    /// Compute SHA-256 alongside BLAKE3 during registration and subsequent updates.
+    pub sha256: bool,
     pub deps_check: DepsCheck,
     pub script_commit: Option<String>,
     pub extra: Extra,

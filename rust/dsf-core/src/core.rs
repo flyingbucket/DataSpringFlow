@@ -45,6 +45,7 @@ pub struct MetaData {
     pub owner: String,
     pub dependencies: Vec<String>,
     pub merkle_version: u32,
+    pub sha256_enabled: bool,
     pub file_count: Option<u64>,
     pub total_bytes: Option<u64>,
     pub created_at: Option<i64>,
@@ -88,6 +89,7 @@ impl MetaData {
             dependencies: opts.dependencies,
             script_hash,
             script_commit: opts.script_commit,
+            sha256_enabled: opts.sha256,
             extra: opts.extra,
             ..Default::default()
         };
@@ -111,7 +113,11 @@ impl MetaData {
                 status: self.busy_status,
             });
         }
-        let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate(old, opts)?;
+        let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate_with(
+            old,
+            opts,
+            self.sha256_enabled,
+        )?;
         self.hash = hashres_to_hex(hash);
         self.merkle_version = merkle::VERSION;
         self.file_count = Some(

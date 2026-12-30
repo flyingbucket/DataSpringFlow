@@ -1,5 +1,6 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     fs::{self, File},
@@ -31,6 +32,8 @@ pub struct FileRow {
     pub size: u64,
     pub mtime_ns: i64,
     pub content_hash: HashRes,
+    /// Optional SHA-256 of regular file bytes, independent of the Merkle digest.
+    pub sha256: Option<HashRes>,
     pub extra: Extra,
 }
 
@@ -127,10 +130,12 @@ const BUFFER: usize = 16 * 1024 * 1024;
 fn hash_file(
     path: &Path,
     entry: &ScanEntry,
+    sha256: bool,
     mut notify: impl FnMut(u64) -> io::Result<()>,
-) -> io::Result<HashRes> {
+) -> io::Result<(HashRes, Option<HashRes>)> {
     let mut f = File::open(path).map_err(|e| at(path, e))?;
     let mut hasher = blake3::Hasher::new();
+    let mut sha = sha256.then(Sha256::new);
     let mut buf = vec![0; entry.size.clamp(1, BUFFER as u64) as usize];
     let mut read = 0;
     loop {
@@ -143,6 +148,9 @@ fn hash_file(
         } else {
             hasher.update(&buf[..n]);
         }
+        if let Some(sha) = &mut sha {
+            sha.update(&buf[..n]);
+        }
         read += n as u64;
         notify(n as u64)?;
     }
@@ -153,13 +161,23 @@ fn hash_file(
             path.display()
         )));
     }
-    Ok(hasher.finalize().into())
+    Ok((hasher.finalize().into(), sha.map(|h| h.finalize().into())))
 }
 pub fn hash_entries(
     root: &Path,
     entries: &[ScanEntry],
     old: &[FileRow],
     opts: HashOptions<'_>,
+) -> io::Result<Vec<FileRow>> {
+    hash_entries_with(root, entries, old, opts, false)
+}
+
+fn hash_entries_with(
+    root: &Path,
+    entries: &[ScanEntry],
+    old: &[FileRow],
+    opts: HashOptions<'_>,
+    sha256: bool,
 ) -> io::Result<Vec<FileRow>> {
     let jobs = opts.jobs.unwrap_or_else(default_jobs);
     if jobs == 0 {
@@ -205,26 +223,29 @@ pub fn hash_entries(
             .get(key)
             .copied()
             .filter(|r| r.entry_type == e.entry_type);
-        let content_hash = if e.is_dir {
-            [0; 32]
+        let (content_hash, sha256) = if e.is_dir {
+            ([0; 32], None)
         } else {
             let reuse = prev.filter(|r| {
                 opts.mode == VerifyMode::Quick
                     && e.entry_type == EntryType::File
+                    && (!sha256 || r.sha256.is_some())
                     && r.size == e.size
                     && r.mtime_ns == e.mtime_ns
                     && now - i128::from(e.mtime_ns) >= 2_000_000_000
             });
             if let Some(r) = reuse {
                 report(e.size, 0, 1)?;
-                r.content_hash
+                (r.content_hash, r.sha256)
             } else {
                 let path = if e.rel_path.as_os_str().is_empty() {
                     root.to_owned()
                 } else {
                     root.join(&e.rel_path)
                 };
-                let hash = hash_file(&path, e, |n| report(n, n, 0))?;
+                let hash = hash_file(&path, e, sha256 && e.entry_type == EntryType::File, |n| {
+                    report(n, n, 0)
+                })?;
                 report(0, 0, 1)?;
                 hash
             }
@@ -235,6 +256,7 @@ pub fn hash_entries(
             size: e.size,
             mtime_ns: e.mtime_ns,
             content_hash,
+            sha256,
             extra: prev.map(|r| r.extra.clone()).unwrap_or_default(),
         })
     };
@@ -301,7 +323,16 @@ impl FileMerkleTree {
         old: &[FileRow],
         opts: HashOptions<'_>,
     ) -> io::Result<(HashRes, Vec<FileRow>)> {
-        let mut rows = hash_entries(&self.root_path, &self.entries, old, opts)?;
+        self.calculate_with(old, opts, false)
+    }
+
+    pub(crate) fn calculate_with(
+        &self,
+        old: &[FileRow],
+        opts: HashOptions<'_>,
+        sha256: bool,
+    ) -> io::Result<(HashRes, Vec<FileRow>)> {
+        let mut rows = hash_entries_with(&self.root_path, &self.entries, old, opts, sha256)?;
         let digest = reduce(&self.entries, &mut rows)?;
         if self.entries[0].is_dir {
             rows.remove(0);

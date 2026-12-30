@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">v0.3.0　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">开发版　/　PYTHON 3.9+　/　LINUX</p>
 
 # DataSpringFlow 用户手册
 
@@ -14,8 +14,8 @@ hide:
 [Python API](api.md){ .md-button }
 [元数据 Schema](schema.md){ .md-button }
 
-!!! warning "已有 v0.2.1 登记？"
-    新版打开可写库时会自动迁移。先用旧版核验并备份，再按[升级指南](upgrade.md)建立新基线。
+!!! warning "旧版用户请先备份"
+    [逐文件 SHA-256](manifests.md#sha256) 需要开发版。首次打开可写库会自动迁移到 Schema v7，v0.3.0 无法打开升级后的库。请先读[升级指南](upgrade.md)。
 
 ## 从一次校验读懂结果
 

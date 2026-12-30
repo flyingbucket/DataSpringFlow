@@ -2,6 +2,45 @@
 
 登记时已保存逐文件摘要。源目录暂时离线时，仍能读取登记清单、导出文件信息和比对两个登记。要确认源文件**现在**是否一致，需要另行执行校验。
 
+## 登记时同步计算 SHA-256 { #sha256 }
+
+!!! warning "开发版功能"
+    v0.3.0 发布包不含这个选项。请使用[同一源码版本构建的 CLI 与 Python 包](start.md)。首次打开现有库前请[备份并安排升级](upgrade.md)。
+
+供应商通常按文件发布校验值。登记时加 `--sha256`，DSF 就会将每个普通文件的同一块数据同时交给 BLAKE3 和 SHA-256，增加计算量，无需为第二种算法再读文件。以下命令接着[快速开始](start.md)的目录执行，使用新标签。
+
+```bash
+dsf register --name manual_demo --tag v2 --path "$PWD/data" \
+    --script-path "$PWD/prepare.sh" --sha256
+dsf export manual_demo@v2 --format jsonl -o manifest.jsonl
+```
+
+清单的 `sha256` 是小写十六进制实测值。默认关闭，关闭时 CSV 和 JSONL 沿用原有列。用户填写的 `extra.sha256` 与实测值独立。目录和符号链接行不记录 SHA-256。
+
+### 用 Python 核对供应商清单
+
+在[临时环境](examples/index.md)中使用 `day.csv` 和一个已知校验值。实际使用时，从可信清单按相对路径取出预期值。
+
+```pycon
+>>> expected = {"day.csv": "7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c"}
+>>> events = []
+>>> svc.register("vendor", "v1", str(raw), str(demo.script),
+...              sha256=True, progress=events.append)
+>>> meta = svc.query_meta("vendor@v1")[0].metadata
+>>> meta.sha256_enabled, meta.total_bytes, events[-1]["bytes_read"]
+(True, 11, 11)
+>>> actual = {str(r.rel_path): r.sha256 for r in svc.list_files("vendor@v1")
+...           if r.entry_type == "file"}
+>>> actual == expected
+True
+>>> meta.hash == svc.query_meta("raw@v1")[0].metadata.hash
+True
+```
+
+文件共 11 字节，本次登记读取了 11 字节。字典相等说明相对路径集合和每个摘要都与清单一致。最后一行说明增算 SHA-256 不改变 Merkle 根。登记本身不会自动读取供应商清单。若比对失败，应分别检查缺失路径、多出的路径和同路径内容差异。
+
+`verify_self` 和 `verify_deep` 仍按 BLAKE3 基线校验，不会改写已保存的 SHA-256。`update_merkle` 沿用登记开关，Full 重算，Quick 对满足复用条件且已有两种摘要的普通文件一起复用。覆盖登记时需再次传入 `sha256=True` 以保留开启状态。
+
 ## 给文件补充业务字段
 
 在[临时示例环境](examples/index.md)运行以下代码。
