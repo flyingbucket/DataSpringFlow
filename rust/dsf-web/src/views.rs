@@ -1,19 +1,29 @@
+use crate::registry::{Dataset, Registry};
 use askama::Template;
 use askama_web::WebTemplate;
-use dsf_api::{DatasetMetaDto, MetaDetailDto, ReferrerDto};
+use dsf_api::{MetaDetailDto, ReferrerDto};
 
-// 首页视图
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[derive(Template, WebTemplate)]
 #[template(path = "index.html")]
 pub struct IndexView {
-    pub datasets: Vec<DatasetMetaDto>,
+    pub registry: Registry,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "graph.html")]
+pub struct GraphView {
+    pub datasets_json: String,
+    pub dataset_count: usize,
+    pub links: usize,
 }
 
 // 工作台主视图
 #[derive(Template, WebTemplate)]
 #[template(path = "workspace.html")]
 pub struct DatasetWorkspaceView {
-    pub datasets: Vec<DatasetMetaDto>,
+    pub datasets: Vec<Dataset>,
     pub active_id: Option<String>,
 }
 
@@ -22,7 +32,6 @@ pub struct DatasetWorkspaceView {
 #[template(path = "components/detailed_panel.html", escape = "html")]
 pub struct DetailedPanelView {
     pub detail: MetaDetailDto,
-    pub upstreams: Vec<DatasetMetaDto>,
 }
 
 // 详细基本元数据视图
@@ -30,7 +39,6 @@ pub struct DetailedPanelView {
 #[template(path = "components/detailed_meta.html", escape = "html")]
 pub struct DetailedMetaView {
     pub detail: MetaDetailDto,
-    pub upstreams: Vec<DatasetMetaDto>,
 }
 // 下游引用列表局部视图
 #[derive(Template, WebTemplate)]

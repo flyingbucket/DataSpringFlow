@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <pattern id="grid" width="26" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 0L26 14M0 14 26 0" stroke="currentColor" stroke-width=".65"/>
+    </pattern>
+    <radialGradient id="fade"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+    <mask id="soft"><ellipse cx="70" cy="64" rx="78" ry="50" fill="url(#fade)"/></mask>
+    <g id="floor">
+      <path d="M0 10h140v100H0z" fill="url(#grid)" opacity=".48" mask="url(#soft)"/>
+      <path d="M18 49h4m-2-2v4m88 28h4m-2-2v4m-78 3h4m-2-2v4m87-47h4m-2-2v4" stroke="currentColor" opacity=".7"/>
+    </g>
+    <g id="plate" stroke="currentColor" stroke-linejoin="round">
+      <path d="m-35 0 35 18L35 0v5L0 23-35 5Z" fill="currentColor" fill-opacity=".14"/>
+      <path d="M-35 0 0-18 35 0 0 18Z" fill="currentColor" fill-opacity=".24"/>
+      <path d="M0 18v5"/>
+    </g>
+    <g id="cube" stroke="currentColor" stroke-width="1" stroke-linejoin="round">
+      <path d="M0-18 17-9 0 0-17-9Z" fill="currentColor" fill-opacity=".32"/>
+      <path d="M0 0 17-9V9L0 18Z" fill="currentColor" fill-opacity=".08"/>
+      <path d="M0 0-17-9V9L0 18Z" fill="currentColor" fill-opacity=".2"/>
+    </g>
+    <g id="dot" stroke="currentColor" fill="currentColor">
+      <circle r="10" opacity=".12"/><circle r="5" fill-opacity=".65"/><circle r="2" fill="white" stroke="none"/>
+    </g>
+  </defs>
+  <symbol id="total" viewBox="0 0 140 108">
+    <use href="#floor"/>
+    <use href="#plate" x="71" y="60" opacity=".58"/>
+    <use href="#plate" x="71" y="47" opacity=".8"/>
+    <use href="#plate" x="71" y="34"/>
+    <path d="m54 25 35 18M54 43l35-18M45 30l35 18m-18-27 35 18M45 39l35-18m-18 27 35-18" stroke="currentColor" opacity=".42" stroke-width=".7"/>
+  </symbol>
+  <symbol id="root" viewBox="0 0 140 108">
+    <use href="#floor"/>
+    <g stroke="currentColor"><path d="m71 45 43 22-43 22-43-22z" opacity=".55"/><path d="M71 22v59m-32-31 65 33m-65 0 65-33" stroke-dasharray="2 3" opacity=".65"/></g>
+    <use href="#cube" transform="translate(71 45) scale(1.53)"/>
+    <g fill="currentColor"><circle cx="28" cy="67" r="2"/><circle cx="114" cy="67" r="2"/><circle cx="71" cy="89" r="2"/></g>
+  </symbol>
+  <symbol id="derived" viewBox="0 0 140 108">
+    <use href="#floor"/>
+    <path d="M39 69l32 16 32-16M71 34v17L39 67m32-16 32 16" stroke="currentColor" stroke-dasharray="3 2"/>
+    <use href="#cube" x="71" y="32"/>
+    <use href="#cube" x="39" y="65"/>
+    <use href="#cube" x="103" y="65"/>
+  </symbol>
+  <symbol id="links" viewBox="0 0 140 108">
+    <use href="#floor"/>
+    <path stroke="currentColor" stroke-width="1.4" d="m28 61 32-32 14 25 31-18m-77 25 46-7 18 25 13-43M60 29l45 7M28 61l64 18" opacity=".8"/>
+    <use href="#dot" x="28" y="61"/><use href="#dot" x="60" y="29"/><use href="#dot" x="74" y="54"/><use href="#dot" x="105" y="36"/><use href="#dot" x="92" y="79"/>
+  </symbol>
+</svg>

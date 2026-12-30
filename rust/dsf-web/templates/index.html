@@ -1,63 +1,58 @@
 {% extends "layouts/base.html" %}
-
-{% block title %}DataSpringFlow - Home{% endblock %}
-
 {% block content %}
-<div style="padding-top: 2rem; padding-bottom: 3rem;" 
-     x-data="{ 
-         searchQuery: '',
-         clearSearch() { this.searchQuery = ''; }
-     }">
-    
-    <div style="text-align: center; margin-bottom: 2.5rem;">
-        <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem;">  DataSpringFlow</h1>
-        <p class="secondary" style="font-size: 1.1rem;">A lightweight, non-invasive metadata management system</p>
-        
-        <div style="position: relative; max-width: 650px; margin: 1.5rem auto 0 auto;">
-            <input type="search" 
-                   x-model="searchQuery" 
-                   placeholder="Search datasets by name, tag, or owner..." 
-                   style="padding-right: 2.5rem; font-size: 1.1rem; border-radius: 30px;">
-            <span x-show="searchQuery" 
-                  @click="clearSearch()" 
-                  style="position: absolute; right: 1rem; top: 30%; cursor: pointer; color: var(--pico-muted-color);">
-                  ✕
-            </span>
-        </div>
-        <small class="secondary">
-            Total: {{ datasets.len() }} datasets detected
-        </small>
-    </div>
-
-    <div class="dataset-list" style="max-width: 800px; margin: 0 auto;">
-        {% for dataset in datasets %}
-            <div class="dataset-card" 
-                 x-show="searchQuery === '' || 
-                         '{{ dataset.name|lower }}'.includes(searchQuery.toLowerCase()) || 
-                         '{{ dataset.tag|lower }}'.includes(searchQuery.toLowerCase()) ||
-                         '{{ dataset.owner.as_deref().unwrap_or("")|lower }}'.includes(searchQuery.toLowerCase())"
-                 @click="window.location.href = '/workspace?id={{ dataset.id }}'">
-                
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <h4 style="margin: 0; display: inline-block;">
-                            {{ dataset.name }}
-                        </h4>
-                        <span style="font-size: 0.8rem; margin-left: 0.5rem; padding: 2px 6px; background-color: var(--pico-code-background-color); border-radius: 4px;">
-                            {{ dataset.tag }}
-                        </span>
-                    </div>
-                    <span class="secondary" style="font-size: 0.9rem;">
-                        👤 {{ dataset.owner.as_deref().unwrap_or("Unknown") }}
-                    </span>
-                </div>
-            </div>
-        {% endfor %}
-
-        <div x-show="[...$el.parentElement.children].filter(el => el.style.display !== 'none' && el.classList.contains('dataset-card')).length === 0" 
-             style="text-align: center; padding: 3rem; color: var(--pico-muted-color);">
-            <p style="font-size: 1.2rem;">🔍 No datasets match your criteria.</p>
-        </div>
-    </div>
+<div class="page-title">
+    <h1>Registry overview</h1>
+    <button id="refresh"><svg><use href="/assets/icons.svg#refresh"/></svg>Refresh</button>
 </div>
+<section class="metrics" aria-label="Registry totals">
+    <article class="metric total"><span>Total datasets</span><strong>{{ registry.datasets.len() }}</strong><svg><use href="/assets/metrics.svg#total"/></svg></article>
+    <article class="metric roots"><span>Root datasets</span><strong>{{ registry.roots }}</strong><svg><use href="/assets/metrics.svg#root"/></svg></article>
+    <article class="metric derived"><span>Derived datasets</span><strong>{{ registry.datasets.len() - registry.roots }}</strong><svg><use href="/assets/metrics.svg#derived"/></svg></article>
+    <article class="metric links"><span>Dependencies</span><strong>{{ registry.links }}</strong><svg><use href="/assets/metrics.svg#links"/></svg></article>
+</section>
+<section aria-labelledby="datasets-heading">
+    <div class="toolbar">
+        <h2 id="datasets-heading">Datasets <span class="counter" aria-live="polite">{{ registry.datasets.len() }}</span></h2>
+        {% include "components/search.html" %}
+        <label class="filter">
+            <svg><use href="/assets/icons.svg#filter"/></svg>
+            <select id="kind" aria-label="Dataset type">
+                <option value="">All types</option>
+                <option value="root">Root</option>
+                <option value="derived">Derived</option>
+            </select>
+            <svg><use href="/assets/icons.svg#chevron"/></svg>
+        </label>
+        <div class="switch" role="group" aria-label="Dataset layout">
+            <button data-view="grid" aria-pressed="true" aria-label="Grid view" title="Grid view"><svg><use href="/assets/icons.svg#grid"/></svg></button>
+            <button data-view="list" aria-pressed="false" aria-label="List view" title="List view"><svg><use href="/assets/icons.svg#list"/></svg></button>
+        </div>
+    </div>
+    <div class="catalog" id="datasets">
+        {% for dataset in registry.datasets %}
+        {% let root = dataset.dependencies.is_empty() %}
+        <a class="dataset-card" href="/workspace?id={{ dataset.id|urlencode_strict }}"
+           data-search="{{ dataset.id }} {{ dataset.owner }}" data-kind="{% if root %}root{% else %}derived{% endif %}">
+            <div class="identity">
+                <span class="tile"><svg><use href="/assets/icons.svg#{% if root %}database{% else %}layers{% endif %}"/></svg></span>
+                <div class="summary">
+                    <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
+                    <div class="owner" title="{{ dataset.owner }}"><svg><use href="/assets/icons.svg#user"/></svg><span>{{ dataset.owner }}</span></div>
+                </div>
+                <svg class="open"><use href="/assets/icons.svg#arrow"/></svg>
+            </div>
+            <div class="card-meta">
+                <span class="kind">{% if root %}Root{% else %}Derived{% endif %}</span>
+                {% if dataset.status != "free" %}<span class="busy">{{ dataset.status }}</span>{% endif %}
+                <span class="counts">
+                    <span><svg><use href="/assets/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
+                    <span><svg><use href="/assets/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>
+                </span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% let datasets_empty = registry.datasets.is_empty() %}
+    {% include "components/empty.html" %}
+</section>
 {% endblock %}
