@@ -4,7 +4,7 @@
 
 ## 启动示例
 
-先[安装 v0.4.0 的 Python 包](../start.md)，再下载 [registry_demo.py](registry_demo.py)。在下载目录启动交互式解释器。
+先[安装 v0.4.1 的 Python 包](../start.md)，再下载 [registry_demo.py](registry_demo.py)。在下载目录启动交互式解释器。
 
 ```bash
 python -i registry_demo.py

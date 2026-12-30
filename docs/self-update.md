@@ -11,7 +11,7 @@ dsf self-update
 dsf self-update --version v0.4.1
 ```
 
-上面的指定版本仅是语法示例。默认查看 GitHub 最新正式版，检查时有新版返回 10，已是最新返回 0。指定精确版本可选择预发布版，不能降级。仅支持 Linux x86-64 安装器的标准位置。个人安装使用 `~/.local/bin/dsf`。全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update`。其他渠道安装请用相应包管理器更新。
+默认查看 GitHub 最新正式版，检查时有新版返回 10，已是最新返回 0。指定精确版本可选择预发布版，不能降级。仅支持 Linux x86-64 安装器的标准位置。个人安装使用 `~/.local/bin/dsf`。全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update`。其他渠道安装请用相应包管理器更新。
 
 更新前会显示版本和目标路径。`--yes` 跳过确认。出现占用标记、续跑记录或同一程序的其他进程时，先结束相关操作或安排维护窗口。`--force` 只忽略这些活动提示，无法跳过验签、版本和结构检查。全局更新只能检查当前可见的注册中心和进程，请协调其他用户停止写入。
 
@@ -37,7 +37,7 @@ update:
 
 ## 数据库与虚拟环境
 
-自更新传递 `--no-init`，不会打开可写注册中心。此时先按输出提示逐个更新 Python 环境。全局安装在 `/var/lib/dataspringflow/py` 放置 wheel，并记录 `/var/lib/dataspringflow/VERSION`。挂载了全局库的 `pydsf` 发现版本不同时会发出一次 `DsfVersionWarning`，可用 `warnings.simplefilter("error", DsfVersionWarning)` 将其变为异常。数据库高于客户端支持的结构时仍然拒绝访问。
+自更新传递 `--no-init`，不会打开可写注册中心。此时先按输出提示逐个更新 Python 环境。从 v0.4.1 起可直接[安装到当前虚拟环境](start.md#venv-install)，uv 项目使用 `dsf venv-install --uv`。全局安装在 `/var/lib/dataspringflow/py` 放置 wheel，并记录 `/var/lib/dataspringflow/VERSION`。挂载了全局库的 `pydsf` 发现版本不同时会发出一次 `DsfVersionWarning`，可用 `warnings.simplefilter("error", DsfVersionWarning)` 将其变为异常。数据库高于客户端支持的结构时仍然拒绝访问。
 
 `dsf self-update --rollback` 只恢复程序，不恢复数据库和虚拟环境。首次打开旧版可写库时会先生成 `dsf.db.bak-v旧结构号` 再迁移。若结构已超出旧程序支持范围，回退会被拒绝。恢复备份会丢失备份后的修改，请先另存当前库并阅读[升级与备份](upgrade.md)。
 

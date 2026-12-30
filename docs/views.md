@@ -1,7 +1,7 @@
 # 按元数据分组
 
 !!! note "从 v0.4.0 开始支持"
-    请先[安装 v0.4.0 的 CLI 和 Python 包](start.md)，打开可写库前先看[数据库升级说明](upgrade.md)。
+    请先[安装 v0.4.1 的 CLI 和 Python 包](start.md)，打开可写库前先看[数据库升级说明](upgrade.md)。
 
 视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。
 
@@ -69,4 +69,14 @@ dsf view create --file by-month.yaml --global
 dsf view delete by-month
 ```
 
-同名覆盖需加 `--overwrite`。`promote` 不会复制视图。工作台的 **Views** 页面只读，逐层展开到成员后可打开数据集详情。接口为 `GET /api/views` 和 `GET /api/view?name=by-month&depth=1`，后者还支持 `at`、`global=true` 和 `members=true`。
+同名覆盖需加 `--overwrite`。`promote` 不会复制视图。
+
+## 在 Web 工作台浏览视图 { #web-views }
+
+运行 `dsf serve` 后打开 `http://127.0.0.1:8080/views`。v0.4.1 将每个已保存视图显示为一张卡片，列出分组规则、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组字段搜索视图。页面只读，浏览不会触发重新校验。
+
+1. 点击 `by-month` 卡片即可查看全部匹配成员。点击顶部的 **Datasets** 数量可直接跳到成员区。
+2. 要缩小范围，依次点击分组卡片，例如 `XNAS.ITCH`、`mbo`、`2026-04`。统计和成员随选择更新。点击上方路径可返回任意一级，也可以复制当前网址保存筛选位置。
+3. 在 **Search datasets** 输入名称或标签。点击成员卡片打开数据集工作台，查看登记、说明和依赖。条目较多时可搜索完整列表，或点击 **Show more** 分批显示。
+
+接口为 `GET /api/views` 和 `GET /api/view?name=by-month&depth=1`，后者还支持 `at`、`global=true` 和 `members=true`。

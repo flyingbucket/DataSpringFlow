@@ -311,8 +311,7 @@ fn install(inst: &Installation, pkg: &Path, current: &Version, target: &Version)
         bail!("Installation failed; restored v{current}: {e}");
     }
     println!(
-        "Installed v{target}. Registry migration is deferred until next use.\nUpdate each Python environment with:\npython -m pip install --no-index \"{}/py/\"dataspringflow-{target}-*.whl",
-        inst.data.display()
+        "Installed v{target}. Registry migration is deferred until next use.\nActivate each Python environment and run dsf venv-install (pip) or dsf venv-install --uv (uv add)."
     );
     Ok(())
 }

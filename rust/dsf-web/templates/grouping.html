@@ -6,9 +6,15 @@
 <script type="module" src="/assets/grouping.js"></script>
 {% endblock %}
 {% block content %}
-<div class="page-title"><h1>Views</h1><button id="refresh">Refresh</button></div>
-<div class="view-layout">
-    <aside class="panel"><h3>Saved views</h3><div id="view-list"></div></aside>
-    <section class="panel" id="view-detail" aria-live="polite">Loading views…</section>
+<div class="page-title">
+    <h1 id="view-title">Views</h1>
+    <button id="refresh"><svg><use href="/assets/icons.svg#refresh"/></svg>Refresh</button>
 </div>
+<div id="views" aria-busy="true"><p class="empty">Loading views…</p></div>
+<template id="view-search">
+    <label class="search">
+        <svg><use href="/assets/icons.svg#search"/></svg>
+        <input type="search" autocomplete="off">
+    </label>
+</template>
 {% endblock %}

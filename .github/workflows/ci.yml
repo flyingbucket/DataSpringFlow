@@ -27,7 +27,7 @@ jobs:
           python3 -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "$PWD/rust/target/debug" >> "$GITHUB_PATH"
-          .venv/bin/pip install 'maturin>=1.5,<2' -r requirements-docs.txt
+          .venv/bin/pip install 'maturin>=1.5,<2' 'uv>=0.5.9' -r requirements-docs.txt
       - name: Rust workspace and CLI
         working-directory: rust
         run: |
@@ -43,6 +43,7 @@ jobs:
           python -m pip install --no-index wheels/*.whl
           test "$(dsf --version)" = "dsf $(python -c 'from importlib.metadata import version; print(version("dataspringflow"))')"
           python -m unittest discover -s tests
+          python scripts/check_venv_install.py wheels/*.whl
       - name: Check examples and build the manual
         run: |
           python scripts/check_docs.py

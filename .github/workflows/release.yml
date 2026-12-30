@@ -37,6 +37,6 @@ jobs:
           test "$(dsf --version)" = "dsf ${TAG#v}"
           dsf view list
           python3 -m venv .venv
-          .venv/bin/pip install --no-index "$HOME"/.local/share/dataspringflow/py/*.whl
+          VIRTUAL_ENV="$PWD/.venv" dsf venv-install --pip
           .venv/bin/python -c 'import os, pydsf, importlib.metadata as m; assert "v" + m.version("dataspringflow") == os.environ["TAG"]'
           DSF_TEST_CLI="$HOME/.local/bin/dsf" .venv/bin/python -m unittest discover -s tests

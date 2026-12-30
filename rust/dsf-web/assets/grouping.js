@@ -1,5 +1,8 @@
-const list = document.querySelector("#view-list");
-const detail = document.querySelector("#view-detail");
+const content = document.querySelector("#views");
+const title = document.querySelector("#view-title");
+const statuses = {
+    healthy: "Healthy", broken: "Broken", broken_deps: "Broken dependencies", unverified: "Unverified",
+};
 const date = t => t == null ? "—" : new Date(t * 1000).toISOString().slice(0, 10);
 function bytes(n) {
     const i = n ? Math.min(6, Math.floor(Math.log2(n) / 10)) : 0;
@@ -11,100 +14,281 @@ function el(tag, text, cls) {
     if (cls) node.className = cls;
     return node;
 }
+function icon(name, cls) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const use = document.createElementNS(ns, "use");
+    use.setAttribute("href", "/assets/icons.svg#" + name);
+    svg.setAttribute("aria-hidden", "true");
+    if (cls) svg.setAttribute("class", cls);
+    svg.append(use);
+    return svg;
+}
+function link(href, label, cls) {
+    const a = el("a", label, cls);
+    a.href = href;
+    return a;
+}
 async function get(url) {
     const response = await fetch(url);
     if (!response.ok) throw Error(await response.text());
     return response.json();
 }
-function load(view, parts, members = false) {
-    const q = new URLSearchParams({name:view.name, global:view.source==="global", depth: members ? 0 : 1, members});
-    if (parts.length) q.set("at",parts.map(x=>x.replaceAll("~","~0").replaceAll("/","~1")).join("/"));
+function viewURL(view, parts = []) {
+    const params = new URLSearchParams({name: view.name, source: view.source});
+    for (const part of parts) params.append("group", part);
+    return "/views?" + params;
+}
+function load(view, parts, depth, members = false) {
+    const q = new URLSearchParams({name: view.name, global: view.source === "global", depth, members});
+    if (parts.length) q.set("at", parts.map(x => x.replaceAll("~","~0").replaceAll("/","~1")).join("/"));
     return get("/api/view?" + q);
 }
-function stats(group) {
-    const status = el("span",null,"distribution");
-    for (const [key, n] of Object.entries(group.statuses)) {
-        const item = el("span",n,key);
-        item.title = key.replace("_"," ");
-        status.append(item);
-    }
-    const oldest = el("span", date(group.oldest_verified_at) + (group.never_verified ? " *" : ""));
-    const size = el("span",bytes(group.total_bytes));
+function stat(label, value) {
+    const item = el("div", null, "view-stat");
+    item.append(el("span", label), el("strong", value));
+    return item;
+}
+function totals(group) {
+    const box = el("div", null, "view-totals");
+    const size = stat("Size", bytes(group.total_bytes));
     size.title = group.total_bytes.toLocaleString() + " bytes";
-    return [el("b",group.dataset_count),el("span",group.file_count),size,status,oldest,el("span",date(group.latest_created_at))];
+    box.append(stat("Datasets", group.dataset_count), stat("Files", group.file_count), size);
+    return box;
 }
-function memberList(ids,view) {
-    const links = el("div",null,"member-list");
-    for (const id of ids) {
-        const link = el("a",id);
-        link.href = "/workspace?" + new URLSearchParams(view.scope==="global" ? {id,global:true} : {id});
-        links.append(link);
+function health(group, detailed = false) {
+    const distribution = el("div", null, "view-health");
+    const meter = el("div", null, "health-bar");
+    const legend = el("div", null, "health-labels");
+    const labels = [];
+    for (const [key, label] of Object.entries(statuses)) {
+        const count = group.statuses[key];
+        const text = count.toLocaleString() + " " + label;
+        const segment = el("span", null, key);
+        segment.style.flex = String(count);
+        if (count) meter.append(segment);
+        labels.push(text);
+        legend.append(el("span", text, key));
     }
-    return links;
-}
-function appendGroups(parent, view, parts, group) {
-    for (const [key, child] of Object.entries(group.groups)) {
-        const path = [...parts,key];
-        const branch = el("details");
-        const row = el("summary",null,"group-line");
-        const label = el("span",key || "(empty)","group-key");
-        label.style.paddingLeft = (parts.length * 14) + "px";
-        label.title = view.group_by[parts.length] + " · " + key;
-        row.append(label,...stats(child));
-        const body = el("div");
-        branch.append(row,body);
-        parent.append(branch);
-        branch.ontoggle = async () => {
-            if (!branch.open || body.childNodes.length) return;
-            body.textContent = "Loading…";
-            const leaf = path.length === view.group_by.length;
-            try {
-                const sub = await load(view,path,leaf);
-                body.replaceChildren();
-                if (leaf) body.append(memberList(sub.members,view));
-                else appendGroups(body,view,path,sub);
-            } catch (error) {
-                body.textContent = error.message;
-                branch.addEventListener("toggle",()=>body.replaceChildren(),{once:true});
-            }
-        };
+    const total = group.dataset_count;
+    if (!detailed) {
+        const percent = total ? Math.round(100 * group.statuses.healthy / total) + "%" : "—";
+        distribution.append(el("span", "Healthy"), el("b", percent));
     }
+    meter.setAttribute("role", "img");
+    meter.setAttribute("aria-label", labels.join(", "));
+    meter.title = labels.join(" · ");
+    distribution.append(meter);
+    if (detailed) distribution.append(legend);
+    return distribution;
 }
-async function render(view) {
-    detail.replaceChildren(el("h2",view.name));
-    if (view.description) detail.append(el("p",view.description));
-    detail.append(el("code",view.group_by.join("  /  ")));
-    detail.append(el("p",[view.source+" view",view.scope+" datasets",view.owner].join(" · ")));
-    const table = el("div",null,"group-table");
-    detail.append(table);
-    const head = el("div",null,"group-line group-head");
-    for (const label of ["Group","Datasets","Files","Size","Verification","Oldest check","Latest entry"]) head.append(el("span",label));
-    const root = await load(view,[]);
-    const total = el("div",null,"group-line group-total");
-    total.append(el("b","All matches"),...stats(root));
-    table.append(head,total);
-    appendGroups(table,view,[],root);
-    if (!root.dataset_count) detail.append(el("p","No datasets match this view."));
-    const legend = el("div",null,"group-legend");
-    for (const key of Object.keys(root.statuses)) legend.append(el("span",key.replace("_"," "),key));
-    legend.append(el("span","* Includes unverified datasets · UTC"));
-    detail.append(legend);
+function identity(label, badge, glyph) {
+    const row = el("div", null, "identity");
+    const tile = el("span", null, "tile");
+    tile.append(icon(glyph));
+    const name = el("div", null, "name");
+    const strong = el("strong", label);
+    strong.title = label;
+    name.append(strong);
+    if (badge) name.append(el("span", badge, "tag"));
+    const summary = el("div", null, "summary");
+    summary.append(name);
+    row.append(tile, summary);
+    return row;
+}
+function search(placeholder, filter) {
+    const field = document.querySelector("#view-search").content.firstElementChild.cloneNode(true);
+    const input = field.querySelector("input");
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder);
+    input.oninput = () => filter(input.value.trim().toLowerCase());
+    return field;
+}
+
+// Only calculate totals for cards near the viewport. Bound concurrent registry reads.
+function summaries() {
+    const pending = new Map();
+    const queue = [];
+    let active = 0;
+    function next() {
+        while (active < 3 && queue.length) {
+            const [card, view] = queue.shift();
+            const box = card.querySelector(".view-snapshot");
+            active++;
+            load(view, [], 0).then(group => {
+                box.replaceChildren(totals(group), health(group));
+            }).catch(() => {
+                box.textContent = "Summary unavailable";
+            }).finally(() => { active--; next(); });
+        }
+    }
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting || !pending.has(entry.target)) continue;
+            observer.unobserve(entry.target);
+            queue.push([entry.target, pending.get(entry.target)]);
+            pending.delete(entry.target);
+        }
+        next();
+    }, {rootMargin: "200px"});
+    return (card, view) => {
+        pending.set(card, view);
+        observer.observe(card);
+    };
+}
+function catalog(views) {
+    const count = el("span", views.length, "counter");
+    title.append(count);
+    const list = el("div", null, "view-stack");
+    const empty = el("p", "No matching views", "empty");
+    empty.hidden = true;
+    const observe = summaries();
+    const cards = views.map(view => {
+        const card = link(viewURL(view), null, "dataset-card view-card");
+        const row = identity(view.name, view.source, "layers");
+        const summary = row.querySelector(".summary");
+        if (view.description) summary.append(el("p", view.description));
+        summary.append(el("code", view.group_by.join("  ›  ")));
+        const snapshot = el("div", "Loading totals…", "view-snapshot");
+        card.append(row, snapshot, icon("arrow", "open"));
+        list.append(card);
+        observe(card, view);
+        return {card, text: [view.name, view.source, view.owner, view.description, ...view.group_by].join(" ").toLowerCase()};
+    });
+    const field = search("Search views, owners or fields", query => {
+        for (const {card, text} of cards) card.hidden = !text.includes(query);
+        count.textContent = cards.filter(item => !item.card.hidden).length;
+        empty.hidden = count.textContent !== "0";
+    });
+    title.after(field);
+    content.replaceChildren(list, empty);
+}
+function breadcrumbs(view, parts) {
+    const trail = el("div", null, "view-trail");
+    trail.setAttribute("role", "navigation");
+    trail.setAttribute("aria-label", "View path");
+    const back = link("/views", "All views");
+    back.prepend(icon("up"));
+    trail.append(back);
+    [view.name, ...parts].slice(0, -1).forEach((part, i) => {
+        const text = part || "(empty)";
+        trail.append(icon("chevron"), link(viewURL(view, parts.slice(0,i)), text));
+    });
+    return trail;
+}
+function overview(view, group) {
+    const panel = el("section", null, "panel view-overview");
+    const info = el("div", null, "view-info");
+    if (view.description) info.append(el("p", view.description));
+    info.append(el("code", view.group_by.join("  ›  ")));
+    for (const condition of view.where) info.append(el("code", "where " + condition));
+    info.append(el("span", [view.owner, view.source + " view", view.scope + " datasets"].join(" · "), "hint"));
+    const summary = totals(group);
+    if (group.dataset_count) {
+        const jump = link("#members", null, "jump-to-members");
+        jump.setAttribute("aria-label", "Show all " + group.dataset_count + " matching datasets");
+        const datasets = summary.firstElementChild;
+        datasets.replaceWith(jump);
+        datasets.querySelector("strong").append(icon("down"));
+        jump.append(datasets);
+    }
+    summary.append(stat("Oldest check (UTC)", date(group.oldest_verified_at)), stat("Latest entry (UTC)", date(group.latest_created_at)));
+    panel.append(info, summary, health(group, true));
+    return panel;
+}
+// Keep large groups and member lists accessible without rendering thousands of cards.
+function collection({heading, items, grid, label, pageSize, key, render}) {
+    const section = el("section", null, "view-collection");
+    const toolbar = el("div", null, "toolbar");
+    const count = el("span", items.length, "counter");
+    heading.append(count);
+    toolbar.append(heading);
+    const list = el("div", null, grid);
+    const more = el("button", "Show more " + label);
+    const empty = el("p", "No matching " + label, "empty");
+    let matches = items;
+    function show(start) {
+        const end = Math.min(start + pageSize, matches.length);
+        for (const item of matches.slice(start, end)) list.append(render(item));
+        more.hidden = end >= matches.length;
+        more.onclick = () => show(end);
+        empty.hidden = !!matches.length;
+    }
+    if (items.length > pageSize || label === "datasets") {
+        toolbar.append(search("Search " + label, query => {
+            matches = items.filter(item => key(item).toLowerCase().includes(query));
+            count.textContent = matches.length.toLocaleString();
+            list.replaceChildren();
+            show(0);
+        }));
+    }
+    section.append(toolbar, list, empty, more);
+    show(0);
+    return section;
+}
+function groups(view, parts, group) {
+    const heading = el("h2", "Group by ");
+    heading.append(el("code", view.group_by[parts.length]));
+    function render([key, child]) {
+        const card = link(viewURL(view, [...parts,key]), null, "dataset-card group-card");
+        const name = el("div", null, "name");
+        name.append(el("strong", key || "(empty)"), icon("chevron"));
+        name.title = key;
+        const counts = el("div", null, "group-counts");
+        counts.append(el("b", child.dataset_count), el("span", child.dataset_count === 1 ? "dataset" : "datasets"),
+            el("span", child.file_count.toLocaleString() + (child.file_count === 1 ? " file" : " files") + " · " + bytes(child.total_bytes)));
+        card.append(name, counts, health(child));
+        return card;
+    }
+    return collection({heading, items: Object.entries(group.groups), grid: "group-grid",
+        label: "groups", pageSize: 8, key: ([key]) => key, render});
+}
+function members(view, ids) {
+    function render(id) {
+        const params = new URLSearchParams({id});
+        if (view.scope === "global") params.set("global", "true");
+        const card = link("/workspace?" + params, null, "dataset-card member-card");
+        const split = id.lastIndexOf("@");
+        card.append(identity(split < 0 ? id : id.slice(0,split), split < 0 ? "" : id.slice(split+1), "database"), icon("arrow","open"));
+        card.title = id;
+        return card;
+    }
+    const section = collection({heading: el("h2", "Datasets"), items: ids, grid: "catalog",
+        label: "datasets", pageSize: 48, key: id => id, render});
+    section.id = "members";
+    section.tabIndex = -1;
+    return section;
+}
+async function detail(view, parts) {
+    title.textContent = parts.length ? parts.at(-1) || "(empty)" : view.name;
+    title.before(breadcrumbs(view, parts));
+    document.title = title.textContent + " · Views · DataSpringFlow";
+    const leaf = parts.length === view.group_by.length;
+    const group = await load(view, parts, leaf ? 0 : 1, true);
+    content.replaceChildren(overview(view, group));
+    if (!group.dataset_count) {
+        content.append(el("p", "No datasets match this view.", "empty"));
+        return;
+    }
+    if (!leaf) content.append(groups(view, parts, group));
+    content.append(members(view, group.members));
+    if (location.hash === "#members") document.querySelector("#members").scrollIntoView();
 }
 async function init() {
     const views = await get("/api/views");
-    if (!views.length) {
-        detail.replaceChildren(el("h2","No saved views"), el("p","Create a view from the CLI, then refresh this page."),el("code","dsf view create by-owner --group-by owner"));
-        return;
+    const params = new URLSearchParams(location.search);
+    if (params.has("name")) {
+        const selected = views.find(v => v.name === params.get("name") && (!params.has("source") || v.source === params.get("source")));
+        if (!selected) throw Error("View not found");
+        await detail(selected, params.getAll("group"));
+    } else if (views.length) {
+        catalog(views);
+    } else {
+        const empty = el("div", "No saved views", "empty panel");
+        empty.append(el("code", "dsf view create by-owner --group-by owner"));
+        content.replaceChildren(empty);
     }
-    const q = new URLSearchParams(location.search);
-    const selected = views.find(v=>v.name===q.get("name") && v.source===q.get("source")) || views[0];
-    for (const view of views) {
-        const link = el("a",view.name);
-        link.append(el("small",view.source));
-        link.href = "/views?" + new URLSearchParams({name:view.name,source:view.source});
-        if (view === selected) link.setAttribute("aria-current","page");
-        list.append(link);
-    }
-    await render(selected);
 }
-init().catch(error => {detail.textContent = error.message;});
+init().catch(error => {
+    content.replaceChildren(el("p", error.message, "empty"), link("/views", "Back to views", "button"));
+}).finally(() => content.setAttribute("aria-busy", "false"));

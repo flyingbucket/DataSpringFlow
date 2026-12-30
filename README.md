@@ -8,11 +8,12 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 ---
 
-## v0.4.0 新功能
+## v0.4.1 新功能
 
-- [聚合视图](docs/views.md) 按登记元数据筛选和分组，不重读数据。使用 `dsf view create by-source --group-by extra.source` 保存规则，`dsf view show by-source --members` 查看，或在 Web 工作台打开 Views。
+- [Views 工作台](docs/views.md#web-views) 以卡片汇总各视图的容量、成员和校验情况。点击卡片直接搜索成员，或按分组逐步缩小范围。
+- [虚拟环境安装](docs/start.md#venv-install) 支持 `dsf venv-install` 和 `dsf venv-install --uv`。前者使用 pip，后者执行 `uv add` 并更新项目依赖。
 - [程序自更新](docs/self-update.md) 通过 `dsf self-update --check` 检查版本，`dsf self-update` 核对签名和 SHA-256 后安装。首次使用仍需手工安装带可信公钥的版本。发布者使用仓库外的签名密钥。
-- v0.4.0 使用 Schema v9。首次打开旧版可写库时，先用 SQLite 备份再迁移。自动备份只保留最近一份。共享库请协调升级，已发布的 v0.3.1 无法打开 v9。
+- 从 v0.4.0 升级无需迁移，仍使用 Schema v9。首次打开旧版可写库时，先用 SQLite 备份再迁移。自动备份只保留最近一份。共享库请协调升级，已发布的 v0.3.1 无法打开 v9。
 
 ## 项目简介
 
@@ -44,7 +45,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ## 从 v0.3.x 升级
 
-运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.4.0 首次打开可写库会自动备份并从 Schema v6–v8 升级至 v9，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
+运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.4.1 首次打开可写库会自动备份并从 Schema v6–v8 升级至 v9，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
 
 ## 从 v0.2.1 升级前必读
 
@@ -71,7 +72,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 预编译版本基于'quay.io/pypa/manylinux_2_28_x86_64'容器编译，支持glibc 2.28及以上的各类linux系统。
 
-从 [v0.4.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.0) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
+从 [v0.4.1 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.1) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
 
 ```bash
 sha256sum -c SHA256SUMS && chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
@@ -102,7 +103,17 @@ cli工具将被安装到`~/.local/bin/dsf`,python包wheel被放在`~/.local/shar
 
 仅安装私有库时，用户自行管理登记。若之后安装全局库，可重新运行 `dsf init` 添加全局配置，已有登记保留。
 
-在任何python虚拟环境中可不联网使用pip从本地的wheel安装此python操作接口包。
+### 在虚拟环境中安装 pydsf
+
+使用 v0.4.1 或更高版本的 CLI，激活 Python 3.9+ 虚拟环境，再按项目管理方式选择一条命令。
+
+```bash
+source .venv/bin/activate
+dsf venv-install        # 使用当前环境的 pip
+dsf venv-install --uv   # 使用 uv add，同时登记到 pyproject.toml 和 uv.lock
+```
+
+两种方式都使用本地同版本 wheel，安装后检查 `import pydsf`。uv 项目会记录 wheel 路径，详见[安装说明](docs/start.md#venv-install)。
 
 ### 从源码安装
 
@@ -340,7 +351,7 @@ dsf register \
 
 v0.3.1 可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
 
-**升级提醒**　v0.4.0 首次打开可写库会自动升级至 Schema v9，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.3.1 及更早的客户端无法打开 v9 库。
+**升级提醒**　v0.4.1 首次打开可写库会自动升级至 Schema v9，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.3.1 及更早的客户端无法打开 v9 库。
 
 `--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身会计算完整基线，重跑时可复用已完成文件的摘要。
 
