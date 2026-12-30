@@ -1,45 +1,45 @@
-from __future__ import annotations
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional, Callable, Literal
+from typing import Any, Callable, Literal, Optional
 
 class DatasetStatus:
-    """Represents the overall health or verification status of a dataset.
+    """校验状态。使用对象相等比较，避免依赖打印格式。
 
-    Attributes:
-        Healthy: Dataset is intact, verified, and free of corruption.
-        Broken: Dataset files have failed verification or are missing.
-        BrokenDeps: Target dataset is fine, but one or more upstream dependencies are broken.
-        Unverified: Dataset has been registered or modified but not yet verified.
-    """
+    Attributes
+    ----------
+    Healthy : DatasetStatus
+        本次检查范围内未发现异常。
+    Broken : DatasetStatus
+        目标内容与基线不符。
+    BrokenDeps : DatasetStatus
+        目标自身匹配，上游未通过。
+    Unverified : DatasetStatus
+        尚无已保存的可用结果。
+
+    Notes
+    -----
+    `DatasetStatus.Busy(BusyStatus.Modifying)` 等带参数状态表示校验因占用而跳过。"""
 
     Healthy: DatasetStatus
     Broken: DatasetStatus
     BrokenDeps: DatasetStatus
     Unverified: DatasetStatus
 
+    @classmethod
+    def Busy(cls, status: BusyStatus) -> DatasetStatus: ...
     def __eq__(self, other: Any) -> bool: ...
 
 class BusyStatus(int, Enum):
-    """Represents the active concurrency fence state of a dataset.
+    """协作标记，可传给 `mark_status`。
 
-    Used to lock datasets during disk operations to prevent race conditions
-    and concurrent modification conflicts across storage backends.
-
-    Attributes:
-        Free: Dataset is idle and available for reading or writing.
-        Reading: Dataset is actively being read by one or more processes.
-        Modifying: Dataset files are currently being modified on disk.
-        Deleting: Dataset files or metadata are in the process of being deleted.
-        Creating: Dataset is currently being generated or initially written.
-
-    Example:
-        ```python
-         service = DSFService()
-         service.mark_status("data@v1", BusyStatus.Modifying)
-
-        ```
-    """
+    Attributes
+    ----------
+    Free : BusyStatus
+        空闲。
+    Reading : BusyStatus
+        读取中，允许校验和更新，不允许覆盖登记。
+    Creating, Modifying, Deleting : BusyStatus
+        创建、修改或删除中。阻止更新及覆盖，校验会报告 Busy。"""
 
     Free = 0
     Reading = 1
@@ -48,45 +48,53 @@ class BusyStatus(int, Enum):
     Creating = 4
 
 class DataSetVerifyRes:
-    """Result of a dataset verification operation.
+    """单次校验的返回对象。通常从服务方法获取。
 
-    Attributes:
-        status: The primary health or concurrency status of the target dataset.
-        dep_status: A list containing the health statuses of direct and indirect dependencies.
+    Attributes
+    ----------
+    status : DatasetStatus
+        当前目标的校验状态。
+    dep_status : list[DatasetStatus]
+        深度校验时的直接上游状态，自身校验时为空列表。
+    mode : str
+        本次使用的 full 或 quick 模式。
+    diff : Optional[dict]
+        仅在请求差异且目标自身为 Broken 时有值。含 added、removed、modified、type_changed。
 
-    Example:
-        ```python
-         res = service.verify_deep("nlp_corpus@v2.0")
-         if res.status == DatasetStatus.Broken:
-             print("Dataset corruption detected!")
-
-        ```
-    """
+    Examples
+    --------
+    >>> result = svc.verify_deep("clean@v1")
+    >>> result.status, result.dep_status, result.mode, result.diff
+    (Healthy, [Healthy], 'full', None)"""
 
     status: DatasetStatus
     dep_status: list[DatasetStatus]
     mode: str
     diff: Optional[dict[str, Any]]
 
-    def __init__(self, status: DatasetStatus, dep_status: list[DatasetStatus]) -> None:
-        """Initializes a verification result object.
-
-        Args:
-            status: The primary dataset status.
-            dep_status: List of statuses for dependent datasets.
-
-        Example:
-            ```python
-             res = DataSetVerifyRes(DatasetStatus.Healthy, [DatasetStatus.Healthy])
-             assert res.status == DatasetStatus.Healthy
-
-            ```
-        """
-        ...
-
+    def __init__(
+        self, status: DatasetStatus, dep_status: list[DatasetStatus]
+    ) -> None: ...
     def __repr__(self) -> str: ...
 
 class FileRow:
+    """清单中的一行。通过 `svc.list_files` 获取。
+
+    Attributes
+    ----------
+    rel_path : Path
+        相对于登记根的路径。
+    entry_type : str
+        `file`、`dir` 或 `symlink`。
+    size : int
+        文件字节数，目录为零。链接跟随目标。
+    mtime_ns : int
+        Unix 纳秒，精度不同于登记时间。
+    content_hash : str
+        32 字节摘要的 64 位十六进制编码。
+    extra : dict
+        文件级扩展信息，无值时为空字典。"""
+
     rel_path: Path
     entry_type: str
     size: int
@@ -95,26 +103,40 @@ class FileRow:
     extra: dict[str, Any]
 
 class MetaData:
-    """Metadata snapshot representing a registered dataset in DataSpringFlow.
+    """某一时刻的登记快照。修改返回的字典不会写回注册中心。
 
-    Attributes:
-        name: The dataset name (without tag).
-        tag: The version tag of the dataset (e.g., "v1.0").
-        hash: The cryptographic hex hash representing the dataset contents.
-        path: Absolute or relative string path to the actual dataset files.
-        description_path: String path to the descriptive markdown or text document.
-        script_path: String path to the processing or generation script.
-        owner: The username or nickname of the dataset owner (formatted as "user$nick").
-        dependencies: List of formatted dataset IDs ("name@tag") that this depends on.
-
-    Example:
-        ```python
-
-         meta = service.query_meta("imagenet@v1.0")[0].metadata
-         print(f"Dataset path: {meta.path}")
-
-        ```
-    """
+    Attributes
+    ----------
+    name, tag : str
+        共同组成数据集 ID。
+    path, description_path, script_path : str
+        数据、说明和生成脚本的登记路径。
+    owner : str
+        用户名及可选别名。此字段不授予访问权限。
+    dependencies : list[str]
+        直接上游 ID。
+    hash : str
+        基线根哈希，十六进制字符串。
+    merkle_version : int
+        哈希规则版本。v1 需重算，v2 可直接校验。
+    file_count, total_bytes : Optional[int]
+        普通文件数量与字节总数。旧登记可能为空。
+    created_at, updated_at : Optional[int]
+        首次登记及更新时间，UTC Unix 秒。
+    script_hash, script_commit : Optional[str]
+        登记时的脚本哈希及手动提供的提交号。
+    extra : dict
+        数据集级 JSON 扩展对象。
+    last_verified_at : Optional[int]
+        最近校验或成功更新的 UTC Unix 秒。
+    last_verify_status, last_verify_mode : Optional[str]
+        历史结果及实际模式，新登记可为空。
+    busy_status : BusyStatus
+        当前协作状态。
+    busy_owner : Optional[str]
+        占用者，格式为 `用户@主机:进程号`。
+    busy_since : Optional[int]
+        占用开始的 UTC Unix 秒。"""
 
     name: str
     tag: str
@@ -140,101 +162,101 @@ class MetaData:
     busy_since: Optional[int]
 
     def id(self) -> str:
-        """Returns the formatted dataset identifier.
+        """拼接名称和标签。
 
-        Returns:
-            The dataset identifier string in the format "name@tag".
+        Returns
+        -------
+        str
+            格式为 `name@tag`，不包含后端。
 
-        Example:
-            ```python
-             meta = service.query_meta("imagenet@v1.0")[0].metadata
-             assert meta.id() == "imagenet@v1.0"
-
-            ```
-        """
-        ...
+        Examples
+        --------
+        >>> svc.query_meta("raw@v1")[0].metadata.id()
+        'raw@v1'"""
 
     def __repr__(self) -> str: ...
 
 class BackendAddr:
-    """Represents the address and connection mode of a DataSpringFlow backend.
-
-    Example:
-        ```python
-         local_backend = BackendAddr.local_global()
-         remote_backend = BackendAddr.remote_global("https://dsf.lab.org")
-
-        ```
-    """
+    """使用下列工厂方法显式选择后端。"""
 
     @staticmethod
     def private(username: Optional[str] = None) -> BackendAddr:
-        """Creates a Private backend address targeting localized SQLite storage.
+        """选择当前服务所挂载的私有库。
 
-        Args:
-            username: Optional target username. If None, auto-detects current OS user.
+        Parameters
+        ----------
+        username : str, optional
+            地址中的用户名标签。省略时读取系统用户名。
 
-        Returns:
-            A configured private `BackendAddr` instance.
+        Returns
+        -------
+        BackendAddr
+            当前服务的私有后端地址。
 
-        Example:
-            ```python
-             private_addr = BackendAddr.private("flyingbucket")
+        Notes
+        -----
+        传入另一个用户名不会切换系统身份或打开那个人的数据库。
 
-            ```
-        """
-        ...
+        Examples
+        --------
+        >>> addr = BackendAddr.private()
+        >>> len(svc.query_meta("raw@v1", target_backend=addr))
+        1"""
 
     @staticmethod
     def local_global() -> BackendAddr:
-        """Creates a Local-Global backend address using default system SQLite storage.
+        """选择系统全局注册中心。
 
-        Returns:
-            A configured local-global `BackendAddr` instance.
+        Returns
+        -------
+        BackendAddr
+            本机全局后端的地址。
 
-        Example:
-            ```python
-             addr = BackendAddr.local_global()
-             metas = service.query_meta("data@v1", target_backend=addr)
+        Raises
+        ------
+        FileNotFoundError
+            没有找到全局配置文件。
 
-            ```
-        """
-        ...
+        Notes
+        -----
+        需由管理员先配置全局库，并由用户连接到该库。构造地址本身不会授予读写权限。"""
 
     @staticmethod
     def remote_global(server_url: str) -> BackendAddr:
-        """Creates a Remote-Global backend address connecting to a remote DSF server.
+        """构造预留的远程地址。
 
-        Args:
-            server_url: The full HTTP/HTTPS URL of the remote DSF server endpoint.
+        Parameters
+        ----------
+        server_url : str
+            远端 URL 字符串。
 
-        Returns:
-            A configured remote-global `BackendAddr` instance.
+        Returns
+        -------
+        BackendAddr
+            地址对象。v0.3.0 尚不支持远程访问。
 
-        Example:
-            ```python
-             remote_addr = BackendAddr.remote_global("https://dsf-server.local:8080")
+        Examples
+        --------
+        >>> remote = BackendAddr.remote_global("https://example.invalid")
+        >>> try:
+        ...     svc.query_meta("raw@v1", target_backend=remote)
+        ... except NotImplementedError as exc:
+        ...     print(type(exc).__name__)
+        NotImplementedError
 
-            ```
-        """
-        ...
+        可以构造地址，但服务调用会明确拒绝，不会连接远端。"""
 
     def __repr__(self) -> str: ...
 
 class ScopedMetaData:
-    """A wrapper containing dataset metadata paired with its corresponding backend source.
+    """携带来源的查询结果。
 
-    Attributes:
-        backend: The backend address where this metadata resides.
-        metadata: The dataset metadata object.
-
-    Example:
-        ```python
-         scoped = service.query_meta("imagenet@v1.0")[0]
-         print(f"Found in {scoped.backend}")
-
-        ```
-    """
+    Attributes
+    ----------
+    backend : BackendAddr
+        命中的后端。
+    metadata : MetaData
+        该后端中的登记快照。"""
     @property
     def backend(self) -> BackendAddr: ...
     @property
@@ -242,19 +264,14 @@ class ScopedMetaData:
     def __repr__(self) -> str: ...
 
 class ScopedId:
-    """A wrapper containing a dataset ID paired with its corresponding backend source.
+    """携带来源的引用记录。
 
-    Attributes:
-        backend: The backend address where this identifier resolves.
-        id: The formatted dataset ID string ("name@tag").
-
-    Example:
-        ```python
-         refs = service.check_is_referenced("base_data@v1.0")
-         print([ref.id for ref in refs])
-
-        ```
-    """
+    Attributes
+    ----------
+    backend : BackendAddr
+        下游所在的后端。
+    id : str
+        直接引用目标的下游 ID。"""
     @property
     def backend(self) -> BackendAddr: ...
     @property
@@ -262,90 +279,95 @@ class ScopedId:
     def __repr__(self) -> str: ...
 
 class DSFDataset:
-    """Represents an active dataset object within the DataSpringFlow ecosystem.
+    """保留的运行时封装。推荐通过 `DSFService` 读取和校验。
 
-    Attributes:
-        metadata: A snapshot of the dataset's current metadata.
-        detailed_status: The latest verification status of the dataset and dependencies.
-
-    Example:
-        ```python
-         # Typically managed internally by DSFService during verification
-         print(f"Current verification status: {dataset.detailed_status.status}")
-
-        ```
-    """
+    Attributes
+    ----------
+    metadata : MetaData
+        元数据快照。
+    detailed_status : DataSetVerifyRes
+        详细状态。"""
     @property
     def metadata(self) -> MetaData: ...
     @property
     def detailed_status(self) -> DataSetVerifyRes: ...
     def verify(self, _backend_auth: Any, _show_diff: bool = False) -> DataSetVerifyRes:
-        """Deprecated verification method on the dataset object.
+        """保留的旧接口，请改用 `DSFService.verify_self` 或 `DSFService.verify_deep`。
 
-        Args:
-            _backend_auth: Authentication binding for the backend.
-            _show_diff: Whether to display file-level differences.
+        Parameters
+        ----------
+        _backend_auth : object
+            旧版后端参数。
+        _show_diff : bool, optional
+            旧版差异选项。
 
-        Raises:
-            RuntimeError: Always raised. Recommendation is to use `DSFService.verify_deep`.
-        """
-        ...
+        Raises
+        ------
+        RuntimeError
+            该方法始终拒绝调用。"""
 
     def __repr__(self) -> str: ...
 
 class DSFService:
-    """Main service entrypoint for managing, querying, and verifying datasets.
+    """打开配置中的注册中心，提供登记、校验和依赖查询操作。
 
-    Provides core concurrency fencing (`mark_status`), cryptographic hashing
-    (`update_merkle`), and topological DAG verification across storage backends.
+    Raises
+    ------
+    FileNotFoundError
+        没有用户或全局配置。首次使用先执行 `dsf init`。
+    RuntimeError
+        数据库版本不兼容或无法建立连接。
 
-    Example:
-        ```python
-         service = DSFService()
-         # Erect fence -> mutate disk -> seal changes -> tear down fence
-         service.mark_status("data@v1", BusyStatus.Modifying)
-         # ... modify disk files ...
-         service.update_merkle("data@v1")
-         service.mark_status("data@v1", BusyStatus.Free)
+    Notes
+    -----
+    构造时可自动升级可写库。升级前请先备份。通常在同一个进程中复用服务实例。示例中的 `svc` 由临时环境创建。
 
-        ```
-    """
+    Examples
+    --------
+    >>> type(svc).__name__
+    'DSFService'
+    >>> len(svc.list_all_metadata())
+    2
 
-    def __init__(self) -> None:
-        """Initializes the DSF service by auto-detecting default backend hierarchy.
+    示例只挂载一个临时私有库，其中有原始数据和派生数据各一份。"""
 
-        Raises:
-            RuntimeError: If the backend architecture fails to initialize or connect.
-
-        Example:
-            ```python
-            service = DSFService()
-
-            ```
-        """
-        ...
-
+    def __init__(self) -> None: ...
     def query_meta(
         self, id: str, target_backend: Optional[BackendAddr] = None
     ) -> list[ScopedMetaData]:
-        """Queries metadata for a specific dataset identifier across backends.
+        """按 ID 读取带后端来源的元数据快照。
 
-        Args:
-            id: The formatted dataset identifier (e.g., "imagenet@v1.0").
-            target_backend: Optional specific backend to query.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        target_backend : BackendAddr, optional
+            限制到一个后端。省略时返回全部同名命中，私有库在前。
 
-        Returns:
-            A list of `ScopedMetaData` objects matching the identifier.
+        Returns
+        -------
+        list[ScopedMetaData]
+            每个元素包括 `backend` 和 `metadata`。
 
-        Example:
-            ```python
-            metas = service.query_meta("imagenet@v1.0")
-            if metas:
-                print("Dataset found.")
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        ValueError
+            ID 不符合命名规则。
 
-            ```
-        """
-        ...
+        Notes
+        -----
+        没有命中会抛出异常。返回的快照不会随之后的写入自动刷新。
+
+        Examples
+        --------
+        >>> rows = svc.query_meta("raw@v1", target_backend=BackendAddr.private())
+        >>> m = rows[0].metadata
+        >>> m.id(), m.file_count, m.total_bytes, m.extra["batch"]
+        ('raw@v1', 1, 11, 7)
+
+        11 是登记时普通文件的字节总数。读取此字段不会扫描目录。"""
 
     def register(
         self,
@@ -365,69 +387,126 @@ class DSFService:
         jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> None:
-        """Registers a new dataset into the DataSpringFlow ecosystem.
+        """读取数据并建立一个新登记，同时保存文件清单和直接依赖。
 
-        For large directories, this operation initializes disk Merkle hashing.
-        It verifies dependency DAG health before committing the initial records.
+        Parameters
+        ----------
+        name : str
+            名称，长度 1 至 128，允许 ASCII 字母、数字、点、下划线和连字符，不能以点开头。
+        tag : str
+            版本标签，遵循与名称相同的规则。两者用 `@` 连接。
+        path : str
+            已存在的数据目录或单文件。建议传绝对路径。
+        script_path : str
+            已存在的生成脚本或目录。仅普通文件会计算脚本哈希。
+        owner_nickname : str, optional
+            附加到系统用户名的别名，最多 32 个 ASCII 字母、数字、点、下划线或连字符。
+        dependencies : list[str], optional
+            直接上游 ID。依赖必须已登记且不能产生环。
+        description_path : str, optional
+            现有说明文件。省略时在数据库旁的 `descriptions/` 创建 Markdown 模板。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+        force_heal : bool, optional
+            若直接依赖自身为 Broken，允许更新其基线并重验依赖树。仅在 quick 或 full 检查中有效。
+        overwrite : bool, optional
+            显式替换同库的空闲登记。默认拒绝重复 ID。
+        deps_check : str, optional
+            `"none"` 只校验结构，`"recorded"` 要求直接依赖上次结果健康，`"quick"` 和默认的 `"full"` 会递归校验。
+        script_commit : str, optional
+            调用者指定的脚本提交号。不会自动读取 Git。
+        extra : dict, optional
+            可序列化为 JSON 对象的扩展信息，键为字符串。
+        jobs : int, optional
+            并发读取文件数上限，必须为正。省略时使用配置值。
+        progress : Callable, optional
+            接收进度字典的回调。字段为 `completed_files`、`total_files`、`completed_bytes`、`total_bytes` 和 `bytes_read`。
 
-        Args:
-            name: Name of the dataset (without tag or '@').
-            tag: Version tag (e.g., "v1.0").
-            path: String path to target dataset directory or files.
-            script_path: String path to generating script.
-            owner_nickname: Optional nickname (formats to `linux_user$nick`).
-            dependencies: Optional list of required parent IDs ("name@tag").
-            description_path: Optional markdown description path.
-            target_backend: Optional backend destination for saving.
-            force_heal: Refresh changed direct dependencies and recheck their upstreams.
-            overwrite: Explicitly replace an existing idle registration.
-            deps_check: Choose structural, recorded, quick or full dependency checks.
-            script_commit: Caller-supplied commit of the processing script.
-            extra: JSON-compatible metadata stored with the registration.
-            jobs: Maximum number of parallel file readers.
-            progress: Optional callback receiving file and byte counts.
+        Returns
+        -------
+        None
+            完成后用 `query_meta` 查看登记。
 
-        Raises:
-            RuntimeError: If dataset registration or initialization fails.
+        Raises
+        ------
+        FileExistsError
+            目标 ID 已存在且未允许覆盖。
+        ValueError
+            名称不合法、依赖缺失或检查未通过。
+        RuntimeError
+            目标处于占用状态，或依赖形成环。
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
 
-        Example:
-            ```python
-             service.register(
-                 name="clean_corpus", tag="v1.0",
-                 path="./data/corpus", script_path="./scripts/clean.py",
-                 dependencies=["raw_corpus@v1.0"], force_heal=True
-             )
-            ```
-        """
-        ...
+        Notes
+        -----
+        新数据本身始终全量读取。初次登记会生成哈希基线，最近一次校验的三个字段仍为空。覆盖会重建文件行及其扩展字段。
+
+        Examples
+        --------
+        >>> svc.register("archive", "v2", str(raw), str(demo.script),
+        ...              dependencies=["raw@v1"], deps_check="none",
+        ...              extra={"batch": 8}, jobs=1)
+        >>> m = svc.query_meta("archive@v2")[0].metadata
+        >>> m.id(), m.file_count, m.extra["batch"], m.last_verified_at
+        ('archive@v2', 1, 8, None)
+
+        新 ID 引用同一数据目录，没有复制文件。末尾的 None 表示还没有独立校验记录。"""
 
     def update_merkle(
-        self, id: str, target_backend: Optional[BackendAddr] = None,
-        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        self,
+        id: str,
+        target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full",
+        jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> None:
-        """Recalculates and seals the Merkle tree hash for a registered dataset.
+        """接受磁盘现状，替换指定登记的哈希基线和文件清单。
 
-        Run after releasing a `BusyStatus.Modifying` concurrency fence.
-        It commits the new disk state to storage so subsequent verifications return `Healthy`.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+        mode : str, optional
+            `"full"` 读取全部内容。`"quick"` 可复用路径、大小及修改时间均未变的普通文件哈希。
+        jobs : int, optional
+            并发读取文件数上限，必须为正。省略时使用配置值。
+        progress : Callable, optional
+            接收进度字典的回调。字段为 `completed_files`、`total_files`、`completed_bytes`、`total_bytes` 和 `bytes_read`。
 
-        Args:
-            id: The dataset identifier ("name@tag").
-            target_backend: Optional target backend where the dataset resides.
+        Returns
+        -------
+        None
+            提交成功后重新查询，读取新的根哈希和时间。
 
-        Raises:
-            RuntimeError: If recalculating or saving the Merkle tree fails.
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
+        RuntimeError
+            写入受占用标记阻止、并发修改发生冲突或事务失败。
 
-        Example:
-            ```python
-             service.mark_status("corpus@v1", BusyStatus.Modifying)
-             # Alter disk files...
-             service.mark_status("corpus@v1", BusyStatus.Free)
-             service.update_merkle("corpus@v1")
+        Notes
+        -----
+        确认变化符合预期后再调用。旧格式首次更新强制 Full。相同路径、相同类型的条目保留扩展信息。更新不会自动重新登记脚本或校验上游。
 
-            ```
-        """
-        ...
+        Examples
+        --------
+        >>> _ = (raw / "day.csv").write_bytes(b"new")
+        >>> svc.verify_self("raw@v1").status
+        Broken
+        >>> svc.update_merkle("raw@v1")
+        >>> m = svc.query_meta("raw@v1")[0].metadata
+        >>> m.total_bytes, m.last_verify_status, m.last_verify_mode
+        (3, 'healthy', 'full')
+
+        3 字节的新内容成为后续比较的基准。旧内容不会被恢复。"""
 
     def delete_metadata(
         self,
@@ -435,122 +514,207 @@ class DSFService:
         force: bool = False,
         target_backend: Optional[BackendAddr] = None,
     ) -> None:
-        """Deletes a dataset's metadata records from the specified database.
+        """从指定注册中心删除登记和关联清单。
 
-        To ensure safety during long cleanup tasks, consider marking the dataset with
-        `BusyStatus.Deleting` before removing physical disk files or unregistering metadata.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        force : bool, optional
+            默认 False，有可见下游时拒绝删除。True 跳过引用保护，可能留下悬空依赖。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
 
-        Args:
-            id: The dataset identifier to delete.
-            force: If True, forces deletion even if downstream datasets depend on this.
-            target_backend: Optional target backend to execute deletion against.
+        Returns
+        -------
+        None
+            删除登记及其文件行、作为子节点的依赖边，保留数据文件。
 
-        Raises:
-            RuntimeError: If deletion fails or if dependencies exist without force=True.
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
+        ValueError
+            仍有下游引用，或 ID 无效。
 
-        Example:
-            ```python
-             service.mark_status("old_data@v0.1", BusyStatus.Deleting)
-             import shutil; shutil.rmtree("./data/old_data")  # Remove disk files
-             service.delete_metadata("old_data@v0.1", force=True)
-            ```
-        """
-        ...
+        Notes
+        -----
+        删除前检查占用与引用范围。删除操作不自动移除指向该 ID 的其他登记。
+
+        Examples
+        --------
+        >>> svc.delete_metadata("clean@v1")
+        >>> svc.check_is_referenced("raw@v1"), (clean / "train.csv").exists()
+        ([], True)
+
+        派生登记已经移除，原始文件仍在磁盘上。"""
 
     def verify_deep(
-        self, id: str, show_diff: bool = False, target_backend: Optional[BackendAddr] = None,
-        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        self,
+        id: str,
+        show_diff: bool = False,
+        target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full",
+        jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> DataSetVerifyRes:
-        """Performs deep topological verification of target and its dependency DAG.
+        """按拓扑顺序先校验上游，再校验目标。
 
-        Respects concurrency fences: if any upstream dependency is marked with a non-read
-        busy status, verification short-circuits to report the lock without hashing.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        show_diff : bool, optional
+            为 True 且目标自身内容不一致时，在 `diff` 中返回完整差异。
+        target_backend : BackendAddr, optional
+            指定读取位置。省略时先查私有库，再查本机全局库。
+        mode : str, optional
+            `"full"` 读取全部内容。`"quick"` 可复用路径、大小及修改时间均未变的普通文件哈希。
+        jobs : int, optional
+            并发读取文件数上限，必须为正。省略时使用配置值。
+        progress : Callable, optional
+            接收进度字典的回调。字段为 `completed_files`、`total_files`、`completed_bytes`、`total_bytes` 和 `bytes_read`。
 
-        Args:
-            id: The dataset identifier to verify.
-            show_diff: If True, returns file-level diffs when corruption is detected.
-            target_backend: Optional specific backend to run verification against.
+        Returns
+        -------
+        DataSetVerifyRes
+            目标状态和直接上游的状态列表。更深层的故障通过 BrokenDeps 向下传播。
 
-        Returns:
-            A `DataSetVerifyRes` with the state of target and all dependencies.
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        ValueError
+            ID、校验模式或并发数非法。
+        OSError
+            遍历或读取数据时失败。不能把读取失败当作内容一致。
+        RuntimeError
+            存在待重算的旧登记、图结构异常，或校验期间登记被替换。
 
-        Raises:
-            RuntimeError: If the deep verification process fails to execute.
+        Notes
+        -----
+        显式后端只选择根登记。依赖按 ID 解析，私有库优先。进度事件按数据集重新计数。根的 `diff` 不会汇总所有上游文件。
 
-        Example:
-            ```python
-             res = service.verify_deep("clean_corpus@v1.0")
-             if res.status == DatasetStatus.Healthy:
-                 print("DAG verified and ready.")
+        Examples
+        --------
+        >>> _ = (raw / "day.csv").write_bytes(b"changed")
+        >>> result = svc.verify_deep("clean@v1", show_diff=True)
+        >>> result.status, result.dep_status, result.diff
+        (BrokenDeps, [Broken], None)
 
-            ```
-        """
-        ...
+        派生文件本身没有变化。对 `raw@v1` 调用 `verify_self` 并传入 `show_diff=True` 才能看到具体文件。"""
 
     def verify_self(
-        self, id: str, show_diff: bool = False, target_backend: Optional[BackendAddr] = None,
-        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        self,
+        id: str,
+        show_diff: bool = False,
+        target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full",
+        jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> DataSetVerifyRes:
-        """Performs verification strictly on target dataset, ignoring upstream states.
+        """只校验目标自身，并在库可写时保存本次结果。
 
-        Short-circuits immediately if the dataset is under an active concurrency fence
-        (such as `BusyStatus.Modifying`), avoiding collisions with ongoing disk IO.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        show_diff : bool, optional
+            为 True 且目标自身内容不一致时，在 `diff` 中返回完整差异。
+        target_backend : BackendAddr, optional
+            指定读取位置。省略时先查私有库，再查本机全局库。
+        mode : str, optional
+            `"full"` 读取全部内容。`"quick"` 可复用路径、大小及修改时间均未变的普通文件哈希。
+        jobs : int, optional
+            并发读取文件数上限，必须为正。省略时使用配置值。
+        progress : Callable, optional
+            接收进度字典的回调。字段为 `completed_files`、`total_files`、`completed_bytes`、`total_bytes` 和 `bytes_read`。
 
-        Args:
-            id: The dataset identifier to verify.
-            show_diff: If True, returns file-level diffs when corruption is detected.
-            target_backend: Optional specific backend to run verification against.
+        Returns
+        -------
+        DataSetVerifyRes
+            自身的 `status`、实际 `mode` 和可选 `diff`。`dep_status` 为空列表。
 
-        Returns:
-            A `DataSetVerifyRes` containing only the health of target dataset.
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        ValueError
+            ID、校验模式或并发数非法。
+        OSError
+            遍历或读取数据时失败。不能把读取失败当作内容一致。
+        RuntimeError
+            存在待重算的旧登记、图结构异常，或校验期间登记被替换。
 
-        Raises:
-            RuntimeError: If self verification process fails to execute.
+        Notes
+        -----
+        校验不替换已登记哈希。正在创建、修改或删除时直接返回 Busy。只读库不能保存结果，但仍可返回本次校验状态。
 
-        Example:
-            ```python
-             res = service.verify_self("clean_corpus@v1.0")
-             if res.status == DatasetStatus.Healthy:
-                 print("Disk data is verified and safe for concurrent read.")
+        Examples
+        --------
+        >>> events = []
+        >>> check = svc.verify_self("raw@v1", mode="quick", progress=events.append)
+        >>> check.status, check.mode, check.diff
+        (Healthy, 'quick', None)
+        >>> events[-1]["completed_bytes"], events[-1]["bytes_read"]
+        (11, 0)
 
-            ```
-        """
-        ...
+        样例的修改时间已固定在过去，Quick 复用了 11 字节对应的哈希。实际读取量为 0。"""
 
     def list_all_metadata(self) -> list[ScopedMetaData]:
-        """Lists all dataset metadata registered across available backends.
+        """列出本服务挂载的私有库和全局库中的所有登记。
 
-        Returns:
-            A list of all discovered `ScopedMetaData` objects.
+        Returns
+        -------
+        list[ScopedMetaData]
+            带来源的快照列表。空库返回空列表。
 
-        Raises:
-            IOError: If querying the backend databases fails.
-        """
-        ...
+        Raises
+        ------
+        RuntimeError
+            查询注册中心失败。
+
+        Notes
+        -----
+        同名登记可能出现两次。需要稳定顺序时自行排序。
+
+        Examples
+        --------
+        >>> sorted(item.metadata.id() for item in svc.list_all_metadata())
+        ['clean@v1', 'raw@v1']
+
+        列表元素通过属性访问。需要区分同名登记时同时检查 `item.backend`。"""
 
     def check_is_referenced(self, target_id: str) -> list[ScopedId]:
-        """Finds all downstream datasets that depend on the specified dataset.
+        """查询直接引用指定 ID 的下游。
 
-        Args:
-            target_id: The identifier of the parent dataset to check for references.
+        Parameters
+        ----------
+        target_id : str
+            要检查的上游数据集 ID。
 
-        Returns:
-            A list of `ScopedId` objects representing dependent datasets.
+        Returns
+        -------
+        list[ScopedId]
+            每项包含下游 ID 及其所在后端。
 
-        Raises:
-            IOError: If querying the backend graph fails.
+        Raises
+        ------
+        ValueError
+            标识格式不合法。
 
-        Example:
-            ```python
-             refs = service.check_is_referenced("raw_corpus@v1.0")
-             if refs:
-                 print("Cannot modify safely: other datasets depend on this!")
+        Notes
+        -----
+        结果覆盖范围受权限限制。脚本需要判断是否遗漏其他用户的登记时，请使用 `reference_report`。
 
-            ```
-        """
-        ...
+        Examples
+        --------
+        >>> [r.id for r in svc.check_is_referenced("raw@v1")]
+        ['clean@v1']
+
+        返回直接下游，方向与 `MetaData.dependencies` 相反。"""
 
     def mark_status(
         self,
@@ -558,34 +722,309 @@ class DSFService:
         status: BusyStatus,
         target_backend: Optional[BackendAddr] = None,
     ) -> None:
-        """Sets or releases a concurrency fence (busy status) on a target dataset.
+        """写入或清除协作式占用标记。
 
-        Essential for preventing concurrent modification collisions or race conditions
-        while mutating disk files or computing Merkle trees.
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        status : BusyStatus
+            使用 Creating、Modifying、Deleting、Reading 或 Free。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
 
-        Args:
-            id: The dataset identifier ("name@tag").
-            status: The target concurrency status (e.g., BusyStatus.Modifying or BusyStatus.Free).
-            target_backend: Optional specific backend to execute against.
+        Returns
+        -------
+        None
+            非空闲状态同时记录用户、主机、进程号和起始时间。
 
-        Raises:
-            RuntimeError: If setting the status in the target storage backend fails.
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
 
-        Example:
-            ```python
-             service.mark_status("data@v1", BusyStatus.Modifying)
-             # Perform disk modifications...
-             service.mark_status("data@v1", BusyStatus.Free)
-             service.update_merkle("data@v1")
+        Notes
+        -----
+        此操作会覆盖现有标记，不提供互斥锁或写入者身份校验。多写入者应在外部协调。
 
-            ```
-        """
-        ...
+        Examples
+        --------
+        >>> svc.mark_status("raw@v1", BusyStatus.Modifying)
+        >>> svc.verify_self("raw@v1").status == DatasetStatus.Busy(BusyStatus.Modifying)
+        True
+        >>> svc.mark_status("raw@v1", BusyStatus.Free)
+        >>> svc.query_meta("raw@v1")[0].metadata.busy_owner is None
+        True
 
-    def list_files(self, id: str, target_backend: Optional[BackendAddr] = None) -> list[FileRow]: ...
-    def set_extra(self, id: str, extra: dict[str, Any], target_backend: Optional[BackendAddr] = None) -> None: ...
-    def set_file_extra(self, id: str, changes: list[dict[str, Any]], target_backend: Optional[BackendAddr] = None) -> None: ...
-    def query_dependency_graph(self, id: str, verify: Optional[Literal["quick", "full"]] = None) -> dict[str, Any]: ...
-    def compare(self, a: str, b: str) -> dict[str, Any]: ...
-    def unlock(self, id: str, target_backend: Optional[BackendAddr] = None) -> None: ...
-    def reference_report(self, target_id: str) -> tuple[list[ScopedId], Optional[str]]: ...
+        释放占用会清空占用者和起始时间，原有的哈希基线不变。"""
+
+    def list_files(
+        self, id: str, target_backend: Optional[BackendAddr] = None
+    ) -> list[FileRow]:
+        """读取登记时的文件、子目录和符号链接记录。
+
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        target_backend : BackendAddr, optional
+            指定读取位置。省略时先查私有库，再查本机全局库。
+
+        Returns
+        -------
+        list[FileRow]
+            每行有原始相对路径、类型、大小、修改时间、哈希和扩展对象。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        RuntimeError
+            旧格式尚无清单，需要先建立 v2 基线。
+
+        Notes
+        -----
+        该方法一次性加载全部行。清单不包含根目录本身，单文件根的相对路径为 `.`。
+
+        Examples
+        --------
+        >>> row, = svc.list_files("raw@v1")
+        >>> str(row.rel_path), row.entry_type, row.size, row.content_hash[:12]
+        ('day.csv', 'file', 11, '5170c3af41a1')
+
+        这里只截取 12 位便于阅读。程序比较内容时应使用完整的 64 位十六进制字符串。"""
+
+    def set_extra(
+        self,
+        id: str,
+        extra: dict[str, Any],
+        target_backend: Optional[BackendAddr] = None,
+    ) -> None:
+        """按顶层键合并数据集扩展字段。
+
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        extra : dict
+            新的 JSON 键值，同名键的值整体替换，包括嵌套对象。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+
+        Returns
+        -------
+        None
+            写入扩展对象及更新时间。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
+        ValueError
+            元数据无法解析为 JSON 对象。
+
+        Notes
+        -----
+        不会重算哈希。JSON 的 null 会保留为值。
+
+        Examples
+        --------
+        >>> before = svc.query_meta("raw@v1")[0].metadata
+        >>> svc.set_extra("raw@v1", {"batch": 8, "verified": True})
+        >>> after = svc.query_meta("raw@v1")[0].metadata
+        >>> after.extra["source"], after.extra["batch"], before.hash == after.hash
+        ('lab', 8, True)
+
+        原有的 source 仍在，batch 已覆盖，根哈希保持不变。"""
+
+    def set_file_extra(
+        self,
+        id: str,
+        changes: list[dict[str, Any]],
+        target_backend: Optional[BackendAddr] = None,
+    ) -> None:
+        """在一次事务中为指定条目替换扩展对象。
+
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        changes : list[dict]
+            每项含 `path` 和 `extra`。路径使用登记的相对路径字符串或 Path 对象。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+
+        Returns
+        -------
+        None
+            全部修改一起提交。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
+        ValueError
+            任一路径在清单中不存在时回滚整批修改。
+        KeyError
+            变更对象缺少 path 或 extra。
+
+        Notes
+        -----
+        这里对每行执行整体替换。要保留旧键，请先读取并在调用方合并。
+
+        Examples
+        --------
+        >>> file, = svc.list_files("raw@v1")
+        >>> svc.set_file_extra("raw@v1", [{"path": file.rel_path, "extra": {"rows": 1}}])
+        >>> svc.list_files("raw@v1")[0].extra
+        {'rows': 1}
+
+        rows 由调用者提供。DSF 不会解码 CSV 来统计业务行数。"""
+
+    def query_dependency_graph(
+        self, id: str, verify: Optional[Literal["quick", "full"]] = None
+    ) -> dict[str, Any]:
+        """获取目标及所有上游组成的依赖子图。
+
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        verify : str, optional
+            默认 None，仅加载历史结果。指定 `"quick"` 或 `"full"` 时先执行深度校验。
+
+        Returns
+        -------
+        dict
+            含 `nodes` 和 `edges`。每条边的 source 是派生数据集，target 是它直接依赖的上游。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        ValueError
+            不支持的校验模式。
+        RuntimeError
+            依赖成环或底层校验失败。
+
+        Notes
+        -----
+        节点包含 id、owner、status、busy_status、last_verified_at 和 last_verify_mode。节点顺序不固定。
+
+        Examples
+        --------
+        >>> graph = svc.query_dependency_graph("clean@v1")
+        >>> sorted((n["id"], n["status"]) for n in graph["nodes"])
+        [('clean@v1', 'unverified'), ('raw@v1', 'unverified')]
+        >>> [(e["source"], e["target"]) for e in graph["edges"]]
+        [('clean@v1', 'raw@v1')]
+
+        两项都已有基线，尚无独立校验记录。图中的边读作“clean 依赖 raw”。"""
+
+    def compare(self, a: str, b: str) -> dict[str, Any]:
+        """按已登记的普通文件内容对齐两个数据集。
+
+        Parameters
+        ----------
+        a : str
+            左侧 ID，私有库优先。
+        b : str
+            右侧 ID，私有库优先。
+
+        Returns
+        -------
+        dict
+            `shared`、`only_a`、`only_b` 包含哈希及两侧路径。`duplicates_a` 和 `duplicates_b` 是同侧重复路径组。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        RuntimeError
+            一侧登记仍需要重算。
+
+        Notes
+        -----
+        不扫描磁盘。只在一侧出现的内容会在结果中列出，Python 不为这种差异抛异常。
+
+        Examples
+        --------
+        >>> report = svc.compare("raw@v1", "clean@v1")
+        >>> group = report["shared"][0]
+        >>> group["a"], group["b"], report["only_a"], report["only_b"]
+        (['day.csv'], ['train.csv'], [], [])
+
+        文件改名后仍属于同一个内容组。若要判定副本数量相同，还需比较两侧路径数。"""
+
+    def unlock(self, id: str, target_backend: Optional[BackendAddr] = None) -> None:
+        """手动清除已经确认失效的占用标记。
+
+        Parameters
+        ----------
+        id : str
+            数据集标识，如 `raw@v1`。
+        target_backend : BackendAddr, optional
+            写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+
+        Returns
+        -------
+        None
+            标记恢复到 Free。
+
+        Raises
+        ------
+        FileNotFoundError
+            找不到指定登记或所需路径。
+        PermissionError
+            目标库只读或当前用户没有相应文件权限。
+        RuntimeError
+            读取到的标记在清除前已被替换。
+
+        Notes
+        -----
+        Python 不会显示确认提示。先核实占用者、进程和文件状态。解锁不会终止进程。
+
+        Examples
+        --------
+        >>> svc.mark_status("raw@v1", BusyStatus.Creating)
+        >>> svc.unlock("raw@v1")
+        >>> svc.query_meta("raw@v1")[0].metadata.busy_status == BusyStatus.Free
+        True
+
+        这里清除的是刚刚模拟的标记。真实事故中还需要检查有没有写到一半的文件。"""
+
+    def reference_report(self, target_id: str) -> tuple[list[ScopedId], Optional[str]]:
+        """同时返回直接下游和本次引用查询的范围提示。
+
+        Parameters
+        ----------
+        target_id : str
+            要检查的上游数据集 ID。
+
+        Returns
+        -------
+        tuple[list[ScopedId], Optional[str]]
+            第一项为引用列表。第二项为范围受限的提示，无提示时为 None。
+
+        Raises
+        ------
+        ValueError
+            标识格式不合法。
+
+        Notes
+        -----
+        有警告时，即使列表为空，也不能推断全机没有引用。自定义私有库路径不在跨用户自动发现范围内。
+
+        Examples
+        --------
+        >>> refs, warning = svc.reference_report("raw@v1")
+        >>> [r.id for r in refs], warning
+        (['clean@v1'], None)
+
+        示例只使用私有库。查询全局 ID 且未启用审计时，第二项会提示未包含其他用户的私有登记。"""

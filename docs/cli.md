@@ -1,0 +1,61 @@
+# CLI 与 Web 工作台
+
+运行 `dsf --help` 查看命令，或用 `dsf register --help` 核对某个子命令的参数。下面的 `ID`、`A`、`B` 都代表 `name@tag`。示例中的 `manual_demo@v1` 来自[快速开始](start.md)。
+
+## 命令速查
+
+| 命令 | 主要用途 |
+| --- | --- |
+| `dsf init` · `dsf show-config` | 初始化当前用户、查看配置和挂载后端 |
+| `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
+| `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
+| `dsf query ID --level meta-only` | 只看登记、占用与上一次校验 |
+| `dsf query ID --level deep --quick --show-diff --json` | 递归快速校验，返回结构化结果 |
+| `dsf update ID` | 以当前内容替换基线，默认 Full |
+| `dsf set-extra ID k=v` · `dsf set-file-extra ID --from FILE` | [写入扩展字段](manifests.md) |
+| `dsf export ID --format jsonl -o FILE` | 导出清单。默认 CSV，省略 `-o` 则写入标准输出 |
+| `dsf compare A B --json` | 查找共同、单侧和重复内容 |
+| `dsf referrers ID` | 检查下游引用和审计范围 |
+| `dsf unlock ID` | 查看并确认解除占用，`--yes` 跳过确认 |
+| `dsf delete ID` | 删除登记，`--yes` 跳过用户确认，`--force` 跳过引用检查 |
+| `dsf grant USER --role reader` · `dsf revoke-audit` | [管理角色与撤销授权](permissions.md) |
+| `dsf serve --host 127.0.0.1 --port 8080` | 启动本地工作台 |
+
+读写共享登记时显式加 `--global`。`query` 默认执行自身全量校验，`--jobs 2` 可限制同时读取的文件数。注册的 `--extra k=v` 会把值写为字符串，需要数字或嵌套对象时可传 `--extra-file metadata.json`。同名键由命令行键值覆盖。
+
+## 读取机器可用的结果
+
+```bash
+dsf query manual_demo@v1 --show-diff --json
+```
+
+若文件仍为快速开始中的 `abc`，标准输出为以下 JSON。
+
+```json
+{"status":"healthy","dep_status":[],"mode":"full","diff":null}
+```
+
+`dep_status` 为空是因为本次仅检查自身。`diff` 为 null 表示没有生成目标差异报告。进度和诊断写入标准错误，请不要把它们混入要解析的 JSON。
+
+## 工作台与图谱
+
+服务默认监听 `0.0.0.0:8080`。个人使用建议显式绑定 `127.0.0.1`。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读[访问边界](permissions.md)。
+
+- **概览** `/` 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。
+- **全局力图** `/graph` 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。
+- **工作台** `/workspace?id=manual_demo@v1` 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 **Verify** 后执行深度校验。Quick 可切换为 Full。上游有问题时，进入对应节点查看它自身的差异。
+
+### 说明文件
+
+在工作台的 Description path 查看实际位置。支持 UTF-8 的 `.md`、`.markdown`、`.mdown` 和 `.txt` 文件，最多 512 KiB。相对图片需在说明文件所在目录或其子目录，支持 PNG、JPEG、GIF、WebP，最多尝试 64 张，总计最多 4 MiB。说明和本地图片不跟随符号链接。原始 HTML 作为文本处理。HTTP(S) 图片由浏览器加载，离线时建议使用本地图片。
+
+## 从脚本调用工作台接口
+
+在本机服务运行时，可用以下请求分别读取历史依赖图和发起一次明确的快速校验。后者会读取数据并尝试保存校验结果。
+
+```bash
+curl -fsS 'http://127.0.0.1:8080/api/dependencies?root_id=manual_demo%40v1'
+curl -fsS -X POST 'http://127.0.0.1:8080/api/verify?id=manual_demo%40v1&mode=quick'
+```
+
+单节点示例第二个请求的返回为 `{"status":"healthy","dep_status":[],"mode":"quick","diff":null}`。查询依赖图只返回节点和边，最近时间可能为空。`GET /api/referrers?id=...` 的 `x-dsf-reference-scope` 响应头为 `limited` 时，引用检查存在范围限制。

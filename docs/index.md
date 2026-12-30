@@ -1,3 +1,43 @@
-# DataSpringFlow 󰏗
+---
+hide:
+  - navigation
+  - toc
+---
 
-Light-weight Un-intrusive dataset metadata management tool powered by Rust and Python.
+<p class="eyebrow">v0.3.0　/　PYTHON 3.9+　/　LINUX</p>
+
+# DataSpringFlow 用户手册
+
+<p class="lead">训练前，怎么知道输入文件还是上一次用的那批？DataSpringFlow 为本地目录或文件建立可校验的登记，记录生成脚本、文件清单和上游依赖。数据保留在原来的位置。</p>
+
+[快速开始](start.md){ .md-button .md-button--primary }
+[Python API](api.md){ .md-button }
+[元数据 Schema](schema.md){ .md-button }
+
+!!! warning "已有 v0.2.1 登记？"
+    新版打开可写库时会自动迁移。先用旧版核验并备份，再按[升级指南](upgrade.md)建立新基线。
+
+## 从一次校验读懂结果
+
+下面使用[可下载的示例环境](examples/index.md)。`clean@v1` 由 `raw@v1` 派生，训练前需要同时检查两份数据。
+
+```pycon
+>>> result = svc.verify_deep("clean@v1", show_diff=True)
+>>> result.status, result.dep_status, result.mode
+(Healthy, [Healthy], 'full')
+```
+
+第一个 `Healthy` 表示目标及本次检查的依赖都通过了。列表中的一项对应唯一的直接上游。`full` 表示重新读取了文件内容。若只修改上游，会得到 [BrokenDeps](examples/lineage.md)，即使训练集自身的文件完全没变。
+
+## 按问题查阅
+
+| 你想知道 | 阅读入口 |
+| --- | --- |
+| 如何登记一个新版本，哪些操作会替换基线？ | [登记、版本与依赖](registry.md) |
+| 文件要不要重读？如何解释校验失败？ | [校验与故障排查](verification.md) · [Quick 漏检实验](examples/quick.md) |
+| 文件哈希、表关系和修改时间用什么格式存储？ | [三张表与字段字典](schema.md) |
+| 整理目录后怎么证明没有遗漏内容？ | [清单导出](manifests.md) · [改名和重复文件实验](examples/compare.md) |
+| 什么人能读全局登记，管理员能看到我的私有库吗？ | [权限矩阵与 ACL 配置](permissions.md) |
+| 如何在脚本、终端和浏览器中使用？ | [Python API 索引](api.md) · [CLI 与工作台](cli.md) |
+
+[下载 v0.3.0](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.0) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)

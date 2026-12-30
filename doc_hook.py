@@ -13,7 +13,7 @@ def on_post_build(config, **kwargs):
             shutil.rmtree(rustdoc_dst)
 
         # 复制静态资源
-        shutil.copytree(rustdoc_src, rustdoc_dst)
+        shutil.copytree(rustdoc_src, rustdoc_dst, ignore=shutil.ignore_patterns(".lock"))
 
         # 写入重定向首页
         redirect_html = (
