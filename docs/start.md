@@ -53,6 +53,31 @@ python -c 'from importlib.metadata import version; print(version("dataspringflow
 
 最后一行应输出 `0.4.0`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
 
+### 一键安装到虚拟环境 { #venv-install }
+
+!!! note "开发分支功能"
+    已发布的 v0.4.0 请使用上面的手动安装方式。可用 `dsf venv-install --help` 确认本机是否支持新命令。源码构建时，请先在仓库根目录用 `maturin build --release --locked` 生成 wheel。
+
+激活一个 Python 3.9+ 虚拟环境，然后选用下列方式之一。未激活环境时命令会退出，不会尝试安装到系统 Python。安装过程中不会打开或迁移注册中心。
+
+**使用 pip** 时，在已激活环境中执行以下命令。`dsf venv-install --pip` 与默认命令相同，均不改动项目依赖声明。
+
+```bash
+source .venv/bin/activate
+dsf venv-install
+```
+
+**使用 uv 项目** 时，在已有 `pyproject.toml` 的项目目录或其子目录执行以下命令。若还没有环境，先执行 `uv venv`。
+
+```bash
+source .venv/bin/activate
+dsf venv-install --uv
+```
+
+该模式执行 `uv add`，将 `dataspringflow` 加入项目依赖，更新 `uv.lock`，并同步当前激活的环境。无需在该环境中安装 pip。uv 会按项目配置解析其他依赖，离线缓存不足时请先准备项目依赖。共享项目时要确保其他机器也能访问登记的 wheel 路径，可以将 wheel 放在项目的 `vendor/` 下，再用 `dsf venv-install --uv --wheel vendor/dataspringflow-0.4.0-*.whl` 指定它。
+
+两种模式均离线查找与 `dsf --version` 匹配的 wheel。个人安装使用 `${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py`，全局安装使用 `/var/lib/dataspringflow/py`。同一目录存在多个匹配文件时请用 `--wheel PATH` 明确选择。完成时命令会用目标环境的解释器导入 `pydsf` 并核对发行包版本。
+
 ## 2. 登记一个最小目录
 
 以下命令在新建目录里创建 `data/a` 和生成脚本。请在同一个终端继续。示例使用 `manual_demo@v1`，重复运行时应选择一个未使用的标签。

@@ -37,7 +37,7 @@ update:
 
 ## 数据库与虚拟环境
 
-自更新传递 `--no-init`，不会打开可写注册中心。此时先按输出提示逐个更新 Python 环境。全局安装在 `/var/lib/dataspringflow/py` 放置 wheel，并记录 `/var/lib/dataspringflow/VERSION`。挂载了全局库的 `pydsf` 发现版本不同时会发出一次 `DsfVersionWarning`，可用 `warnings.simplefilter("error", DsfVersionWarning)` 将其变为异常。数据库高于客户端支持的结构时仍然拒绝访问。
+自更新传递 `--no-init`，不会打开可写注册中心。此时先按输出提示逐个更新 Python 环境。支持 `dsf venv-install` 的版本可直接[安装到当前虚拟环境](start.md#venv-install)，uv 项目使用 `dsf venv-install --uv`。全局安装在 `/var/lib/dataspringflow/py` 放置 wheel，并记录 `/var/lib/dataspringflow/VERSION`。挂载了全局库的 `pydsf` 发现版本不同时会发出一次 `DsfVersionWarning`，可用 `warnings.simplefilter("error", DsfVersionWarning)` 将其变为异常。数据库高于客户端支持的结构时仍然拒绝访问。
 
 `dsf self-update --rollback` 只恢复程序，不恢复数据库和虚拟环境。首次打开旧版可写库时会先生成 `dsf.db.bak-v旧结构号` 再迁移。若结构已超出旧程序支持范围，回退会被拒绝。恢复备份会丢失备份后的修改，请先另存当前库并阅读[升级与备份](upgrade.md)。
 

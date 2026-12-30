@@ -75,7 +75,8 @@ if [ "$IS_SUDO" -eq 1 ]; then
   echo "• Administrator CLI Path: $BIN_DEST"
   echo "• Shared Wheel Repository: $PY_DIR"
   echo "• User offline local installation command:"
-  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
+  echo "  dsf venv-install            # pip in the active virtual environment"
+  echo "  dsf venv-install --uv       # uv add in a project"
 
 else
   #  Personal User Installation
@@ -114,7 +115,8 @@ else
   echo "• Personal CLI Path: $BIN_DEST"
   echo "• Local Wheel Backup Path: $PY_DIR"
   echo "• Offline local installation command:"
-  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
+  echo "  dsf venv-install            # pip in the active virtual environment"
+  echo "  dsf venv-install --uv       # uv add in a project"
 fi
 
 exit 0

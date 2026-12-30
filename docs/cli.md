@@ -7,6 +7,7 @@
 | 命令 | 主要用途 |
 | --- | --- |
 | `dsf init` · `dsf show-config` | 初始化当前用户、查看配置和挂载后端 |
+| `dsf venv-install` · `dsf venv-install --uv` | [将 pydsf 安装到已激活的虚拟环境](start.md#venv-install)，开发分支可用 |
 | `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
 | `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
 | `dsf register … --sha256` | 登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |

@@ -67,6 +67,8 @@ pub struct QueryArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// Install pydsf into the active Python virtual environment from a local wheel
+    VenvInstall(crate::venv_install::Args),
     /// Check for or install a signed DSF release
     SelfUpdate(crate::update::Args),
     /// Report the newest supported schema without opening a database
@@ -294,7 +296,10 @@ pub enum VerifyLevel {
 pub async fn run(cli: Cli) -> anyhow::Result<()> {
     if !matches!(
         cli.command,
-        Commands::SelfUpdate(_) | Commands::SchemaVersion | Commands::Init { .. }
+        Commands::VenvInstall(_)
+            | Commands::SelfUpdate(_)
+            | Commands::SchemaVersion
+            | Commands::Init { .. }
     ) && std::env::current_exe().is_ok_and(|p| p != std::path::Path::new("/usr/local/bin/dsf"))
         && let Ok(cfg) = dsf_core::backend::effective_config()
         && let dsf_core::backend::VersionCheck::Mismatch { local, global } =
@@ -317,6 +322,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
     };
     let service = || -> Result<_> { Ok(DSFService::new(build_backend_auto()?)) };
     match cli.command {
+        Commands::VenvInstall(args) => crate::venv_install::run(args),
         Commands::SelfUpdate(args) => crate::update::run(args),
         Commands::SchemaVersion => {
             println!("{}", dsf_core::backend::migrations::VERSION);

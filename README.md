@@ -102,7 +102,17 @@ cli工具将被安装到`~/.local/bin/dsf`,python包wheel被放在`~/.local/shar
 
 仅安装私有库时，用户自行管理登记。若之后安装全局库，可重新运行 `dsf init` 添加全局配置，已有登记保留。
 
-在任何python虚拟环境中可不联网使用pip从本地的wheel安装此python操作接口包。
+### 在虚拟环境中安装 pydsf
+
+本分支提供 `dsf venv-install`。先激活 Python 3.9+ 虚拟环境，再按项目管理方式选择一条命令。已发布的 v0.4.0 仍需[手动安装 wheel](docs/start.md)。
+
+```bash
+source .venv/bin/activate
+dsf venv-install        # 使用当前环境的 pip
+dsf venv-install --uv   # 使用 uv add，同时登记到 pyproject.toml 和 uv.lock
+```
+
+两种方式都使用本地同版本 wheel，安装后检查 `import pydsf`。uv 项目会记录 wheel 路径，详见[安装说明](docs/start.md#venv-install)。
 
 ### 从源码安装
 
