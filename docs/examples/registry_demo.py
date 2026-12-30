@@ -1,4 +1,4 @@
-"""Run with python -i registry_demo.py. Requires DataSpringFlow 0.3.1."""
+"""Run with python -i registry_demo.py. Requires DataSpringFlow 0.4.0."""
 
 import grp
 import json

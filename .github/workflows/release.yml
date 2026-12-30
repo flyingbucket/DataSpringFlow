@@ -1,0 +1,42 @@
+name: Verify published release
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download the published installer and signed manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern 'dsf_installer_manylinux_2_28_x86_64.sh' \
+            --pattern 'SHA256SUMS' --pattern 'SHA256SUMS.minisig'
+      - name: Verify the release key, version and checksum
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+          minisign -Vm SHA256SUMS -p scripts/release.pub
+          test "$(sed -n '3p' SHA256SUMS.minisig)" = "trusted comment: dsf $TAG"
+          grep -Ex '[0-9a-f]{64}  dsf_installer_manylinux_2_28_x86_64.sh' SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Test CLI and Python wheel
+        run: |
+          bash dsf_installer_manylinux_2_28_x86_64.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          test "$(dsf --version)" = "dsf ${TAG#v}"
+          dsf view list
+          python3 -m venv .venv
+          .venv/bin/pip install --no-index "$HOME"/.local/share/dataspringflow/py/*.whl
+          .venv/bin/python -c 'import os, pydsf, importlib.metadata as m; assert "v" + m.version("dataspringflow") == os.environ["TAG"]'
+          DSF_TEST_CLI="$HOME/.local/bin/dsf" .venv/bin/python -m unittest discover -s tests

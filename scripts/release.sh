@@ -18,7 +18,13 @@ fi
 PUBLISH=0
 if [[ "${1:-}" == --publish ]]; then PUBLISH=1; shift; fi
 [[ $# -eq 0 ]] || { echo "Usage: ./scripts/release.sh [--publish]" >&2; exit 2; }
-: "${DSF_UPDATE_PUBLIC_KEY:?Provide the base64 minisign public key}"
+RELEASE_KEY=$(sed -n '2p' scripts/release.pub)
+: "${RELEASE_KEY:?Missing release public key}"
+: "${DSF_UPDATE_PUBLIC_KEY:=$RELEASE_KEY}"
+if (( PUBLISH )) && [[ "$DSF_UPDATE_PUBLIC_KEY" != "$RELEASE_KEY" ]]; then
+  echo "Refusing to publish a build signed with a different key" >&2
+  exit 1
+fi
 : "${DSF_SIGNING_KEY:?Set the path of the release signing key outside the repository}"
 [[ -f "$DSF_SIGNING_KEY" && "$(realpath "$DSF_SIGNING_KEY")" != "$PWD/"* ]] || {
   echo "Keep the release secret key outside the source tree" >&2; exit 1;

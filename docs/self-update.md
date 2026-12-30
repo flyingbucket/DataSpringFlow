@@ -8,7 +8,7 @@
 ```bash
 dsf self-update --check
 dsf self-update
-dsf self-update --version v0.3.2
+dsf self-update --version v0.4.1
 ```
 
 上面的指定版本仅是语法示例。默认查看 GitHub 最新正式版，检查时有新版返回 10，已是最新返回 0。指定精确版本可选择预发布版，不能降级。仅支持 Linux x86-64 安装器的标准位置。个人安装使用 `~/.local/bin/dsf`。全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update`。其他渠道安装请用相应包管理器更新。
@@ -43,6 +43,6 @@ update:
 
 ## 发布维护者
 
-将 minisign 的 Ed25519 公钥第二行通过 `DSF_UPDATE_PUBLIC_KEY` 传入构建。`DSF_SIGNING_KEY` 指向源码目录之外的私钥文件，不要在终端输出私钥内容。安装 minisign 或兼容的 rsign 后运行 `./scripts/release.sh`，成功时生成安装器、`SHA256SUMS`、`SHA256SUMS.minisig` 三个文件，签名的可信注释为 `dsf v版本号`。仅在标签已推送且准备正式发布时使用 `--publish`。未启用 `self-update` 特性的 CLI 仍保留命令并提示功能不可用。
+打包脚本默认从 `scripts/release.pub` 读取正式公钥。测试构建可通过 `DSF_UPDATE_PUBLIC_KEY` 指定其他公钥，不能将这种构建发布为正式版本。`DSF_SIGNING_KEY` 指向源码目录之外的私钥文件，不要在终端输出私钥内容。安装 minisign 或兼容的 rsign 后运行 `./scripts/release.sh`，成功时生成安装器、`SHA256SUMS`、`SHA256SUMS.minisig` 三个文件，签名的可信注释为 `dsf v版本号`。仅在标签已推送且准备正式发布时使用 `--publish`。未启用 `self-update` 特性的 CLI 仍保留命令并提示功能不可用。
 
 开发者可使用 Python 3.11+、rsign、openssl、strip 及已缓存的 Cargo 依赖运行 `python3 scripts/check_self_update.py`。它会临时生成测试密钥和两个测试版本，使用本机 HTTPS 镜像验证更新流程。

@@ -75,7 +75,7 @@ if [ "$IS_SUDO" -eq 1 ]; then
   echo "• Administrator CLI Path: $BIN_DEST"
   echo "• Shared Wheel Repository: $PY_DIR"
   echo "• User offline local installation command:"
-  echo "  pip install ${PY_DIR}/dataspringflow-*.whl"
+  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
 
 else
   #  Personal User Installation
@@ -114,7 +114,7 @@ else
   echo "• Personal CLI Path: $BIN_DEST"
   echo "• Local Wheel Backup Path: $PY_DIR"
   echo "• Offline local installation command:"
-  echo "  pip install ${PY_DIR}/dataspringflow-*.whl"
+  echo "  pip install ${PY_DIR}/$(basename "$wheel")"
 fi
 
 exit 0
