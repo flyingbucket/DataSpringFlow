@@ -1,47 +1,37 @@
 #[cfg(test)]
 mod tests {
-    use dsf_core::backend::{StackedBackend, build_backend_auto};
+    use dsf_core::backend::{SqliteConfig, StackedBackend, StackedBackendConfig};
     use dsf_core::core::DataSetStatus;
     use dsf_core::dag::*;
     use dsf_core::service::{DSFService, RegisterOptions};
-    use std::path::PathBuf;
+    use tempfile::TempDir;
 
-    /// RAII 容器测试沙盒：以 DSFAdmin 身份，通过真实的 DSFService 接口注册 Mock 数据集，
-    /// 并在作用域结束或发生断言 panic 时，自动调用服务接口逆序回收所有写入的数据。
+    /// 每个用例独占一个注册库，避免并行注册和清理同名数据集时相互干扰。
     pub(crate) struct TestSandbox {
         service: DSFService,
         backend: StackedBackend,
-        registered_ids: Vec<String>,
-        workspace_dir: PathBuf,
+        workspace_dir: TempDir,
     }
 
     impl TestSandbox {
         pub(crate) fn new(test_name: &str) -> Self {
-            let backend_for_service = build_backend_auto()
-                .expect("Failed to initialize auto backend for service in container");
-            let backend_for_dag = build_backend_auto()
-                .expect("Failed to initialize auto backend for dag in container");
-            let service = DSFService::new(backend_for_service);
-
-            // 在容器可写分区创建当前测试专属的物理工作目录
-            let workspace_dir = std::env::temp_dir()
-                .join("dsf_admin_container_tests")
-                .join(test_name);
-            let _ = std::fs::remove_dir_all(&workspace_dir);
-            std::fs::create_dir_all(&workspace_dir)
-                .expect("Failed to create workspace directory in container");
-
+            let workspace_dir = tempfile::Builder::new()
+                .prefix(test_name)
+                .tempdir()
+                .unwrap();
+            let config = StackedBackendConfig::new(
+                SqliteConfig::new(workspace_dir.path().join("registry.db")),
+                vec![],
+            );
             Self {
-                service,
-                backend: backend_for_dag,
-                registered_ids: Vec::new(),
+                service: DSFService::new(StackedBackend::new(config.clone()).unwrap()),
+                backend: StackedBackend::new(config).unwrap(),
                 workspace_dir,
             }
         }
 
-        /// 使用 DSFService 官方接口注册一个真实的 Mock 数据集
         pub(crate) fn register_mock(&mut self, name: &str, tag: &str, deps: &[&str]) {
-            let ds_dir = self.workspace_dir.join(format!("{}_{}", name, tag));
+            let ds_dir = self.workspace_dir.path().join(format!("{}_{}", name, tag));
             std::fs::create_dir_all(&ds_dir).expect("Failed to create dataset dir");
 
             // 写入基础物理文件，确保通过 ensure_exists 与 MerkleTree 哈希计算
@@ -74,14 +64,10 @@ mod tests {
             self.service.register(opts, None).unwrap_or_else(|e| {
                 panic!("DSFService failed to register {}@{}: {:?}", name, tag, e)
             });
-
-            self.registered_ids.push(format!("{}@{}", name, tag));
         }
 
-        /// 主动删除特定 Mock 数据集并从追踪列表中移除
         pub(crate) fn delete_mock(&mut self, id: &str) {
-            let _ = self.service.delete_metadata(id, true, None);
-            self.registered_ids.retain(|x| x != id);
+            self.service.delete_metadata(id, true, None).unwrap();
         }
 
         pub(crate) fn service(&self) -> &DSFService {
@@ -90,17 +76,6 @@ mod tests {
 
         pub(crate) fn backend(&self) -> &StackedBackend {
             &self.backend
-        }
-    }
-
-    impl Drop for TestSandbox {
-        fn drop(&mut self) {
-            // 严格按照注册的逆序（从顶层下游向底层依赖）依次调服务接口删除，防止触发引用依赖锁
-            for id in self.registered_ids.iter().rev() {
-                let _ = self.service.delete_metadata(id, true, None);
-            }
-            // 彻底清理测试在磁盘生成的物理文件
-            let _ = std::fs::remove_dir_all(&self.workspace_dir);
         }
     }
 

@@ -1,4 +1,4 @@
-import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,8 +11,10 @@ logging.basicConfig(level=logging.DEBUG)
 class TestConcurrencyFenceE2E(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """在当前工作目录下创建真实的物理文件与脚本，用于端到端测试"""
-        cls.test_dir = Path("/data/e2e_test_env")
+        """在独立的临时目录中创建端到端测试所需的数据与脚本。"""
+        workspace = tempfile.TemporaryDirectory(prefix="dsf-fence-")
+        cls.addClassCleanup(workspace.cleanup)
+        cls.test_dir = Path(workspace.name)
         cls.data_dir = cls.test_dir / "data"
         cls.scripts_dir = cls.test_dir / "scripts"
 
@@ -64,9 +66,6 @@ class TestConcurrencyFenceE2E(unittest.TestCase):
             cls.service.delete_metadata("test_raw@v1", force=True)
         except Exception as e:
             print(f"Cleanup metadata warning: {e}")
-        finally:
-            if cls.test_dir.exists():
-                shutil.rmtree(cls.test_dir)
 
     def setUp(self):
         """确保每个测试开始前，栅栏均处于 Free 闲置状态"""
@@ -104,9 +103,11 @@ class TestConcurrencyFenceE2E(unittest.TestCase):
             "状态返回不符合预期，应当反映出数据集当前正处于 busy_modifying 状态",
         )
 
-        # 6. 重新计算封印 Merkle Tree 并在数据库中更新哈希，随后拆除栅栏
-        self.service.update_merkle(target_id)
+        # 6. 修改期间禁止更新哈希，写入完成后解除栅栏再更新。
+        with self.assertRaisesRegex(RuntimeError, "busy status: modifying"):
+            self.service.update_merkle(target_id)
         self.service.mark_status(target_id, BusyStatus.Free)
+        self.service.update_merkle(target_id)
 
         # 7. 再次验证，确认新的哈希已经被识别，状态平稳回归 Healthy
         res_final = self.service.verify_self(target_id)
