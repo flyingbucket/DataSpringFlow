@@ -50,6 +50,7 @@ pub struct MetaData {
     pub total_bytes: Option<u64>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
+    pub content_updated_at: Option<i64>,
     pub script_hash: Option<String>,
     pub script_commit: Option<String>,
     pub extra: Extra,
@@ -69,6 +70,14 @@ impl MetaData {
         opts: crate::service::RegisterOptions,
         description_path: PathBuf,
         hash_opts: HashOptions<'_>,
+    ) -> BackendResult<(Self, Vec<FileRow>)> {
+        Self::new_with_registry(opts, description_path, hash_opts, None)
+    }
+    pub(crate) fn new_with_registry(
+        opts: crate::service::RegisterOptions,
+        description_path: PathBuf,
+        hash_opts: HashOptions<'_>,
+        db: Option<&std::path::Path>,
     ) -> BackendResult<(Self, Vec<FileRow>)> {
         crate::utils::validate_name_tag(&opts.name, &opts.tag)?;
         let owner = Self::merge_owner_name(opts.owner_nickname)?;
@@ -93,7 +102,7 @@ impl MetaData {
             extra: opts.extra,
             ..Default::default()
         };
-        let rows = meta.refresh(&[], hash_opts)?;
+        let rows = meta.refresh(&[], hash_opts, db)?;
         meta.created_at = meta.updated_at;
         Ok((meta, rows))
     }
@@ -103,7 +112,12 @@ impl MetaData {
         }
         Ok(())
     }
-    fn refresh(&mut self, old: &[FileRow], opts: HashOptions<'_>) -> BackendResult<Vec<FileRow>> {
+    fn refresh(
+        &mut self,
+        old: &[FileRow],
+        opts: HashOptions<'_>,
+        db: Option<&std::path::Path>,
+    ) -> BackendResult<Vec<FileRow>> {
         if !matches!(
             self.busy_status,
             DataSetBusyStatus::Free | DataSetBusyStatus::Reading
@@ -113,25 +127,21 @@ impl MetaData {
                 status: self.busy_status,
             });
         }
+        let checkpoint = db
+            .map(|path| merkle::Checkpoint::open(path, self.id(), &self.path))
+            .transpose()?;
         let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate_with(
             old,
             opts,
             self.sha256_enabled,
+            checkpoint.as_ref(),
         )?;
         self.hash = hashres_to_hex(hash);
         self.merkle_version = merkle::VERSION;
-        self.file_count = Some(
-            rows.iter()
-                .filter(|r| r.entry_type == EntryType::File)
-                .count() as u64,
-        );
-        self.total_bytes = Some(
-            rows.iter()
-                .filter(|r| r.entry_type == EntryType::File)
-                .map(|r| r.size)
-                .sum(),
-        );
+        self.file_count = Some(rows.iter().filter(|r| r.is_payload()).count() as u64);
+        self.total_bytes = Some(rows.iter().filter(|r| r.is_payload()).map(|r| r.size).sum());
         self.updated_at = Some(now());
+        self.content_updated_at = Some(crate::utils::content_stamp());
         Ok(rows)
     }
     pub fn recorded(&self) -> DataSetStatus {
@@ -412,7 +422,7 @@ impl DSFDataSet {
             opts.mode = VerifyMode::Full;
         }
         let before = m.clone();
-        let rows = m.refresh(&be.list_files(&m.id())?, opts)?;
+        let rows = m.refresh(&be.list_files(&m.id())?, opts, Some(be.db_path()?))?;
         m.last_verified_at = m.updated_at;
         m.last_verify_status = Some("healthy".into());
         m.last_verify_mode = Some(opts.mode.as_str().into());
@@ -517,7 +527,7 @@ mod tests {
         };
 
         // 尝试在一个正在被“修改中”的数据集上刷新 Hash，系统应当直接拒绝！
-        let result = ds_mod.metadata.refresh(&[], Default::default());
+        let result = ds_mod.metadata.refresh(&[], Default::default(), None);
 
         assert!(
             result.is_err(),

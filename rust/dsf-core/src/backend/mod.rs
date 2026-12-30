@@ -48,6 +48,9 @@ pub trait DatasetBackend {
     fn unlock(&self, _: &MetaData) -> BackendResult<()> {
         Err(unsupported())
     }
+    fn relocate(&self, _: &MetaData, _: &Path, _: Option<&[FileRow]>) -> BackendResult<()> {
+        Err(unsupported())
+    }
     fn record_verify(&self, _: &MetaData, _: &str, _: &str, _: i64) -> BackendResult<()> {
         Err(unsupported())
     }

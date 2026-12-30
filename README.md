@@ -36,6 +36,10 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ---
 
+## 从 v0.3.0 升级
+
+运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.3.1 首次打开可写库会从 Schema v6 升级至 v8，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
+
 ## 从 v0.2.1 升级前必读
 
 **首次打开可写注册中心会自动升级数据库。新版无法核对旧哈希。** 这里的打开包括启动工作台和创建 Python 的 `DSFService` 实例。
@@ -61,11 +65,10 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 预编译版本基于'quay.io/pypa/manylinux_2_28_x86_64'容器编译，支持glibc 2.28及以上的各类linux系统。
 
-安装脚本可从release界面下载，脚本内打包了所有依赖（类似于anaconda安装脚本），
-赋予运行权限：
+从 [v0.3.1 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1) 下载安装脚本和 `SHA256SUMS`。校验通过后赋予执行权限。
 
 ```bash
-chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
+sha256sum -c SHA256SUMS && chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
 ```
 
 #### 以管理员身份全局安装
@@ -305,13 +308,13 @@ dsf grant alice --role admin
 
 ```bash
 # 只查询元数据，不扫描数据目录
-dsf query mnist@v1 --level meta-only
+dsf query mnist@v1
 
 # 默认完整校验自身
-dsf query mnist@v1 --level self-only
+dsf verify mnist@v1
 
 # 深度校验（包含依赖）
-dsf query multimodal@v1 --level deep --show-diff
+dsf verify multimodal@v1 --level deep --show-diff
 
 # 查询全局注册表
 dsf query imagenet@v1 --global
@@ -329,20 +332,30 @@ dsf register \
     --owner-nickname dev_team
 ```
 
-开发版可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
+v0.3.1 可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
 
-**升级提醒**　开发版首次打开可写库会自动升级至 Schema v7，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，已发布的 v0.3.0 客户端无法打开 v7 库。
+**升级提醒**　v0.3.1 首次打开可写库会自动升级至 Schema v8，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，已发布的 v0.3.0 客户端无法打开 v8 库。
 
-`--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身始终完整读取。
+`--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身会计算完整基线，重跑时可复用已完成文件的摘要。
 
 | 模式 | 如何检查上游 |
 | --- | --- |
-| `full`（默认） | 深度读取并校验全部内容 |
+| `full`（Python 默认） | 深度读取并校验全部内容 |
 | `quick` | 深度校验，允许复用未变化文件的哈希 |
-| `recorded` | 只接受直接依赖已保存的健康结果，从未校验时拒绝 |
+| `recorded`（CLI 默认） | 只接受直接依赖已保存的健康结果，从未校验时拒绝 |
 | `none` | 只做依赖结构检查 |
 
 登记时间 `created_at` 仅首次写入。覆盖和更新会写 `updated_at`。登记时计算脚本文件的 BLAKE3，脚本路径为目录时留空。`--script-commit` 由调用者指定。`--extra-file` 接受 JSON 对象，重复的 `--extra key=value` 以字符串覆盖同名键。
+
+#### 批量登记、列出记录与改路径
+
+```bash
+dsf register --from datasets.jsonl --jobs 4 --retries 3
+dsf list --prefix mnist --json
+dsf relocate mnist@v1 --path /archive/mnist
+```
+
+每行 JSON 对象至少含 `name`、`tag`、`path` 和 `script_path`。登记时数据、脚本和说明路径会转为绝对路径。批量任务按行输出结果，默认跳过已有的空闲登记。中断后重跑可复用已完成的普通文件摘要。`list` 默认列出私有库，加 `--global` 可查全局库。`relocate` 适合数据已移动的情况，默认只比对清单和时间，跨盘复制改变时间后可用 `--check full` 核对内容。详见[批量登记示例](docs/cli.md#batch)。
 
 #### 私有登记转入全局库
 
@@ -369,13 +382,13 @@ dsf update mnist@v1 --global
 #### 快速校验、差异和占用状态
 
 ```bash
-dsf query mnist@v1 --quick --jobs 2 --show-diff --json
-dsf query mnist@v1 --level deep --show-diff
+dsf verify mnist@v1 --quick --jobs 2 --show-diff --json
+dsf verify mnist@v1 --level deep --show-diff
 dsf update mnist@v1 --quick
 dsf unlock mnist@v1
 ```
 
-- `query` 也可写成 `verify`。校验和更新默认使用 Full。Quick 只复用路径、类型、大小和纳秒修改时间均一致，且修改时间至少早于当前时间 2 秒的普通文件。未来时间和近期修改都会触发重读。**若内容改变但大小和修改时间被保留，Quick 可能仍报告 Healthy，Full 会检测到变化**。重要归档请定期完整校验。
+- `query` 默认只看登记。`verify` 和 `update` 默认使用 Full。校验健康返回 0，自身损坏返回 2，依赖损坏返回 3，占用返回 4。Quick 只复用路径、类型、大小和纳秒修改时间均一致，且修改时间至少早于当前时间 2 秒的普通文件。未来时间和近期修改都会触发重读。**若内容改变但大小和修改时间被保留，Quick 可能仍报告 Healthy，Full 会检测到变化**。重要归档请定期完整校验。
 - `update` 会替换基线，正常完成后记录 Healthy 及实际运行模式。旧登记第一次更新始终用 Full。校验会保存时间、模式和结果，占用短路不写入。只读用户校验全局数据时可获取结果，但无法保存，日志会提示。
 - `--show-diff` 在自身内容不一致时列出新增、删除、类型变化以及修改前后的文件大小。每类显示总数和前 50 条，`--json` 返回完整报告。读取失败会报错并指明路径。
 - `hash.max_parallel_files` 在 YAML 中配置，默认取可用 CPU 数与 8 的较小值。`--jobs N` 临时覆盖。每个并发读取的文件最多使用 16 MiB 缓冲区，扫描和清单另需与条目数成比例的内存。终端进度条及非终端每 30 秒的进度行写到标准错误。
@@ -394,9 +407,9 @@ dsf compare mnist@v1 mnist_reorganized@v1 --json
 
 `set-extra` 合并数据集键值，`set-file-extra` 按相对路径替换各行的扩展对象，任一路径不存在则整批回滚。两者都不重新计算哈希。使用 `--global` 指向全局登记。
 
-`export` 只读取已登记的普通文件。CSV 以 `# ` 加 JSON 元信息开头，JSONL 首行是 `_meta` 对象。元信息含 ID、根哈希、规则版本和导出时间。之后的文件记录包含路径、类型、字节数、UTC 修改时间、内容哈希及 `extra.*` 列。未指定 `-o` 时写入标准输出。
+`export` 导出普通文件和指向文件的符号链接。空目录参与根哈希但不会导出，仅凭清单无法重建根哈希。CSV 以 `# ` 加 JSON 元信息开头，JSONL 首行是 `_meta` 对象。元信息含 ID、根哈希、规则版本和导出时间。之后的文件记录包含路径、类型、字节数、UTC 修改时间、内容哈希及 `extra.*` 列。未指定 `-o` 时写入标准输出。
 
-`compare` 只读两边的已登记清单，按普通文件内容分组，支持跨私有库和全局库。同 ID 优先私有库。`shared` 给出对应路径，`only_a` 和 `only_b` 列出单侧内容，`duplicates_a` 和 `duplicates_b` 列出重复路径组。存在单侧内容时返回非零退出码。改名、空目录和重复份数不影响内容集合是否相等。
+`compare` 只读两边的已登记清单，按文件内容分组，支持跨私有库和全局库。同 ID 优先私有库，可用 `dsf compare A global:A` 指定第二项来自全局库。`shared` 给出对应路径，`only_a` 和 `only_b` 列出单侧内容，`duplicates_a` 和 `duplicates_b` 列出重复路径组。存在单侧内容时返回非零退出码。改名、空目录和重复份数不影响内容集合是否相等。
 
 #### 删除数据集
 
@@ -414,7 +427,7 @@ dsf delete mnist@v1 --yes
 #### 启动 Web UI
 
 ```bash
-# 默认监听 0.0.0.0:8080
+# 默认监听 127.0.0.1:8080
 dsf serve
 
 # 指定地址和端口
@@ -445,14 +458,14 @@ dsf serve --host 127.0.0.1 --port 3000
 #### 工作台 `/workspace?id=name@tag`
 
 - 在侧栏搜索并选择数据集，查看元数据、文件路径、哈希、直接上游和下游引用。
-- 工作台打开时 `GET /api/dependencies?root_id=name@tag` 只读注册中心，展示上次校验的状态、时间及模式。点击 **Verify** 才会调用 `POST /api/verify?id=name@tag&mode=quick` 校验当前数据集及上游。可改选 Full，当前数据集发生变化时可查看差异。服务以启动者权限读取数据，建议仅对可信用户开放。
+- 工作台打开时 `GET /api/dependencies?root_id=name@tag` 只读注册中心，展示上次校验的状态、时间及模式。点击 **Verify** 才会调用 `POST /api/verify?id=name@tag&mode=quick` 校验当前数据集及上游。仅使用 `dsf serve --allow-full-verify` 启动后可改选 Full。每个服务进程同时只接受一次校验，当前数据集发生变化时可查看差异。服务以启动者权限读取数据，建议仅对可信用户开放。
 - 点击节点进入对应工作台，点击 **View in graph** 在全局力图中定位当前数据集。
 
 - 默认使用深色主题，右上角可切换明暗并保存偏好。页面由 Askama 渲染，HTMX 局部加载详情，样式和脚本随 Rust 二进制打包，无需 Node.js 或外部 CDN。
 
 ##### 数据集描述
 
-工作台的 **Dataset description** 面板会读取注册时指定的 `description_path`。未指定时，DSF 会在目标数据库同级的 `descriptions/` 下生成 Markdown 模板，实际位置可在 **Metadata → Description path** 查看。编辑文件后刷新工作台或重新选择数据集即可看到最新内容，无需重新注册。自定义路径推荐使用绝对路径，相对路径按启动 `dsf serve` 的工作目录解析。
+工作台的 **Dataset description** 面板会读取注册时指定的 `description_path`。未指定时，DSF 会在目标数据库同级的 `descriptions/` 下生成 Markdown 模板，实际位置可在 **Metadata → Description path** 查看。编辑文件后刷新工作台或重新选择数据集即可看到最新内容，无需重新注册。自定义路径在登记时转为绝对路径。删除登记时只会清理注册中心内未经修改的默认模板。
 
 - 支持 UTF-8 编码的 `.md`、`.markdown`、`.mdown` 和 `.txt` 文件，按 Markdown 渲染标题、列表、引用、表格、代码块和链接。源文件上限为 512 KiB。空模板、文件缺失或读取失败时，面板会显示提示。
 - 可写入 `![样本分布](images/distribution.png)` 等相对图片路径。本地图片须位于描述文件所在目录或其子目录，支持 PNG、JPEG、GIF 和 WebP，最多尝试 64 张，合计最多 4 MiB。不跟随描述文件本身或相对图片路径中的符号链接。
@@ -479,11 +492,11 @@ dsf serve --host 127.0.0.1 --port 3000
 
 ### 存储结构和 Merkle v2 规范
 
-数据库版本由 `PRAGMA user_version` 记录。v1 是旧的登记表，v2 引入 `files`，v3 增加时间、脚本和扩展字段，v4 保存校验结果，v5 把依赖移到带反向索引的 `dataset_deps`，v6 记录占用者和开始时间，v7 增加逐文件 SHA-256 和数据集开关。登记、依赖和文件行在一个事务中提交。删除登记会级联删除它的文件和直接依赖行。时间字段使用 UTC Unix 秒，文件修改时间使用纳秒。
+数据库版本由 `PRAGMA user_version` 记录。v1 是旧的登记表，v2 引入 `files`，v3 增加时间、脚本和扩展字段，v4 保存校验结果，v5 把依赖移到带反向索引的 `dataset_deps`，v6 记录占用者和开始时间，v7 增加逐文件 SHA-256 和数据集开关，v8 增加内容更新时间、目录链接标记和续跑表。登记、依赖和文件行在一个事务中提交。删除登记会级联删除它的文件和直接依赖行。时间字段使用 UTC Unix 秒，`content_updated_at` 和文件修改时间使用纳秒。
 
 - 普通文件哈希为所有文件字节的 BLAKE3。符号链接跟随目标，取目标文件或子树的哈希。链接循环和无法读取的路径都会报错。
 - 目录输入以字节串 `dsf-merkle-v2\0` 开头，末尾是一个零字节。对每个直接子节点按原始名称字节升序，依次追加 1 字节类型（文件 0、目录 1、符号链接 2）、8 字节小端无符号名称长度、名称原始字节和 32 字节子哈希，再对整个输入计算 BLAKE3。空目录只包含前缀。
-- `files` 保存目录根之下的所有条目及原始相对路径字节，单文件根用 `.` 表示。`file_count` 和 `total_bytes` 只统计普通文件。非 UTF-8 路径在文本报告中按原始字节显示为 `%XX`。
+- `files` 保存目录根之下的所有条目及原始相对路径字节，单文件根用 `.` 表示。`file_count` 和 `total_bytes` 统计普通文件及指向文件的符号链接。非 UTF-8 路径在文本报告中按原始字节显示为 `%XX`。
 - 规范样例为一个仅含文件 `a` 的目录，文件内容为三个字节 `abc`，无换行。文件哈希为 `6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85`，目录根哈希为 `e969128b11bd23b7408f7694eda0f006fdabcfa4f665b022f18c581e7f157960`。
 
 ### 状态枚举

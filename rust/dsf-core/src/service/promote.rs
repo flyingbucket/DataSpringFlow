@@ -163,9 +163,14 @@ impl Readers {
 
 // The normal Quick verifier may read changed or very recent files. Promotion
 // must only compare the scan with the saved manifest, never update verification.
-fn quick(meta: &MetaData, rows: &[FileRow]) -> Result<()> {
+pub(super) fn match_manifest(
+    entries: &[merkle::ScanEntry],
+    rows: &[FileRow],
+    check_time: bool,
+) -> Result<()> {
     let mut saved: HashMap<_, _> = rows.iter().map(|r| (r.rel_path.as_path(), r)).collect();
-    for entry in merkle::scan(&meta.path)? {
+    let mut differences = Vec::new();
+    for entry in entries {
         let path = if entry.rel_path.as_os_str().is_empty() {
             if entry.is_dir {
                 continue;
@@ -174,22 +179,35 @@ fn quick(meta: &MetaData, rows: &[FileRow]) -> Result<()> {
         } else {
             &entry.rel_path
         };
-        if !saved.remove(path).is_some_and(|r| {
-            r.entry_type == entry.entry_type && r.size == entry.size && r.mtime_ns == entry.mtime_ns
-        }) {
-            return Err(DsfError::InvalidInput(format!(
-                "quick check: new or changed entry {}",
-                path.display()
-            )));
-        }
+        let problem = match saved.remove(path) {
+            None => "added",
+            Some(r)
+                if r.entry_type != entry.entry_type
+                    || r.link_dir
+                        != (entry.entry_type == merkle::EntryType::Symlink && entry.is_dir) =>
+            {
+                "type changed"
+            }
+            Some(r) if r.size != entry.size => "size changed",
+            Some(r) if check_time && r.mtime_ns != entry.mtime_ns => "mtime changed",
+            _ => continue,
+        };
+        differences.push(format!("{problem}: {}", crate::utils::display_path(path)));
     }
-    if let Some(path) = saved.keys().next() {
-        return Err(DsfError::InvalidInput(format!(
-            "quick check: missing entry {}",
-            path.display()
-        )));
+    differences.extend(
+        saved
+            .keys()
+            .map(|p| format!("missing: {}", crate::utils::display_path(p))),
+    );
+    if differences.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    differences.sort_unstable();
+    let check = if check_time { "quick" } else { "manifest" };
+    Err(DsfError::InvalidInput(format!(
+        "{check} check: {}",
+        differences.join(", ")
+    )))
 }
 
 fn description(meta: &MetaData, global: &Path, dry_run: bool) -> Result<PathBuf> {
@@ -490,7 +508,7 @@ impl Promotion<'_> {
                 }
                 let rows = read_rows()?;
                 if opts.check == PromoteCheck::Quick {
-                    quick(&meta, &rows)?;
+                    match_manifest(&merkle::scan(&meta.path)?, &rows, true)?;
                 }
                 self.readers.check(&meta.path, "data", warnings);
                 self.readers.check(&meta.script_path, "script", warnings);

@@ -66,6 +66,13 @@ pub fn get_username() -> Result<String, MetaDataError> {
         .map_err(|e| MetaDataError::OwnerResolveFailed(format!("OS username unavailable: {e}")))
 }
 
+pub(crate) fn content_stamp() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as i64
+}
+
 pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -1,14 +1,16 @@
 # 升级与备份
 
-## 从 v0.3.0 升级到开发版
+## 从 v0.3.0 升级到 v0.3.1
 
-先停止旧版写入，按下文方法用新的备份文件名保存数据库，再统一升级共享库的读写客户端。开发版首次打开可写的 v6 库时会自动迁移到 v7。即使不启用 SHA-256 也会迁移。旧程序会拒绝打开 v7 库，只读账户需要等维护者完成升级。
+先停止旧版写入，按下文方法用新的备份文件名保存数据库，再统一升级共享库的读写客户端。v0.3.1 首次打开可写的 v6 或 v7 库时会自动迁移到 v8。即使不启用 SHA-256 也会迁移。旧程序会拒绝打开 v8 库，只读账户需要等维护者完成升级。
 
-`dsf migrate` 首次输出 `Schema v6 -> v7`，重复执行输出 `Schema v7 -> v7`。已有 Merkle v2 基线、校验结果和扩展字段保留，无需重读数据。原有登记默认关闭 SHA-256，文件摘要列为空。若要对旧数据补算，优先用新标签[登记并核对](manifests.md#sha256)。覆盖原登记会重建文件行和扩展字段。
+`dsf migrate` 首次输出 `Schema v6 -> v8`，重复执行输出 `Schema v8 -> v8`。已有 Merkle v2 基线、校验结果和扩展字段保留，无需重读数据。原有登记默认关闭 SHA-256，文件摘要列为空。若要对旧数据补算，优先用新标签[登记并核对](manifests.md#sha256)。覆盖原登记会重建文件行和扩展字段。
+
+旧登记的相对路径不会自动改写。先核对原工作目录，再用 [`relocate`](cli.md#relocate) 指向数据的绝对路径。升级自动化脚本时，请用 `dsf verify ID` 主动校验，并处理[新的退出码](verification.md)。
 
 若需回退，停止新版服务，单独备份升级后新增的数据，恢复 v6 备份及配套配置，再启动旧版。备份之后的写入需另外处理。
 
-## 从 v0.2.1 升级到开发版
+## 从 v0.2.1 升级到 v0.3.1
 
 !!! danger "在第一次打开新版之前完成备份"
     安装器、CLI、Web 服务和 Python 的 `DSFService()` 都可能打开可写库并触发自动迁移。新版无法验证旧的 Merkle 哈希。需要确认升级前内容未变时，请先用旧版完整校验。
@@ -22,8 +24,8 @@
 ```bash
 umask 077
 db="${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/dsf.db"
-test -f "$db" && sqlite3 -readonly "$db" ".backup 'dsf-before-v030.db'"
-sqlite3 -readonly dsf-before-v030.db 'PRAGMA integrity_check;'
+test -f "$db" && sqlite3 -readonly "$db" ".backup 'dsf-before-v031.db'"
+sqlite3 -readonly dsf-before-v031.db 'PRAGMA integrity_check;'
 ```
 
 预期完整性检查输出 `ok`。另外保存配置、说明文件和旧版 `merkle/` 快照目录。使用 WAL 的库不能只复制运行中的主数据库文件。数据库备份不会备份数据集本身。
@@ -33,8 +35,8 @@ sqlite3 -readonly dsf-before-v030.db 'PRAGMA integrity_check;'
 全局库先由有写权限的维护者运行 `dsf migrate --global`，再让普通用户连接。每个用户运行 `dsf migrate` 检查私有库。命令会输出打开前后的版本。以 v1 测试库为例，首次执行和再次执行分别得到以下结果。
 
 ```text
-Schema v1 -> v7
-Schema v7 -> v7
+Schema v1 -> v8
+Schema v8 -> v8
 ```
 
 旧库若没有写过 `user_version`，起点可为 v0。迁移按顺序完成，失败会回滚整个事务。只读旧库要求管理员升级，程序遇到过新的结构版本会拒绝打开。
@@ -48,6 +50,7 @@ Schema v7 -> v7
 | v5 | 独立依赖表和反向索引，移除旧依赖 JSON 列 |
 | v6 | 占用者和起始时间 |
 | v7 | 逐文件实测 SHA-256 和数据集开关 |
+| v8 | 内容更新时间、目录链接标记、哈希续跑记录及链接统计修正 |
 
 ### 3. 逐个重建基线
 
@@ -57,7 +60,7 @@ Schema v7 -> v7
 dsf query raw@v1 --level meta-only
 dsf update raw@v1
 dsf update clean@v1
-dsf query clean@v1 --level deep --show-diff --json
+dsf verify clean@v1 --level deep --show-diff --json
 ```
 
 全局条目在相应命令末尾加 `--global`。即使传入 `--quick`，旧格式首次更新也要全量读盘。这一步会把**当下的文件**确认为新基线。检查 `merkle_version = 2`、文件数量、字节总数及深度校验结果。确认后再决定是否手动清理旧快照。

@@ -1,12 +1,12 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v7 · Merkle v2 · DataSpringFlow 开发版**
+**SQLite Schema v8 · Merkle v2 · DataSpringFlow v0.3.1**
 
-已发布的 v0.3.0 使用 Schema v6。开发版新增下方两个 SHA-256 字段。请先阅读[升级说明](upgrade.md)。
+已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 7 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 8 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
 
-## 三张表如何关联
+## 三张基线表如何关联
 
 <div class="relations"><b>files<small>多个文件行</small></b><span aria-label="指向登记">→</span><b>datasets<small>一个 name@tag</small></b><span aria-label="由子登记指向">←</span><b>dataset_deps<small>多条直接依赖</small></b></div>
 
@@ -39,10 +39,11 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | `hash` | TEXT | 登记基线的 64 位十六进制根摘要。校验失败不会覆盖它 |
 | `merkle_version` | INTEGER | 1 表示待重算，当前规则为 2 |
 | `sha256_enabled` | INTEGER | 0 关闭、1 开启。控制登记和更新基线时是否同步计算普通文件 SHA-256，原有记录默认 0 |
-| `file_count` | INTEGER? | 普通文件数。空目录为 0，未知为 NULL |
-| `total_bytes` | INTEGER? | 普通文件的逻辑字节数总和，不代表磁盘实际分配空间 |
+| `file_count` | INTEGER? | 普通文件与指向文件的符号链接总数，按路径计数。空目录为 0，未知为 NULL |
+| `total_bytes` | INTEGER? | 与 `file_count` 同范围的逻辑字节数总和，不代表磁盘实际分配空间 |
 | `created_at` | INTEGER? | 最初登记的 UTC Unix 秒，覆盖时保留，旧登记可能未知 |
-| `updated_at` | INTEGER? | 登记、更新基线、覆盖、修改扩展字段时写入的 UTC Unix 秒 |
+| `content_updated_at` | INTEGER? | 基线或数据位置更新的 Unix 纳秒时间戳。标注写入不会改变它，校验和更新可与标注并行 |
+| `updated_at` | INTEGER? | 登记、更新基线、迁移路径、覆盖、修改扩展字段时写入的 UTC Unix 秒 |
 
 ### 校验结果与活动
 
@@ -67,6 +68,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | `rel_path` | BLOB | 原始 Unix 路径字节，`row.rel_path` 为 `pathlib.Path` |
 | `entry_type` | INTEGER | 0 → `file`，1 → `dir`，2 → `symlink` |
 | `size` | INTEGER | 字节数，目录为 0；符号链接使用目标信息 |
+| `link_dir` | INTEGER | 1 表示指向目录的符号链接，其他条目为 0 |
 | `mtime_ns` | INTEGER | UTC Unix **纳秒**。不要直接当成秒时间戳 |
 | `content_hash` | BLOB | 32 字节原始摘要，Python 返回 64 位十六进制字符串 |
 | `sha256` | BLOB? | [普通文件的实测 SHA-256](manifests.md#sha256)，32 字节。`row.sha256` 为 64 个小写十六进制字符或 `None`，不参与 Merkle 根计算 |
@@ -83,6 +85,12 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 
 复合主键 `(child_id, parent_id)` 防止同一条边重复。`idx_deps_parent` 支持反向查询。`MetaData.dependencies` 由这张表汇总，包含直接上游。依赖图 JSON 中的 `source` 对应 child，`target` 对应 parent。工作台的流向箭头则从输入指向派生集。
 
+## hash_checkpoints · 中断续跑
+
+登记或更新时，已经算完的普通文件按 `dataset_id`、根路径 `root` 和相对路径 `rel_path` 暂存。重跑时核对 `size`、`mtime_ns` 和 `ctime_ns`，匹配后可复用 `content_hash` 与可选的 `sha256`。需要 SHA-256 但没有相应摘要时会重读。完整校验不使用这些记录。
+
+此表独立于已提交的基线。首次登记中断时可以有续跑记录而没有 `datasets` 行。提交成功或删除登记时清理对应记录。
+
 ## 只读检查实际数据库
 
 在[临时环境](examples/index.md)中执行。连接显式使用 `mode=ro`，不会触发 DSF 的自动迁移。业务写入请使用服务 API。
@@ -91,13 +99,13 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(7,)
+(8,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """
 ... SELECT d.id, d.file_count, COUNT(f.rel_path), COALESCE(SUM(f.size), 0)
 ... FROM datasets AS d LEFT JOIN files AS f
-... ON d.id = f.dataset_id AND f.entry_type = 0
+... ON d.id = f.dataset_id AND f.entry_type != 1 AND f.link_dir = 0
 ... GROUP BY d.id ORDER BY d.id
 ... """
 >>> db.execute(sql).fetchall()
@@ -105,7 +113,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> db.close()
 ```
 
-两行的第二列和第三列一致，表示登记计数和普通文件行数相符。最后的 11 是字节数。此查询只说明库内记录一致；确认磁盘仍与基线一致还需[执行校验](verification.md)。
+两行的第二列和第三列一致，表示登记计数和参与统计的文件行数相符。最后的 11 是字节数。此查询只说明库内记录一致；确认磁盘仍与基线一致还需[执行校验](verification.md)。
 
 ## Merkle v2 计算规则
 

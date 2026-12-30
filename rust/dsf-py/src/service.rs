@@ -47,6 +47,7 @@ fn run<T: Send>(
         Ok(())
     };
     let opts = HashOptions {
+        retries: None,
         mode,
         jobs,
         progress: progress

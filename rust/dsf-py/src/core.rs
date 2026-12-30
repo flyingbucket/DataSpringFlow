@@ -211,6 +211,8 @@ pub struct PyMetaData {
     #[pyo3(get)]
     pub updated_at: Option<i64>,
     #[pyo3(get)]
+    pub content_updated_at: Option<i64>,
+    #[pyo3(get)]
     pub script_hash: Option<String>,
     #[pyo3(get)]
     pub script_commit: Option<String>,
@@ -272,6 +274,7 @@ impl From<MetaData> for PyMetaData {
             total_bytes: meta.total_bytes,
             created_at: meta.created_at,
             updated_at: meta.updated_at,
+            content_updated_at: meta.content_updated_at,
             script_hash: meta.script_hash,
             script_commit: meta.script_commit,
             last_verified_at: meta.last_verified_at,

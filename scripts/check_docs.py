@@ -68,7 +68,7 @@ def check_transcripts():
         check(
             "cli.md",
             "json",
-            run("dsf", "query", "manual_demo@v1", "--show-diff", "--json"),
+            run("dsf", "verify", "manual_demo@v1", "--show-diff", "--json"),
         )
     finally:
         demo.close()

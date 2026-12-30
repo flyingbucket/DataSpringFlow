@@ -6,14 +6,35 @@ use crate::{
     },
     core::{DSFDataSet, DataSetBusyStatus, DataSetStatus, DataSetVerifyRes, MetaData},
     dag::DatasetGraph,
-    merkle::{EntryType, Extra, FileRow, HashOptions, VerifyMode},
+    merkle::{Extra, FileRow, HashOptions, VerifyMode},
     utils::*,
 };
-use std::{collections::BTreeMap, io::Write, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 mod promote;
 pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
 
+fn initial_description(id: &str) -> String {
+    format!("# {id}\n\n<!-- TODO: add dataset description -->\n")
+}
+fn remove_template(path: &Path, id: &str) {
+    if path
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_file() && m.len() == initial_description(id).len() as u64)
+        && fs::read(path).is_ok_and(|bytes| bytes == initial_description(id).as_bytes())
+    {
+        if let Err(e) = fs::remove_file(path) {
+            log::warn!("Could not remove {}: {e}", path.display());
+        }
+    } else if path.exists() {
+        log::warn!("Keeping edited description {}", path.display());
+    }
+}
 fn description_name(id: &str) -> String {
     if id.len() > 250 {
         format!("{}.md", blake3::hash(id.as_bytes()).to_hex())
@@ -26,7 +47,8 @@ pub struct DSFService {
     backend: StackedBackend,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DepsCheck {
     None,
     Recorded,
@@ -48,7 +70,8 @@ impl std::str::FromStr for DepsCheck {
         }
     }
 }
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegisterOptions {
     pub name: String,
     pub tag: String,
@@ -56,13 +79,19 @@ pub struct RegisterOptions {
     pub description_path: Option<PathBuf>,
     pub script_path: PathBuf,
     pub owner_nickname: Option<String>,
+    #[serde(default)]
     pub dependencies: Vec<String>,
+    #[serde(default)]
     pub force_heal: bool,
+    #[serde(skip)]
     pub overwrite: bool,
     /// Compute SHA-256 alongside BLAKE3 during registration and subsequent updates.
+    #[serde(default)]
     pub sha256: bool,
+    #[serde(default = "recorded")]
     pub deps_check: DepsCheck,
     pub script_commit: Option<String>,
+    #[serde(default)]
     pub extra: Extra,
 }
 #[derive(serde::Serialize, Default, Debug)]
@@ -79,7 +108,81 @@ pub struct Comparison {
     pub duplicates_a: Vec<Vec<String>>,
     pub duplicates_b: Vec<Vec<String>>,
 }
+fn recorded() -> DepsCheck {
+    DepsCheck::Recorded
+}
+#[derive(serde::Serialize)]
+pub struct RegistryEntry {
+    pub id: String,
+    pub path: PathBuf,
+    pub file_count: Option<u64>,
+    pub total_bytes: Option<u64>,
+    pub last_verified_at: Option<i64>,
+    pub last_verify_status: Option<String>,
+}
 impl DSFService {
+    pub fn jobs(&self) -> usize {
+        self.backend.jobs
+    }
+    pub fn list_registry(
+        &self,
+        target: Option<&BackendAddr>,
+        prefix: Option<&str>,
+    ) -> Result<Vec<RegistryEntry>> {
+        let mut rows: Vec<_> = self
+            .backend
+            .get_backend_by_addr(target)?
+            .list_all_metadata()?
+            .into_iter()
+            .filter(|m| m.id().starts_with(prefix.unwrap_or("")))
+            .map(|m| RegistryEntry {
+                id: m.id(),
+                path: m.path,
+                file_count: m.file_count,
+                total_bytes: m.total_bytes,
+                last_verified_at: m.last_verified_at,
+                last_verify_status: m.last_verify_status,
+            })
+            .collect();
+        rows.sort_unstable_by(|a, b| a.id.cmp(&b.id));
+        Ok(rows)
+    }
+    pub fn relocate(
+        &self,
+        id: &str,
+        path: &Path,
+        target: Option<&BackendAddr>,
+        opts: HashOptions<'_>,
+    ) -> Result<()> {
+        validate_dataset_id(id)?;
+        let be = self.backend.get_backend_by_addr(target)?;
+        let meta = be.get_metadata(id)?;
+        meta.require_current()?;
+        if meta.busy_status != DataSetBusyStatus::Free {
+            return Err(DsfError::Busy {
+                id: id.to_owned(),
+                status: meta.busy_status,
+            });
+        }
+        let path = std::path::absolute(path)?;
+        let rows = be.list_files(id)?;
+        let tree = crate::merkle::FileMerkleTree::new(path.clone())?;
+        promote::match_manifest(&tree.entries, &rows, opts.mode == VerifyMode::Quick)?;
+        if opts.mode == VerifyMode::Full {
+            let (hash, new) = tree.calculate(&[], self.options(opts))?;
+            if hashres_to_hex(hash) != meta.hash {
+                let diff = crate::core::DiffReport::between(&rows, &new);
+                return Err(DsfError::InvalidInput(format!(
+                    "content mismatch: {}",
+                    serde_json::to_string(&diff)?
+                )));
+            }
+            be.relocate(&meta, &path, Some(&new))
+        } else {
+            be.relocate(&meta, &path, None)
+        }
+    }
+
     pub fn new(backend: StackedBackend) -> Self {
         Self { backend }
     }
@@ -117,7 +220,7 @@ impl DSFService {
     }
     pub fn register_with(
         &self,
-        opts: RegisterOptions,
+        mut opts: RegisterOptions,
         target: Option<&BackendAddr>,
         options: HashOptions<'_>,
     ) -> Result<()> {
@@ -142,18 +245,16 @@ impl DSFService {
         }
         let mut options = self.options(options);
         self.check_dependencies(&opts, options)?;
-        let description = if let Some(path) = &opts.description_path {
-            path.clone()
-        } else {
-            let dir = be.db_path()?.with_file_name("descriptions");
-            std::fs::create_dir_all(&dir)?;
-            let path = dir.join(description_name(&id));
-            match std::fs::File::create_new(&path) {
-                Ok(mut file) => writeln!(file, "# {id}\n\n<!-- TODO: add dataset description -->")?,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(e.into()),
-            }
-            path
+        opts.path = std::path::absolute(&opts.path)?;
+        opts.script_path = std::path::absolute(&opts.script_path)?;
+        let auto = opts.description_path.is_none();
+        let description = match &opts.description_path {
+            Some(path) => std::path::absolute(path)?,
+            None => std::path::absolute(
+                be.db_path()?
+                    .with_file_name("descriptions")
+                    .join(description_name(&id)),
+            )?,
         };
         let mode = if opts.overwrite {
             WriteMode::Overwrite
@@ -161,8 +262,32 @@ impl DSFService {
             WriteMode::Create
         };
         options.mode = VerifyMode::Full;
-        let (meta, files) = MetaData::new(opts, description, options)?;
-        be.write_dataset(&meta, &files, mode)
+        let (meta, files) =
+            MetaData::new_with_registry(opts, description, options, Some(be.db_path()?))?;
+        let mut created = false;
+        if auto {
+            let path = &meta.description_path;
+            fs::create_dir_all(path.parent().unwrap())?;
+            match fs::File::create_new(path) {
+                Ok(mut f) => {
+                    if let Err(e) = f.write_all(initial_description(&id).as_bytes()) {
+                        let _ = fs::remove_file(path);
+                        return Err(e.into());
+                    }
+                    created = true;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && path.is_file() => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let result = be.write_dataset(&meta, &files, mode);
+        if created
+            && result.is_err()
+            && matches!(be.get_metadata(&id), Err(DsfError::DatasetNotFound { .. }))
+        {
+            remove_template(&meta.description_path, &id);
+        }
+        result
     }
     fn check_dependencies(
         &self,
@@ -233,7 +358,24 @@ impl DSFService {
     ) -> Result<()> {
         validate_dataset_id(id)?;
         let be = self.backend.get_backend_by_addr(target)?;
-        DSFDataSet::load_from_id(id, be)?.refresh_and_commit(be, self.options(opts))
+        let mut dataset = match DSFDataSet::load_from_id(id, be) {
+            Err(DsfError::DatasetNotFound { .. })
+                if target.is_none()
+                    && self
+                        .backend
+                        .local_global_be
+                        .as_ref()
+                        .is_some_and(|(_, db)| {
+                            crate::backend::DatasetBackend::get_metadata(db, id).is_ok()
+                        }) =>
+            {
+                return Err(DsfError::InvalidInput(format!(
+                    "{id} is registered globally. Use --global to update it."
+                )));
+            }
+            result => result?,
+        };
+        dataset.refresh_and_commit(be, self.options(opts))
     }
     pub fn delete_metadata(
         &self,
@@ -259,7 +401,19 @@ impl DSFService {
                 )));
             }
         }
-        be.delete_metadata(id)
+        let meta = be.get_metadata(id)?;
+        be.delete_metadata(id)?;
+        let expected = std::path::absolute(
+            be.db_path()?
+                .with_file_name("descriptions")
+                .join(description_name(id)),
+        )?;
+        if meta.description_path == expected {
+            remove_template(&expected, id);
+        } else {
+            log::warn!("Keeping description {}", meta.description_path.display());
+        }
+        Ok(())
     }
     pub fn verify_deep(
         &self,
@@ -365,10 +519,21 @@ impl DSFService {
     pub fn compare(&self, a: &str, b: &str) -> Result<Comparison> {
         let mut groups = BTreeMap::new();
         for (id, left) in [(a, true), (b, false)] {
+            let (id, source) = match id.strip_prefix("global:") {
+                Some(id) => (
+                    id,
+                    Some(BackendAddr::Global {
+                        addr: crate::backend::GlobalBackendAddr::Sqlite {
+                            config_path: crate::config::GLOBAL_CONFIG.into(),
+                        },
+                    }),
+                ),
+                None => (id, None),
+            };
             for row in self
-                .list_files(id, None)?
+                .list_files(id, source.as_ref())?
                 .into_iter()
-                .filter(|r| r.entry_type == EntryType::File)
+                .filter(|r| r.is_payload())
             {
                 let g = groups
                     .entry(row.content_hash)

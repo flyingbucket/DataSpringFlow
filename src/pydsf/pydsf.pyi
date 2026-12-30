@@ -125,9 +125,11 @@ class MetaData:
     sha256_enabled : bool
         登记和后续更新是否为普通文件计算 SHA-256。
     file_count, total_bytes : Optional[int]
-        普通文件数量与字节总数。旧登记可能为空。
+        普通文件和指向文件的符号链接的数量与字节总数。旧登记可能为空。
     created_at, updated_at : Optional[int]
         首次登记及更新时间，UTC Unix 秒。
+    content_updated_at : Optional[int]
+        内容基线或位置最近一次更新的 Unix 纳秒时间戳，标注写入不会改变它。
     script_hash, script_commit : Optional[str]
         登记时的脚本哈希及手动提供的提交号。
     extra : dict
@@ -159,6 +161,7 @@ class MetaData:
     total_bytes: Optional[int]
     created_at: Optional[int]
     updated_at: Optional[int]
+    content_updated_at: Optional[int]
     script_hash: Optional[str]
     script_commit: Optional[str]
     last_verified_at: Optional[int]

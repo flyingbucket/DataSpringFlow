@@ -11,7 +11,6 @@ crate-type = ["rlib"]
 dsf-api = { workspace = true }
 
 colored.workspace = true
-walkdir.workspace = true
 rayon.workspace = true
 blake3.workspace = true
 sha2.workspace = true
