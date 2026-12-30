@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["ensure_exists","get_username","hashres_to_hex","is_root","validate_dataset_id"]};
+window.SIDEBAR_ITEMS = {"fn":["display_path","ensure_exists","get_username","hashres_to_hex","is_root","now","validate_dataset_id"]};

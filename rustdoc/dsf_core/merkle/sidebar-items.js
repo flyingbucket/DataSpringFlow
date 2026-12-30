@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["FileEntry","FileEntrySnapshot","FileMerkleTree","MerkleTreeSnapshot"],"type":["HashRes"]};
+window.SIDEBAR_ITEMS = {"constant":["VERSION"],"enum":["EntryType","VerifyMode"],"fn":["default_jobs","hash_entries","reduce","scan"],"struct":["FileMerkleTree","FileRow","HashOptions","ProgressEvent","ScanEntry"],"type":["Extra","HashRes","Progress"]};

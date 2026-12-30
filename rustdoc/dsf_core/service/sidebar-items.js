@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["DSFService","RegisterOptions"]};
+window.SIDEBAR_ITEMS = {"enum":["DepsCheck"],"struct":["Comparison","ContentGroup","DSFService","RegisterOptions"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["InstallMode"],"struct":["AppConfig"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_ADMIN","GLOBAL_CONFIG"],"enum":["InstallMode"],"struct":["AppConfig","Groups","HashConfig"]};
