@@ -8,6 +8,11 @@ authors.workspace = true
 dsf-core = { workspace = true }
 dsf-api = { workspace = true }
 
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+base64 = "0.22"
+rustix = { version = "1", features = ["fs"] }
+percent-encoding = "2"
+
 askama.workspace = true
 askama_web.workspace = true
 tokio.workspace = true
@@ -19,3 +24,6 @@ serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 log.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

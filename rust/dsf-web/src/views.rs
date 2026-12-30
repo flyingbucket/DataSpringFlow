@@ -31,6 +31,7 @@ pub struct DatasetWorkspaceView {
 #[derive(Template, WebTemplate)]
 #[template(path = "components/detailed_panel.html", escape = "html")]
 pub struct DetailedPanelView {
+    pub description: crate::description::Preview,
     pub detail: MetaDetailDto,
 }
 
