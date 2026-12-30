@@ -1,0 +1,12 @@
+<div id="empty" class="empty" role="status" hidden>
+    <svg><use href="/assets/icons.svg#search"/></svg>
+    <strong>No matching datasets</strong>
+    <button id="reset">Clear filters</button>
+</div>
+{% if datasets_empty %}
+<div class="empty">
+    <svg><use href="/assets/icons.svg#database"/></svg>
+    <strong>No datasets registered</strong>
+    <span>Register your first dataset with <code>dsf register</code>.</span>
+</div>
+{% endif %}

@@ -1,0 +1,47 @@
+{% extends "layouts/base.html" %}
+{% block title %}Dependency graph{% endblock %}
+{% block page %}graph{% endblock %}
+{% block head %}
+<script defer src="/assets/vis-network.min.js"></script>
+<script type="module" src="/assets/graph.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Dependency graph</h1>
+    <span class="hint">{{ dataset_count }} datasets · {{ links }} dependencies</span>
+</div>
+{% if dataset_count > 0 %}
+<section class="graph-shell">
+    <div class="stage">
+        <div id="network" class="canvas" data-datasets="{{ datasets_json }}" aria-label="Force-directed dependency graph"></div>
+        <form class="search" role="search">
+            <svg><use href="/assets/icons.svg#search"/></svg>
+            <input id="find" type="search" aria-label="Find dataset" list="nodes" placeholder="Find dataset…" autocomplete="off">
+            <datalist id="nodes"></datalist>
+        </form>
+        <div class="zoom">
+            <button id="plus" aria-label="Zoom in" title="Zoom in"><svg><use href="/assets/icons.svg#plus"/></svg></button>
+            <button id="minus" aria-label="Zoom out" title="Zoom out"><svg><use href="/assets/icons.svg#minus"/></svg></button>
+            <button id="fit" aria-label="Fit graph" title="Fit graph"><svg><use href="/assets/icons.svg#fit"/></svg></button>
+        </div>
+        <div class="legend">
+            <span data-kind="root">Root</span><span data-kind="derived">Derived</span>
+            <span class="broken" id="missing" hidden>Missing</span>Upstream → downstream
+        </div>
+    </div>
+    <aside class="inspector">
+        <h2>Dataset details</h2>
+        <p class="hint" id="feedback" role="status">Select a node to inspect its connections. Drag nodes to rearrange the graph or scroll to zoom.</p>
+        <div id="selected" hidden>
+            <h3></h3>
+            <p class="hint" id="attributes"></p>
+            <a class="button primary" id="inspect">Open workspace <svg><use href="/assets/icons.svg#arrow"/></svg></a>
+            <div id="neighbors"></div>
+        </div>
+    </aside>
+</section>
+{% else %}
+{% let datasets_empty = true %}
+{% include "components/empty.html" %}
+{% endif %}
+{% endblock %}
