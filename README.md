@@ -1,5 +1,7 @@
 # DataSpringFlow
 
+[用户手册](https://flyingbucket.github.io/DataSpringFlow/) · [元数据 Schema](https://flyingbucket.github.io/DataSpringFlow/schema/) · [权限模型](https://flyingbucket.github.io/DataSpringFlow/permissions/) · [Python API](https://flyingbucket.github.io/DataSpringFlow/api/) · [可运行示例](https://flyingbucket.github.io/DataSpringFlow/examples/)
+
 DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入式**数据集元数据管理工具。
 
 我们将原始数据集比作泉眼 (Spring)，将数据集的派生演进比作水流 (Flow)。本项目对单个数据集构建**merkle哈希树**进行一致性校验，并将数据集之间错综复杂的依赖和派生关系抽象为**有向无环图**(DAG)，DataSpringFlow 帮助您在多阶段数据处理流程中稳定管理数据集的版本与依赖。
@@ -506,6 +508,19 @@ DataSpringFlow/
 ```
 
 ---
+
+## 构建与验证文档
+
+在仓库根目录激活 Python 虚拟环境（本次验证使用 3.14），安装与当前版本匹配的 DataSpringFlow wheel，并将同版本的 `dsf` 加入 PATH。也可使用 `maturin develop --release --locked` 构建本地 Python 包。生成 Rust 参考页需要 Rust 工具链。
+
+```bash
+python -m pip install -r requirements-docs.txt
+python scripts/check_docs.py
+cargo doc --manifest-path rust/Cargo.toml --workspace --no-deps --locked
+mkdocs build --strict
+```
+
+检查脚本在临时注册中心执行快速入门、Markdown 会话及 `src/pydsf/pydsf.pyi` 中的 NumPy 风格示例，并核对输出。构建产物位于 `site/`，可运行 `mkdocs serve` 在本机预览。
 
 ## 许可证
 

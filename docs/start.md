@@ -1,0 +1,96 @@
+# 安装与快速开始
+
+完成本节后，你会在自己的私有库中登记一个三字节文件，读出哈希并完成一次全量校验。只想试用且不写入现有登记时，安装 Python 包后直接使用[临时实验环境](examples/index.md)。
+
+!!! warning "从旧版本升级"
+    安装器会初始化注册中心。已有登记时，请在运行安装器或创建 `DSFService` **之前**阅读[升级与备份](upgrade.md)。
+
+## 1. 安装 CLI 与 Python 包
+
+预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.3.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0) 下载安装脚本和 `SHA256SUMS`，在同一目录用普通用户执行。
+
+```bash
+sha256sum -c SHA256SUMS
+bash dsf_installer_manylinux_2_28_x86_64.sh
+export PATH="$HOME/.local/bin:$PATH"
+dsf --version
+```
+
+校验通过后再执行安装脚本。安装过程会输出多个步骤，以下是校验及版本检查的关键两行。
+
+```text
+dsf_installer_manylinux_2_28_x86_64.sh: OK
+dsf 0.3.0
+```
+
+安装器已运行 `dsf init`。若管理员已经安装 CLI，普通用户先运行一次 `dsf init`，并把下一段的 `wheel_dir` 改为 `/var/lib/dataspringflow/py`。在受限环境中需先取得读者权限。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+wheel_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py"
+python -m pip install --no-index "$wheel_dir"/dataspringflow-0.3.0-*.whl
+python -c 'from importlib.metadata import version; print(version("dataspringflow"))'
+```
+
+最后一行应输出 `0.3.0`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
+
+## 2. 登记一个最小目录
+
+以下命令在新建目录里创建 `data/a` 和生成脚本。请在同一个终端继续。示例使用 `manual_demo@v1`，重复运行时应选择一个未使用的标签。
+
+```bash
+mkdir dsf-quickstart && cd dsf-quickstart
+mkdir data
+printf 'printf abc > data/a\n' > prepare.sh
+sh prepare.sh
+dsf register --name manual_demo --tag v1 \
+    --path "$PWD/data" --script-path "$PWD/prepare.sh" \
+    --extra stage=raw
+```
+
+标准输出如下，进度写入标准错误。
+
+```text
+Successfully registered dataset.
+```
+
+登记会读取文件、建立基线并在数据库旁创建默认的 Markdown 说明文件。它不会复制 `data/a` 或运行 `prepare.sh`。脚本放在数据目录外，可以避免编辑脚本时同时改变数据根哈希。
+
+## 3. 查询基线
+
+在同一个 Python 环境中运行以下完整代码。
+
+```python
+from pydsf import DSFService
+
+svc = DSFService()
+meta = svc.query_meta("manual_demo@v1")[0].metadata
+print(meta.id(), meta.file_count, meta.total_bytes, meta.extra["stage"])
+print(meta.hash)
+print(meta.last_verify_status)
+result = svc.verify_self(meta.id(), show_diff=True)
+print(result.status, result.mode, result.diff)
+```
+
+**输出**
+
+```text
+manual_demo@v1 1 3 raw
+e969128b11bd23b7408f7694eda0f006fdabcfa4f665b022f18c581e7f157960
+None
+Healthy full None
+```
+
+第一行确认登记了一个 3 字节文件。第二行是整个目录的摘要。文件名、文件字节、结尾换行都会影响这个结果。第三行表明登记时尚无独立校验记录。最后一行表示完整校验通过，无差异报告。再查询一次元数据，就能看到新保存的 `healthy`。
+
+## 4. 查看结果或清理
+
+```bash
+dsf query manual_demo@v1 --level meta-only
+dsf serve --host 127.0.0.1 --port 8080
+```
+
+在浏览器打开 `http://127.0.0.1:8080`，选择 `manual_demo@v1`。按 Ctrl+C 停止服务。若要撤销本次练习，可运行 `dsf delete manual_demo@v1`，检查提示中的路径再确认。数据文件和说明文件会保留。
+
+接下来可以[登记派生版本](registry.md)，或用[三个隔离实验](examples/index.md)练习排查变更。

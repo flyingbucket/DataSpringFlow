@@ -1,0 +1,62 @@
+:root {
+  --md-text-font: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --md-code-font: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --md-primary-fg-color: #10241f;
+  --md-primary-bg-color: #f2faf6;
+  --md-accent-fg-color: #00855e;
+  --line: #dce6e1;
+  --wash: #f3f8f6;
+}
+[data-md-color-scheme="default"] { --md-typeset-a-color: #006f51 }
+.md-typeset :is(p,li,td) a:not(.md-button,.headerlink) { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent) }
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #121715;
+  --md-default-fg-color: #e0e9e4;
+  --md-default-fg-color--light: #bdcfc5;
+  --md-typeset-color: #e0e9e4;
+  --md-typeset-a-color: #81dcb3;
+  --md-accent-fg-color: #9af1c6;
+  --md-code-bg-color: #1c2521;
+  --md-code-fg-color: #deeee6;
+  --line: #32433b;
+  --wash: #19231e;
+}
+.md-header,.md-tabs { background: #10241f; color: #f3fcf6 }
+.md-header { box-shadow: none }
+.md-tabs { border-top: 1px solid #ffffff15 }
+.md-tabs__link { opacity: .8 }
+.md-tabs__item--active .md-tabs__link { color: #93eabf; opacity: 1 }
+.md-grid { max-width: 68rem }
+.md-typeset { line-height: 1.84; font-size: .79rem }
+.md-typeset h1,.md-typeset h2,.md-typeset h3 { color: var(--md-typeset-color); font-weight: 650; letter-spacing: -.022em }
+.md-typeset h1 { font-size: 1.68rem; margin-bottom: .85em }
+.md-typeset h2 { font-size: 1.19rem; border-bottom: 1px solid var(--line); padding-bottom: .32em; margin-top: 1.8em }
+.md-typeset h3 { font-size: .93rem }
+.md-typeset code { border-radius: 4px; font-size: .86em }
+.md-typeset pre > code { padding: .9rem 1rem; line-height: 1.62; border: 1px solid var(--line); border-radius: 8px }
+.md-typeset .doc-signature code { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); border-left: 3px solid var(--md-typeset-a-color) }
+.md-typeset .doc-heading code { padding: 0; background: none; color: var(--md-typeset-a-color) }
+.md-typeset .doc-section-title { display: block; font-weight: 660; margin-top: 1.15rem }
+.md-typeset .doc-contents ul { margin-left: .25rem }
+.md-typeset .doc-contents li > p:first-child { margin: .32em 0 }
+.md-typeset table:not([class]) { font-size: .71rem; width: 100%; border-color: var(--line); border-radius: 7px }
+.md-typeset table:not([class]) th { background: var(--wash); white-space: nowrap }
+.md-typeset table:not([class]) :is(td, th) { padding: .55em .86em }
+.md-typeset .md-typeset__table { display: block }
+.md-typeset .admonition,.md-typeset details { font-size: .72rem; border-radius: 6px; box-shadow: none }
+.md-typeset .md-button { border-radius: 6px; color: var(--md-typeset-a-color); font-size: .74rem; padding: .5em 1em; margin: .22em .35em .22em 0; border: 1px solid var(--line) }
+.md-typeset .md-button--primary,.md-typeset .md-button:hover { background: #087353; border-color: #087353; color: white }
+.md-typeset .eyebrow { font: 600 .65rem var(--md-code-font); color: var(--md-typeset-a-color); letter-spacing: .065em; margin-bottom: .75rem }
+.md-typeset .lead { font-size: .92rem; max-width: 44em; line-height: 1.85 }
+.md-nav__link { line-height: 1.5 }
+.md-nav__link--active { font-weight: 650 }
+.md-typeset .relations { display: flex; flex-wrap: wrap; gap: .65em; align-items: center; justify-content: center; background: var(--wash); border: 1px solid var(--line); border-radius: 8px; padding: 1.05rem .5rem }
+.relations b { border: 1px solid var(--line); background: var(--md-default-bg-color); padding: .65em 1em; border-radius: 6px; font-family: var(--md-code-font); text-align: center; line-height: 1.4 }
+.relations small { display: block; font: 400 .66rem var(--md-text-font); color: var(--md-default-fg-color--light); margin-top: .3em }
+.relations span { color: var(--md-typeset-a-color); font-size: .72rem }
+@media(max-width: 40em) {
+  .md-typeset h1 { font-size: 1.38rem }
+  .md-typeset .relations { flex-direction: column }
+  .relations span { transform: rotate(90deg) }
+  .md-typeset pre > code { padding: .65rem }
+}
