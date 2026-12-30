@@ -21,6 +21,8 @@ pub struct MetaDetailDto {
     pub busy_status: String,
     pub extra: serde_json::Value,
     pub merkle_version: u32,
+    #[serde(default)]
+    pub sha256_enabled: bool,
     pub file_count: Option<u64>,
     pub total_bytes: Option<u64>,
     pub created_at: Option<i64>,

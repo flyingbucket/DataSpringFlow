@@ -201,6 +201,8 @@ pub struct PyMetaData {
     #[pyo3(get)]
     pub merkle_version: u32,
     #[pyo3(get)]
+    pub sha256_enabled: bool,
+    #[pyo3(get)]
     pub file_count: Option<u64>,
     #[pyo3(get)]
     pub total_bytes: Option<u64>,
@@ -265,6 +267,7 @@ impl From<MetaData> for PyMetaData {
             extra: meta.extra,
             busy_status: meta.busy_status.into(),
             merkle_version: meta.merkle_version,
+            sha256_enabled: meta.sha256_enabled,
             file_count: meta.file_count,
             total_bytes: meta.total_bytes,
             created_at: meta.created_at,
@@ -357,6 +360,10 @@ impl PyFileRow {
     #[getter]
     fn content_hash(&self) -> String {
         dsf_core::utils::hashres_to_hex(self.0.content_hash)
+    }
+    #[getter]
+    fn sha256(&self) -> Option<String> {
+        self.0.sha256.map(dsf_core::utils::hashres_to_hex)
     }
     #[getter]
     fn extra(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {

@@ -21,6 +21,7 @@ impl From<MetaData> for MetaDetailDto {
             busy_status,
             extra: serde_json::Value::Object(meta.extra),
             merkle_version: meta.merkle_version,
+            sha256_enabled: meta.sha256_enabled,
             file_count: meta.file_count,
             total_bytes: meta.total_bytes,
             created_at: meta.created_at,

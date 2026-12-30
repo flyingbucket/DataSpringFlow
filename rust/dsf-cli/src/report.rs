@@ -74,6 +74,9 @@ pub fn metadata(m: &MetaData) {
         m.file_count.map_or("?".into(), |x| x.to_string()),
         m.total_bytes.map_or("?".into(), |x| x.to_string())
     );
+    if m.sha256_enabled {
+        println!("file SHA-256: enabled");
+    }
     let time = |t: Option<i64>| {
         t.and_then(|x| jiff::Timestamp::from_second(x).ok())
             .map_or("unknown".into(), |x| x.to_string())
@@ -163,6 +166,7 @@ pub fn export(
                 ["path", "type", "size", "mtime", "content_hash"]
                     .map(str::to_owned)
                     .into_iter()
+                    .chain(meta.sha256_enabled.then(|| "sha256".to_owned()))
                     .chain(keys.iter().map(|k| format!("extra.{k}"))),
             )?;
         }
@@ -172,11 +176,13 @@ pub fn export(
         let time = jiff::Timestamp::from_nanosecond(i128::from(row.mtime_ns))?.to_string();
         let path = display_path(&row.rel_path);
         let hash = hashres_to_hex(row.content_hash);
+        let sha256 = row.sha256.map(hashres_to_hex);
         match format {
             Format::Csv => csv(
                 &mut out,
                 [path, "file".into(), row.size.to_string(), time, hash]
                     .into_iter()
+                    .chain(meta.sha256_enabled.then(|| sha256.unwrap_or_default()))
                     .chain(keys.iter().map(|k| match row.extra.get(*k) {
                         None => String::new(),
                         Some(Value::String(s)) => s.clone(),
@@ -185,6 +191,9 @@ pub fn export(
             )?,
             Format::Jsonl => {
                 let mut item = json!({"path":path,"type":"file","size":row.size,"mtime":time,"content_hash":hash});
+                if meta.sha256_enabled {
+                    item["sha256"] = json!(sha256);
+                }
                 for (key, value) in &row.extra {
                     item[format!("extra.{key}")] = value.clone();
                 }

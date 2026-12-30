@@ -50,6 +50,9 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
     // v6
     "ALTER TABLE datasets ADD COLUMN busy_owner TEXT;
     ALTER TABLE datasets ADD COLUMN busy_since INTEGER;",
+    // v7: existing files have no measured SHA-256. Never infer it from user annotations.
+    "ALTER TABLE datasets ADD COLUMN sha256_enabled INTEGER NOT NULL DEFAULT 0 CHECK(sha256_enabled IN (0,1));
+    ALTER TABLE files ADD COLUMN sha256 BLOB CHECK(sha256 IS NULL OR (entry_type=0 AND typeof(sha256)='blob' AND length(sha256)=32));",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {
@@ -113,6 +116,38 @@ mod tests {
             Err(BackendError::SchemaTooNew { .. })
         ));
     }
+    #[test]
+    fn v6_preserves_merkle_and_annotations_without_inventing_sha256() {
+        let mut c = legacy();
+        for step in &STEPS[1..6] {
+            c.execute_batch(step).unwrap();
+        }
+        c.pragma_update(None, "user_version", 6).unwrap();
+        c.execute_batch(
+            r#"UPDATE datasets SET merkle_version=2;
+            INSERT INTO files VALUES('a@v1',x'61',0,3,123,zeroblob(32),'{"sha256":"vendor"}');"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            migrate(&mut c, true),
+            Err(BackendError::SchemaOutdated { version: 6 })
+        ));
+        assert_eq!(migrate(&mut c, false).unwrap(), 6);
+        assert_eq!(migrate(&mut c, false).unwrap(), VERSION);
+        let preserved = c
+            .query_row(
+                r#"SELECT count(*) FROM files f JOIN datasets d ON f.dataset_id=d.id
+            WHERE d.hash='old' AND d.merkle_version=2 AND d.sha256_enabled=0
+            AND f.content_hash=zeroblob(32) AND f.extra_json='{"sha256":"vendor"}'
+            AND f.sha256 IS NULL"#,
+                [],
+                |r| r.get::<_, u32>(0),
+            )
+            .unwrap();
+        assert_eq!(preserved, 1);
+        assert!(c.execute("UPDATE files SET sha256=x'ff'", []).is_err());
+    }
+
     #[test]
     fn bad_legacy_dependencies_roll_back_every_step() {
         let mut c = legacy();

@@ -82,7 +82,7 @@ nav:
       - 安装与快速开始: start.md
       - 登记、版本与依赖: registry.md
       - 校验与故障排查: verification.md
-      - 从 v0.2.1 升级: upgrade.md
+      - 升级与备份: upgrade.md
   - 元数据:
       - Schema 与字段字典: schema.md
       - 文件清单与内容比对: manifests.md

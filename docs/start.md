@@ -5,6 +5,23 @@
 !!! warning "从旧版本升级"
     安装器会初始化注册中心。已有登记时，请在运行安装器或创建 `DSFService` **之前**阅读[升级与备份](upgrade.md)。
 
+## 开发版的安装方式
+
+本页下方的 v0.3.0 发布包可运行基础教程。若要试用 SHA-256，先完成[升级前备份](upgrade.md)，在开发版源码根目录用 Rust 工具链及 Python 虚拟环境构建。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install maturin
+cargo build --manifest-path rust/Cargo.toml --locked --release --bin dsf
+export PATH="$PWD/rust/target/release:$PATH"
+maturin develop --locked --release
+dsf register --help | grep -- --sha256
+python -c 'from pydsf import FileRow; print(hasattr(FileRow, "sha256"))'
+```
+
+确认帮助中含有 `--sha256`，Python 输出 `True`。首次使用执行 `dsf init`，然后跳至第 2 节。
+
 ## 1. 安装 CLI 与 Python 包
 
 预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.3.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0) 下载安装脚本和 `SHA256SUMS`，在同一目录用普通用户执行。

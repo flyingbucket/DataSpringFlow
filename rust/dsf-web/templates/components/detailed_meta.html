@@ -9,6 +9,7 @@
         <dt>Description path</dt><dd><code>{{ detail.description_path }}</code></dd>
         <dt>Script path</dt><dd><code>{{ detail.script_path }}</code></dd>
         <dt>Merkle version</dt><dd>{{ detail.merkle_version }}{% if detail.merkle_version == 1 %} · Run <code>dsf update {{ detail.id }}</code> to rebuild{% endif %}</dd>
+        {% if detail.sha256_enabled %}<dt>File SHA-256</dt><dd>Enabled</dd>{% endif %}
         <dt>Files</dt><dd>{% if let Some(count) = detail.file_count %}{{ count }} files · {{ detail.total_bytes.unwrap_or(0) }} bytes{% else %}Unknown{% endif %}</dd>
         <dt>Registered</dt><dd><time data-epoch="{{ detail.created_at.unwrap_or(0) }}">Unknown</time></dd>
         <dt>Updated</dt><dd><time data-epoch="{{ detail.updated_at.unwrap_or(0) }}">Unknown</time></dd>

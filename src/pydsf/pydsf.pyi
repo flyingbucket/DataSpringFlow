@@ -91,7 +91,9 @@ class FileRow:
     mtime_ns : int
         Unix 纳秒，精度不同于登记时间。
     content_hash : str
-        32 字节摘要的 64 位十六进制编码。
+        BLAKE3 摘要的 64 位十六进制编码。
+    sha256 : Optional[str]
+        普通文件实测的 SHA-256 小写十六进制串。未启用、目录和符号链接返回 None。
     extra : dict
         文件级扩展信息，无值时为空字典。"""
 
@@ -100,6 +102,7 @@ class FileRow:
     size: int
     mtime_ns: int
     content_hash: str
+    sha256: Optional[str]
     extra: dict[str, Any]
 
 class MetaData:
@@ -119,6 +122,8 @@ class MetaData:
         基线根哈希，十六进制字符串。
     merkle_version : int
         哈希规则版本。v1 需重算，v2 可直接校验。
+    sha256_enabled : bool
+        登记和后续更新是否为普通文件计算 SHA-256。
     file_count, total_bytes : Optional[int]
         普通文件数量与字节总数。旧登记可能为空。
     created_at, updated_at : Optional[int]
@@ -149,6 +154,7 @@ class MetaData:
     extra: dict[str, Any]
     busy_status: BusyStatus
     merkle_version: int
+    sha256_enabled: bool
     file_count: Optional[int]
     total_bytes: Optional[int]
     created_at: Optional[int]
@@ -386,6 +392,7 @@ class DSFService:
         extra: Optional[dict[str, Any]] = None,
         jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
+        sha256: bool = False,
     ) -> None:
         """读取数据并建立一个新登记，同时保存文件清单和直接依赖。
 
@@ -421,6 +428,9 @@ class DSFService:
             并发读取文件数上限，必须为正。省略时使用配置值。
         progress : Callable, optional
             接收进度字典的回调。字段为 `completed_files`、`total_files`、`completed_bytes`、`total_bytes` 和 `bytes_read`。
+        sha256 : bool, optional
+            为 True 时在计算 BLAKE3 的同一次读取中计算普通文件的 SHA-256，结果见 FileRow.sha256。
+            更新基线会沿用此设置，覆盖登记时需重新指定。默认关闭。
 
         Returns
         -------
@@ -448,12 +458,14 @@ class DSFService:
         --------
         >>> svc.register("archive", "v2", str(raw), str(demo.script),
         ...              dependencies=["raw@v1"], deps_check="none",
-        ...              extra={"batch": 8}, jobs=1)
+        ...              extra={"batch": 8}, jobs=1, sha256=True)
         >>> m = svc.query_meta("archive@v2")[0].metadata
         >>> m.id(), m.file_count, m.extra["batch"], m.last_verified_at
         ('archive@v2', 1, 8, None)
+        >>> svc.list_files("archive@v2")[0].sha256
+        '7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c'
 
-        新 ID 引用同一数据目录，没有复制文件。末尾的 None 表示还没有独立校验记录。"""
+        新 ID 引用同一数据目录，没有复制文件。None 表示还没有独立校验记录。最后一行可与供应商清单比对。"""
 
     def update_merkle(
         self,

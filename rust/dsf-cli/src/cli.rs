@@ -112,6 +112,9 @@ pub enum Commands {
         /// Replace an existing registration only if it is free
         #[arg(long)]
         overwrite: bool,
+        /// Compute SHA-256 for regular files in the same read as BLAKE3, also on updates
+        #[arg(long)]
+        sha256: bool,
         /// Dependency verification: none, recorded, quick, full
         #[arg(long, default_value = "full")]
         deps_check: DepsCheck,
@@ -270,6 +273,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             dependencies,
             force_heal,
             overwrite,
+            sha256,
             deps_check,
             script_commit,
             extra,
@@ -286,6 +290,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
                 dependencies,
                 force_heal,
                 overwrite,
+                sha256,
                 deps_check,
                 script_commit,
                 extra: report::extras(extra, extra_file)?,

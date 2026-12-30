@@ -212,6 +212,7 @@ fn read_meta(r: &rusqlite::Row<'_>) -> BackendResult<MetaData> {
                 message: format!("Invalid busy status {status}"),
             })?,
         merkle_version: r.get("merkle_version")?,
+        sha256_enabled: r.get("sha256_enabled")?,
         file_count: r.get("file_count")?,
         total_bytes: r.get("total_bytes")?,
         created_at: r.get("created_at")?,
@@ -281,6 +282,7 @@ impl SqliteBackend {
                     let mut rows = stmt.query([&id])?;
                     let current = read_meta(rows.next()?.ok_or_else(|| missing(&id))?)?;
                     if current.hash != expected.hash
+                        || current.sha256_enabled != expected.sha256_enabled
                         || current.path != expected.path
                         || current.updated_at != expected.updated_at
                         || current.extra != expected.extra
@@ -301,14 +303,14 @@ impl SqliteBackend {
                 return Err(missing(&id));
             }
         }
-        tx.execute("INSERT INTO datasets(id,name,tag,hash,path,description_path,script_path,owner,merkle_version,file_count,total_bytes,created_at,updated_at,script_hash,script_commit,extra_json,last_verified_at,last_verify_status,last_verify_mode,busy_status,busy_owner,busy_since)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        tx.execute("INSERT INTO datasets(id,name,tag,hash,path,description_path,script_path,owner,merkle_version,file_count,total_bytes,created_at,updated_at,script_hash,script_commit,extra_json,last_verified_at,last_verify_status,last_verify_mode,busy_status,busy_owner,busy_since,sha256_enabled)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET hash=excluded.hash,path=excluded.path,description_path=excluded.description_path,
         script_path=excluded.script_path,owner=excluded.owner,merkle_version=excluded.merkle_version,file_count=excluded.file_count,
         total_bytes=excluded.total_bytes,updated_at=excluded.updated_at,script_hash=excluded.script_hash,script_commit=excluded.script_commit,
-        extra_json=excluded.extra_json,last_verified_at=excluded.last_verified_at,last_verify_status=excluded.last_verify_status,last_verify_mode=excluded.last_verify_mode",
+        sha256_enabled=excluded.sha256_enabled,extra_json=excluded.extra_json,last_verified_at=excluded.last_verified_at,last_verify_status=excluded.last_verify_status,last_verify_mode=excluded.last_verify_mode",
         params![id,m.name,m.tag,m.hash,path_text(&m.path)?,path_text(&m.description_path)?,path_text(&m.script_path)?,m.owner,m.merkle_version,m.file_count,m.total_bytes,m.created_at,m.updated_at,m.script_hash,m.script_commit,serde_json::to_string(&m.extra)?,m.last_verified_at,m.last_verify_status,m.last_verify_mode,
-        (m.busy_status!=DataSetBusyStatus::Free).then(||m.busy_status.as_str()),m.busy_owner,m.busy_since])?;
+        (m.busy_status!=DataSetBusyStatus::Free).then(||m.busy_status.as_str()),m.busy_owner,m.busy_since,m.sha256_enabled])?;
         tx.execute("DELETE FROM dataset_deps WHERE child_id=?", [&id])?;
         for dep in &m.dependencies {
             tx.execute(
@@ -331,7 +333,7 @@ impl SqliteBackend {
                 }
             }
             tx.execute("DELETE FROM files WHERE dataset_id=?", [&id])?;
-            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json) VALUES (?,?,?,?,?,?,?)")?;
+            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256) VALUES (?,?,?,?,?,?,?,?)")?;
             for row in rows {
                 let extra = if matches!(mode, WriteMode::Update(_)) {
                     annotations
@@ -350,7 +352,8 @@ impl SqliteBackend {
                     row.size,
                     row.mtime_ns,
                     row.content_hash.as_slice(),
-                    extra
+                    extra,
+                    row.sha256.as_ref().map(|hash| hash.as_slice())
                 ])?;
             }
         }
@@ -411,7 +414,7 @@ impl DatasetBackend for SqliteBackend {
     }
     fn list_files(&self, id: &str) -> BackendResult<Vec<FileRow>> {
         let c = self.conn()?;
-        let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json FROM files WHERE dataset_id=? ORDER BY rel_path")?;
+        let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256 FROM files WHERE dataset_id=? ORDER BY rel_path")?;
         let mut rows = stmt.query([id])?;
         let mut files = Vec::new();
         while let Some(r) = rows.next()? {
@@ -431,6 +434,7 @@ impl DatasetBackend for SqliteBackend {
                 size: r.get(2)?,
                 mtime_ns: r.get(3)?,
                 content_hash: r.get(4)?,
+                sha256: r.get(6)?,
                 extra: r
                     .get::<_, Option<String>>(5)?
                     .map(|s| serde_json::from_str(&s))

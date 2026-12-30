@@ -2,12 +2,13 @@
 
 import ast
 import doctest
-import importlib.metadata
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+from pydsf import FileRow
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "docs/examples"))
@@ -74,10 +75,11 @@ def check_transcripts():
 
 
 def main():
-    version = importlib.metadata.version("dataspringflow")
-    if version != "0.3.0":
+    if not hasattr(FileRow, "sha256") or "--sha256" not in subprocess.check_output(
+        ["dsf", "register", "--help"], text=True
+    ):
         raise SystemExit(
-            f"Install the v0.3.0 wheel to run these examples (found {version})."
+            "Build both the CLI and Python wheel from this checkout before running the examples."
         )
     check_transcripts()
     print("Demo, registration, Python verification and CLI JSON match the docs")
