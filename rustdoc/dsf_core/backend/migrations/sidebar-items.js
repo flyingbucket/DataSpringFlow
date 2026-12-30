@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["VERSION"],"fn":["migrate"]};
+window.SIDEBAR_ITEMS = {"constant":["VERSION"],"fn":["backup_path","migrate"]};

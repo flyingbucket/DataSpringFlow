@@ -66,133 +66,175 @@
 <a href=#66 id=66 data-nosnippet>66</a>     CREATE TRIGGER clear_checkpoints AFTER DELETE ON datasets BEGIN
 <a href=#67 id=67 data-nosnippet>67</a>       DELETE FROM hash_checkpoints WHERE dataset_id=OLD.id;
 <a href=#68 id=68 data-nosnippet>68</a>     END;"</span>,
-<a href=#69 id=69 data-nosnippet>69</a>];
-<a href=#70 id=70 data-nosnippet>70</a><span class="kw">pub const </span>VERSION: usize = STEPS.len();
-<a href=#71 id=71 data-nosnippet>71</a><span class="kw">fn </span>version(c: <span class="kw-2">&amp;</span>Connection) -&gt; BackendResult&lt;usize&gt; {
-<a href=#72 id=72 data-nosnippet>72</a>    <span class="prelude-val">Ok</span>(c.pragma_query_value(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, |row| row.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>))<span class="question-mark">? </span><span class="kw">as </span>usize)
-<a href=#73 id=73 data-nosnippet>73</a>}
-<a href=#74 id=74 data-nosnippet>74</a><span class="kw">pub fn </span>migrate(c: <span class="kw-2">&amp;mut </span>Connection, readonly: bool) -&gt; BackendResult&lt;usize&gt; {
-<a href=#75 id=75 data-nosnippet>75</a>    <span class="kw">let </span>before = version(c)<span class="question-mark">?</span>;
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">if </span>before &gt; VERSION {
-<a href=#77 id=77 data-nosnippet>77</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaTooNew { version: before });
-<a href=#78 id=78 data-nosnippet>78</a>    }
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">if </span>before == VERSION {
-<a href=#80 id=80 data-nosnippet>80</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(before);
-<a href=#81 id=81 data-nosnippet>81</a>    }
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">if </span>readonly {
-<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaOutdated { version: before });
-<a href=#84 id=84 data-nosnippet>84</a>    }
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">let </span>tx = c.transaction_with_behavior(TransactionBehavior::Immediate)<span class="question-mark">?</span>;
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">let </span>current = version(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">if </span>current &gt; VERSION {
-<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaTooNew { version: current });
-<a href=#89 id=89 data-nosnippet>89</a>    }
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">for </span>(i, sql) <span class="kw">in </span>STEPS.iter().enumerate().skip(current) {
-<a href=#91 id=91 data-nosnippet>91</a>        <span class="kw">if </span>i + <span class="number">1 </span>== <span class="number">5 </span>{
-<a href=#92 id=92 data-nosnippet>92</a>            <span class="comment">// json_each also accepts objects and scalars. Reject malformed legacy
-<a href=#93 id=93 data-nosnippet>93</a>            // lists instead of silently converting them into different edges.
-<a href=#94 id=94 data-nosnippet>94</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>stmt = tx.prepare(<span class="string">"SELECT dependencies_json FROM datasets"</span>)<span class="question-mark">?</span>;
-<a href=#95 id=95 data-nosnippet>95</a>            <span class="kw">for </span>value <span class="kw">in </span>stmt.query_map([], |r| r.get::&lt;<span class="kw">_</span>, String&gt;(<span class="number">0</span>))<span class="question-mark">? </span>{
-<a href=#96 id=96 data-nosnippet>96</a>                serde_json::from_str::&lt;Vec&lt;String&gt;&gt;(<span class="kw-2">&amp;</span>value<span class="question-mark">?</span>)<span class="question-mark">?</span>;
-<a href=#97 id=97 data-nosnippet>97</a>            }
-<a href=#98 id=98 data-nosnippet>98</a>        }
-<a href=#99 id=99 data-nosnippet>99</a>        tx.execute_batch(sql)<span class="question-mark">?</span>;
-<a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">if </span>i + <span class="number">1 </span>== <span class="number">8 </span>{
-<a href=#101 id=101 data-nosnippet>101</a>            <span class="comment">// A directory link has descendants or the empty directory digest.
-<a href=#102 id=102 data-nosnippet>102</a>            // Use the indexed raw-byte prefix range without touching the data.
-<a href=#103 id=103 data-nosnippet>103</a>            </span>tx.execute(
-<a href=#104 id=104 data-nosnippet>104</a>                <span class="string">"UPDATE files AS f SET link_dir=1 WHERE entry_type=2 AND size=0 AND
-<a href=#105 id=105 data-nosnippet>105</a>                 (content_hash=? OR EXISTS (SELECT 1 FROM files AS child
-<a href=#106 id=106 data-nosnippet>106</a>                   WHERE child.dataset_id=f.dataset_id
-<a href=#107 id=107 data-nosnippet>107</a>                     AND child.rel_path&gt;=CAST(f.rel_path||x'2f' AS BLOB)
-<a href=#108 id=108 data-nosnippet>108</a>                     AND child.rel_path&lt;CAST(f.rel_path||x'30' AS BLOB)))"</span>,
-<a href=#109 id=109 data-nosnippet>109</a>                [blake3::hash(<span class="string">b"dsf-merkle-v2\0"</span>).as_bytes().as_slice()],
-<a href=#110 id=110 data-nosnippet>110</a>            )<span class="question-mark">?</span>;
-<a href=#111 id=111 data-nosnippet>111</a>            tx.execute_batch(
-<a href=#112 id=112 data-nosnippet>112</a>                <span class="string">"UPDATE datasets SET (file_count,total_bytes)=(
-<a href=#113 id=113 data-nosnippet>113</a>                    SELECT count(*),coalesce(sum(size),0) FROM files
-<a href=#114 id=114 data-nosnippet>114</a>                    WHERE dataset_id=datasets.id AND entry_type!=1 AND link_dir=0)
-<a href=#115 id=115 data-nosnippet>115</a>                 WHERE id IN (SELECT dataset_id FROM files WHERE entry_type=2);"</span>,
-<a href=#116 id=116 data-nosnippet>116</a>            )<span class="question-mark">?</span>;
-<a href=#117 id=117 data-nosnippet>117</a>        }
-<a href=#118 id=118 data-nosnippet>118</a>        tx.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, (i + <span class="number">1</span>) <span class="kw">as </span>u32)<span class="question-mark">?</span>;
-<a href=#119 id=119 data-nosnippet>119</a>    }
-<a href=#120 id=120 data-nosnippet>120</a>    tx.commit()<span class="question-mark">?</span>;
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="prelude-val">Ok</span>(before)
-<a href=#122 id=122 data-nosnippet>122</a>}
-<a href=#123 id=123 data-nosnippet>123</a>
-<a href=#124 id=124 data-nosnippet>124</a><span class="attr">#[cfg(test)]
-<a href=#125 id=125 data-nosnippet>125</a></span><span class="kw">mod </span>tests {
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">fn </span>legacy() -&gt; Connection {
-<a href=#128 id=128 data-nosnippet>128</a>        <span class="kw">let </span>c = Connection::open_in_memory().unwrap();
-<a href=#129 id=129 data-nosnippet>129</a>        c.execute_batch(STEPS[<span class="number">0</span>]).unwrap();
-<a href=#130 id=130 data-nosnippet>130</a>        c.execute_batch(<span class="string">r#"INSERT INTO datasets VALUES('a@v1','a','v1','old','/data','/description','/script','alice','["upstream@v1"]','old-path',NULL)"#</span>).unwrap();
-<a href=#131 id=131 data-nosnippet>131</a>        c
-<a href=#132 id=132 data-nosnippet>132</a>    }
-<a href=#133 id=133 data-nosnippet>133</a>    <span class="attr">#[test]
-<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="kw">fn </span>preserves_legacy_registration_and_rejects_newer_versions() {
-<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
-<a href=#136 id=136 data-nosnippet>136</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
-<a href=#137 id=137 data-nosnippet>137</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>),
-<a href=#138 id=138 data-nosnippet>138</a>            <span class="prelude-val">Err</span>(BackendError::SchemaOutdated { .. })
-<a href=#139 id=139 data-nosnippet>139</a>        ));
-<a href=#140 id=140 data-nosnippet>140</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), <span class="number">0</span>);
-<a href=#141 id=141 data-nosnippet>141</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>).unwrap(), VERSION);
-<a href=#142 id=142 data-nosnippet>142</a>        <span class="kw">let </span>query = <span class="string">"SELECT count(*) FROM datasets d JOIN dataset_deps ON child_id=d.id WHERE parent_id='upstream@v1' AND d.path='/data' AND d.description_path='/description' AND d.owner='alice' AND d.hash='old' AND merkle_version=1 AND created_at IS NULL"</span>;
-<a href=#143 id=143 data-nosnippet>143</a>        <span class="macro">assert_eq!</span>(c.query_row(query, [], |r| r.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>)).unwrap(), <span class="number">1</span>);
-<a href=#144 id=144 data-nosnippet>144</a>        c.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, <span class="number">99</span>).unwrap();
-<a href=#145 id=145 data-nosnippet>145</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
-<a href=#146 id=146 data-nosnippet>146</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>),
-<a href=#147 id=147 data-nosnippet>147</a>            <span class="prelude-val">Err</span>(BackendError::SchemaTooNew { .. })
-<a href=#148 id=148 data-nosnippet>148</a>        ));
-<a href=#149 id=149 data-nosnippet>149</a>    }
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="attr">#[test]
-<a href=#151 id=151 data-nosnippet>151</a>    </span><span class="kw">fn </span>v6_preserves_merkle_and_annotations_without_inventing_sha256() {
-<a href=#152 id=152 data-nosnippet>152</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
-<a href=#153 id=153 data-nosnippet>153</a>        <span class="kw">for </span>step <span class="kw">in </span><span class="kw-2">&amp;</span>STEPS[<span class="number">1</span>..<span class="number">6</span>] {
-<a href=#154 id=154 data-nosnippet>154</a>            c.execute_batch(step).unwrap();
-<a href=#155 id=155 data-nosnippet>155</a>        }
-<a href=#156 id=156 data-nosnippet>156</a>        c.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, <span class="number">6</span>).unwrap();
-<a href=#157 id=157 data-nosnippet>157</a>        c.execute_batch(
-<a href=#158 id=158 data-nosnippet>158</a>            <span class="string">r#"UPDATE datasets SET merkle_version=2;
-<a href=#159 id=159 data-nosnippet>159</a>            INSERT INTO files VALUES('a@v1',x'61',0,3,123,zeroblob(32),'{"sha256":"vendor"}');"#</span>,
-<a href=#160 id=160 data-nosnippet>160</a>        )
-<a href=#161 id=161 data-nosnippet>161</a>        .unwrap();
-<a href=#162 id=162 data-nosnippet>162</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
-<a href=#163 id=163 data-nosnippet>163</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>),
-<a href=#164 id=164 data-nosnippet>164</a>            <span class="prelude-val">Err</span>(BackendError::SchemaOutdated { version: <span class="number">6 </span>})
-<a href=#165 id=165 data-nosnippet>165</a>        ));
-<a href=#166 id=166 data-nosnippet>166</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), <span class="number">6</span>);
-<a href=#167 id=167 data-nosnippet>167</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), VERSION);
-<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>preserved = c
-<a href=#169 id=169 data-nosnippet>169</a>            .query_row(
-<a href=#170 id=170 data-nosnippet>170</a>                <span class="string">r#"SELECT count(*) FROM files f JOIN datasets d ON f.dataset_id=d.id
-<a href=#171 id=171 data-nosnippet>171</a>            WHERE d.hash='old' AND d.merkle_version=2 AND d.sha256_enabled=0
-<a href=#172 id=172 data-nosnippet>172</a>            AND f.content_hash=zeroblob(32) AND f.extra_json='{"sha256":"vendor"}'
-<a href=#173 id=173 data-nosnippet>173</a>            AND f.sha256 IS NULL"#</span>,
-<a href=#174 id=174 data-nosnippet>174</a>                [],
-<a href=#175 id=175 data-nosnippet>175</a>                |r| r.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>),
-<a href=#176 id=176 data-nosnippet>176</a>            )
-<a href=#177 id=177 data-nosnippet>177</a>            .unwrap();
-<a href=#178 id=178 data-nosnippet>178</a>        <span class="macro">assert_eq!</span>(preserved, <span class="number">1</span>);
-<a href=#179 id=179 data-nosnippet>179</a>        <span class="macro">assert!</span>(c.execute(<span class="string">"UPDATE files SET sha256=x'ff'"</span>, []).is_err());
-<a href=#180 id=180 data-nosnippet>180</a>    }
-<a href=#181 id=181 data-nosnippet>181</a>
-<a href=#182 id=182 data-nosnippet>182</a>    <span class="attr">#[test]
-<a href=#183 id=183 data-nosnippet>183</a>    </span><span class="kw">fn </span>bad_legacy_dependencies_roll_back_every_step() {
-<a href=#184 id=184 data-nosnippet>184</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
-<a href=#185 id=185 data-nosnippet>185</a>        c.execute_batch(<span class="string">"UPDATE datasets SET dependencies_json='invalid'"</span>)
-<a href=#186 id=186 data-nosnippet>186</a>            .unwrap();
-<a href=#187 id=187 data-nosnippet>187</a>        <span class="macro">assert!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).is_err());
-<a href=#188 id=188 data-nosnippet>188</a>        <span class="macro">assert_eq!</span>(version(<span class="kw-2">&amp;</span>c).unwrap(), <span class="number">0</span>);
-<a href=#189 id=189 data-nosnippet>189</a>        <span class="macro">assert_eq!</span>(
-<a href=#190 id=190 data-nosnippet>190</a>            c.query_row(<span class="string">"SELECT merkle_tree_path FROM datasets"</span>, [], |r| r
-<a href=#191 id=191 data-nosnippet>191</a>                .get::&lt;<span class="kw">_</span>, String&gt;(<span class="number">0</span>))
-<a href=#192 id=192 data-nosnippet>192</a>                .unwrap(),
-<a href=#193 id=193 data-nosnippet>193</a>            <span class="string">"old-path"
-<a href=#194 id=194 data-nosnippet>194</a>        </span>);
-<a href=#195 id=195 data-nosnippet>195</a>        <span class="macro">assert!</span>(c.prepare(<span class="string">"SELECT * FROM files"</span>).is_err());
-<a href=#196 id=196 data-nosnippet>196</a>    }
-<a href=#197 id=197 data-nosnippet>197</a>}
+<a href=#69 id=69 data-nosnippet>69</a>    <span class="comment">// v9: view definitions only. Groups are always computed from metadata.
+<a href=#70 id=70 data-nosnippet>70</a>    </span><span class="string">"CREATE TABLE views(
+<a href=#71 id=71 data-nosnippet>71</a>        name TEXT PRIMARY KEY, definition TEXT NOT NULL, owner TEXT NOT NULL,
+<a href=#72 id=72 data-nosnippet>72</a>        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+<a href=#73 id=73 data-nosnippet>73</a>    );"</span>,
+<a href=#74 id=74 data-nosnippet>74</a>];
+<a href=#75 id=75 data-nosnippet>75</a><span class="kw">pub const </span>VERSION: usize = STEPS.len();
+<a href=#76 id=76 data-nosnippet>76</a><span class="kw">fn </span>version(c: <span class="kw-2">&amp;</span>Connection) -&gt; BackendResult&lt;usize&gt; {
+<a href=#77 id=77 data-nosnippet>77</a>    <span class="prelude-val">Ok</span>(c.pragma_query_value(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, |row| row.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>))<span class="question-mark">? </span><span class="kw">as </span>usize)
+<a href=#78 id=78 data-nosnippet>78</a>}
+<a href=#79 id=79 data-nosnippet>79</a><span class="kw">pub fn </span>backup_path(db: <span class="kw-2">&amp;</span>std::path::Path, version: usize) -&gt; std::path::PathBuf {
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">let </span><span class="kw-2">mut </span>file = db.as_os_str().to_owned();
+<a href=#81 id=81 data-nosnippet>81</a>    file.push(<span class="macro">format!</span>(<span class="string">".bak-v{version}"</span>));
+<a href=#82 id=82 data-nosnippet>82</a>    file.into()
+<a href=#83 id=83 data-nosnippet>83</a>}
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a><span class="comment">// The caller holds the writer reservation. A separate reader sees the last
+<a href=#86 id=86 data-nosnippet>86</a>// committed snapshot, including WAL pages, without racing another migration.
+<a href=#87 id=87 data-nosnippet>87</a></span><span class="kw">fn </span>backup(tx: <span class="kw-2">&amp;</span>Connection, current: usize) -&gt; BackendResult&lt;()&gt; {
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(path) = tx.path().filter(|p| !p.is_empty()) <span class="kw">else </span>{
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#90 id=90 data-nosnippet>90</a>    };
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">if </span>current == <span class="number">0 </span>&amp;&amp; !tx.table_exists(<span class="prelude-val">None</span>, <span class="string">"datasets"</span>)<span class="question-mark">? </span>{
+<a href=#92 id=92 data-nosnippet>92</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#93 id=93 data-nosnippet>93</a>    }
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">let </span>db = std::path::Path::new(path);
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">let </span>tmp = tempfile::NamedTempFile::new_in(db.parent().unwrap_or(std::path::Path::new(<span class="string">"."</span>)))<span class="question-mark">?</span>;
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">let </span>source = Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)<span class="question-mark">?</span>;
+<a href=#97 id=97 data-nosnippet>97</a>    source.backup(<span class="string">"main"</span>, tmp.path(), <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
+<a href=#98 id=98 data-nosnippet>98</a>    tmp.as_file().sync_all()<span class="question-mark">?</span>;
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>dest = backup_path(db, current);
+<a href=#100 id=100 data-nosnippet>100</a>    tmp.persist(<span class="kw-2">&amp;</span>dest).map_err(|e| e.error)<span class="question-mark">?</span>;
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="macro">log::info!</span>(<span class="string">"Registry backup saved to {}"</span>, dest.display());
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">for </span>v <span class="kw">in </span><span class="number">0</span>..current {
+<a href=#103 id=103 data-nosnippet>103</a>        <span class="kw">let </span>old = backup_path(db, v);
+<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(e) = std::fs::remove_file(<span class="kw-2">&amp;</span>old)
+<a href=#105 id=105 data-nosnippet>105</a>            &amp;&amp; e.kind() != std::io::ErrorKind::NotFound
+<a href=#106 id=106 data-nosnippet>106</a>        {
+<a href=#107 id=107 data-nosnippet>107</a>            <span class="macro">log::warn!</span>(<span class="string">"Could not remove previous backup {}: {e}"</span>, old.display());
+<a href=#108 id=108 data-nosnippet>108</a>        }
+<a href=#109 id=109 data-nosnippet>109</a>    }
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="prelude-val">Ok</span>(())
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="kw">pub fn </span>migrate(c: <span class="kw-2">&amp;mut </span>Connection, readonly: bool) -&gt; BackendResult&lt;usize&gt; {
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span>before = version(c)<span class="question-mark">?</span>;
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">if </span>before &gt; VERSION {
+<a href=#116 id=116 data-nosnippet>116</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaTooNew { version: before });
+<a href=#117 id=117 data-nosnippet>117</a>    }
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">if </span>before == VERSION {
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(before);
+<a href=#120 id=120 data-nosnippet>120</a>    }
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">if </span>readonly {
+<a href=#122 id=122 data-nosnippet>122</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaOutdated { version: before });
+<a href=#123 id=123 data-nosnippet>123</a>    }
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span>tx = c.transaction_with_behavior(TransactionBehavior::Immediate)<span class="question-mark">?</span>;
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="kw">let </span>current = version(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">if </span>current &gt; VERSION {
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(BackendError::SchemaTooNew { version: current });
+<a href=#128 id=128 data-nosnippet>128</a>    }
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">if </span>current &lt; VERSION {
+<a href=#130 id=130 data-nosnippet>130</a>        backup(<span class="kw-2">&amp;</span>tx, current)<span class="question-mark">?</span>;
+<a href=#131 id=131 data-nosnippet>131</a>    }
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="kw">for </span>(i, sql) <span class="kw">in </span>STEPS.iter().enumerate().skip(current) {
+<a href=#133 id=133 data-nosnippet>133</a>        <span class="kw">if </span>i + <span class="number">1 </span>== <span class="number">5 </span>{
+<a href=#134 id=134 data-nosnippet>134</a>            <span class="comment">// json_each also accepts objects and scalars. Reject malformed legacy
+<a href=#135 id=135 data-nosnippet>135</a>            // lists instead of silently converting them into different edges.
+<a href=#136 id=136 data-nosnippet>136</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>stmt = tx.prepare(<span class="string">"SELECT dependencies_json FROM datasets"</span>)<span class="question-mark">?</span>;
+<a href=#137 id=137 data-nosnippet>137</a>            <span class="kw">for </span>value <span class="kw">in </span>stmt.query_map([], |r| r.get::&lt;<span class="kw">_</span>, String&gt;(<span class="number">0</span>))<span class="question-mark">? </span>{
+<a href=#138 id=138 data-nosnippet>138</a>                serde_json::from_str::&lt;Vec&lt;String&gt;&gt;(<span class="kw-2">&amp;</span>value<span class="question-mark">?</span>)<span class="question-mark">?</span>;
+<a href=#139 id=139 data-nosnippet>139</a>            }
+<a href=#140 id=140 data-nosnippet>140</a>        }
+<a href=#141 id=141 data-nosnippet>141</a>        tx.execute_batch(sql)<span class="question-mark">?</span>;
+<a href=#142 id=142 data-nosnippet>142</a>        <span class="kw">if </span>i + <span class="number">1 </span>== <span class="number">8 </span>{
+<a href=#143 id=143 data-nosnippet>143</a>            <span class="comment">// A directory link has descendants or the empty directory digest.
+<a href=#144 id=144 data-nosnippet>144</a>            // Use the indexed raw-byte prefix range without touching the data.
+<a href=#145 id=145 data-nosnippet>145</a>            </span>tx.execute(
+<a href=#146 id=146 data-nosnippet>146</a>                <span class="string">"UPDATE files AS f SET link_dir=1 WHERE entry_type=2 AND size=0 AND
+<a href=#147 id=147 data-nosnippet>147</a>                 (content_hash=? OR EXISTS (SELECT 1 FROM files AS child
+<a href=#148 id=148 data-nosnippet>148</a>                   WHERE child.dataset_id=f.dataset_id
+<a href=#149 id=149 data-nosnippet>149</a>                     AND child.rel_path&gt;=CAST(f.rel_path||x'2f' AS BLOB)
+<a href=#150 id=150 data-nosnippet>150</a>                     AND child.rel_path&lt;CAST(f.rel_path||x'30' AS BLOB)))"</span>,
+<a href=#151 id=151 data-nosnippet>151</a>                [blake3::hash(<span class="string">b"dsf-merkle-v2\0"</span>).as_bytes().as_slice()],
+<a href=#152 id=152 data-nosnippet>152</a>            )<span class="question-mark">?</span>;
+<a href=#153 id=153 data-nosnippet>153</a>            tx.execute_batch(
+<a href=#154 id=154 data-nosnippet>154</a>                <span class="string">"UPDATE datasets SET (file_count,total_bytes)=(
+<a href=#155 id=155 data-nosnippet>155</a>                    SELECT count(*),coalesce(sum(size),0) FROM files
+<a href=#156 id=156 data-nosnippet>156</a>                    WHERE dataset_id=datasets.id AND entry_type!=1 AND link_dir=0)
+<a href=#157 id=157 data-nosnippet>157</a>                 WHERE id IN (SELECT dataset_id FROM files WHERE entry_type=2);"</span>,
+<a href=#158 id=158 data-nosnippet>158</a>            )<span class="question-mark">?</span>;
+<a href=#159 id=159 data-nosnippet>159</a>        }
+<a href=#160 id=160 data-nosnippet>160</a>        tx.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, (i + <span class="number">1</span>) <span class="kw">as </span>u32)<span class="question-mark">?</span>;
+<a href=#161 id=161 data-nosnippet>161</a>    }
+<a href=#162 id=162 data-nosnippet>162</a>    tx.commit()<span class="question-mark">?</span>;
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="prelude-val">Ok</span>(before)
+<a href=#164 id=164 data-nosnippet>164</a>}
+<a href=#165 id=165 data-nosnippet>165</a>
+<a href=#166 id=166 data-nosnippet>166</a><span class="attr">#[cfg(test)]
+<a href=#167 id=167 data-nosnippet>167</a></span><span class="kw">mod </span>tests {
+<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">fn </span>legacy() -&gt; Connection {
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">let </span>c = Connection::open_in_memory().unwrap();
+<a href=#171 id=171 data-nosnippet>171</a>        c.execute_batch(STEPS[<span class="number">0</span>]).unwrap();
+<a href=#172 id=172 data-nosnippet>172</a>        c.execute_batch(<span class="string">r#"INSERT INTO datasets VALUES('a@v1','a','v1','old','/data','/description','/script','alice','["upstream@v1"]','old-path',NULL)"#</span>).unwrap();
+<a href=#173 id=173 data-nosnippet>173</a>        c
+<a href=#174 id=174 data-nosnippet>174</a>    }
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="attr">#[test]
+<a href=#176 id=176 data-nosnippet>176</a>    </span><span class="kw">fn </span>preserves_legacy_registration_and_rejects_newer_versions() {
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#179 id=179 data-nosnippet>179</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>),
+<a href=#180 id=180 data-nosnippet>180</a>            <span class="prelude-val">Err</span>(BackendError::SchemaOutdated { .. })
+<a href=#181 id=181 data-nosnippet>181</a>        ));
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), <span class="number">0</span>);
+<a href=#183 id=183 data-nosnippet>183</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>).unwrap(), VERSION);
+<a href=#184 id=184 data-nosnippet>184</a>        <span class="kw">let </span>query = <span class="string">"SELECT count(*) FROM datasets d JOIN dataset_deps ON child_id=d.id WHERE parent_id='upstream@v1' AND d.path='/data' AND d.description_path='/description' AND d.owner='alice' AND d.hash='old' AND merkle_version=1 AND created_at IS NULL"</span>;
+<a href=#185 id=185 data-nosnippet>185</a>        <span class="macro">assert_eq!</span>(c.query_row(query, [], |r| r.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>)).unwrap(), <span class="number">1</span>);
+<a href=#186 id=186 data-nosnippet>186</a>        c.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, <span class="number">99</span>).unwrap();
+<a href=#187 id=187 data-nosnippet>187</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#188 id=188 data-nosnippet>188</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>),
+<a href=#189 id=189 data-nosnippet>189</a>            <span class="prelude-val">Err</span>(BackendError::SchemaTooNew { .. })
+<a href=#190 id=190 data-nosnippet>190</a>        ));
+<a href=#191 id=191 data-nosnippet>191</a>    }
+<a href=#192 id=192 data-nosnippet>192</a>    <span class="attr">#[test]
+<a href=#193 id=193 data-nosnippet>193</a>    </span><span class="kw">fn </span>v6_preserves_merkle_and_annotations_without_inventing_sha256() {
+<a href=#194 id=194 data-nosnippet>194</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
+<a href=#195 id=195 data-nosnippet>195</a>        <span class="kw">for </span>step <span class="kw">in </span><span class="kw-2">&amp;</span>STEPS[<span class="number">1</span>..<span class="number">6</span>] {
+<a href=#196 id=196 data-nosnippet>196</a>            c.execute_batch(step).unwrap();
+<a href=#197 id=197 data-nosnippet>197</a>        }
+<a href=#198 id=198 data-nosnippet>198</a>        c.pragma_update(<span class="prelude-val">None</span>, <span class="string">"user_version"</span>, <span class="number">6</span>).unwrap();
+<a href=#199 id=199 data-nosnippet>199</a>        c.execute_batch(
+<a href=#200 id=200 data-nosnippet>200</a>            <span class="string">r#"UPDATE datasets SET merkle_version=2;
+<a href=#201 id=201 data-nosnippet>201</a>            INSERT INTO files VALUES('a@v1',x'61',0,3,123,zeroblob(32),'{"sha256":"vendor"}');"#</span>,
+<a href=#202 id=202 data-nosnippet>202</a>        )
+<a href=#203 id=203 data-nosnippet>203</a>        .unwrap();
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#205 id=205 data-nosnippet>205</a>            migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">true</span>),
+<a href=#206 id=206 data-nosnippet>206</a>            <span class="prelude-val">Err</span>(BackendError::SchemaOutdated { version: <span class="number">6 </span>})
+<a href=#207 id=207 data-nosnippet>207</a>        ));
+<a href=#208 id=208 data-nosnippet>208</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), <span class="number">6</span>);
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="macro">assert_eq!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).unwrap(), VERSION);
+<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span>preserved = c
+<a href=#211 id=211 data-nosnippet>211</a>            .query_row(
+<a href=#212 id=212 data-nosnippet>212</a>                <span class="string">r#"SELECT count(*) FROM files f JOIN datasets d ON f.dataset_id=d.id
+<a href=#213 id=213 data-nosnippet>213</a>            WHERE d.hash='old' AND d.merkle_version=2 AND d.sha256_enabled=0
+<a href=#214 id=214 data-nosnippet>214</a>            AND f.content_hash=zeroblob(32) AND f.extra_json='{"sha256":"vendor"}'
+<a href=#215 id=215 data-nosnippet>215</a>            AND f.sha256 IS NULL"#</span>,
+<a href=#216 id=216 data-nosnippet>216</a>                [],
+<a href=#217 id=217 data-nosnippet>217</a>                |r| r.get::&lt;<span class="kw">_</span>, u32&gt;(<span class="number">0</span>),
+<a href=#218 id=218 data-nosnippet>218</a>            )
+<a href=#219 id=219 data-nosnippet>219</a>            .unwrap();
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="macro">assert_eq!</span>(preserved, <span class="number">1</span>);
+<a href=#221 id=221 data-nosnippet>221</a>        <span class="macro">assert!</span>(c.execute(<span class="string">"UPDATE files SET sha256=x'ff'"</span>, []).is_err());
+<a href=#222 id=222 data-nosnippet>222</a>    }
+<a href=#223 id=223 data-nosnippet>223</a>
+<a href=#224 id=224 data-nosnippet>224</a>    <span class="attr">#[test]
+<a href=#225 id=225 data-nosnippet>225</a>    </span><span class="kw">fn </span>bad_legacy_dependencies_roll_back_every_step() {
+<a href=#226 id=226 data-nosnippet>226</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = legacy();
+<a href=#227 id=227 data-nosnippet>227</a>        c.execute_batch(<span class="string">"UPDATE datasets SET dependencies_json='invalid'"</span>)
+<a href=#228 id=228 data-nosnippet>228</a>            .unwrap();
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="macro">assert!</span>(migrate(<span class="kw-2">&amp;mut </span>c, <span class="bool-val">false</span>).is_err());
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="macro">assert_eq!</span>(version(<span class="kw-2">&amp;</span>c).unwrap(), <span class="number">0</span>);
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="macro">assert_eq!</span>(
+<a href=#232 id=232 data-nosnippet>232</a>            c.query_row(<span class="string">"SELECT merkle_tree_path FROM datasets"</span>, [], |r| r
+<a href=#233 id=233 data-nosnippet>233</a>                .get::&lt;<span class="kw">_</span>, String&gt;(<span class="number">0</span>))
+<a href=#234 id=234 data-nosnippet>234</a>                .unwrap(),
+<a href=#235 id=235 data-nosnippet>235</a>            <span class="string">"old-path"
+<a href=#236 id=236 data-nosnippet>236</a>        </span>);
+<a href=#237 id=237 data-nosnippet>237</a>        <span class="macro">assert!</span>(c.prepare(<span class="string">"SELECT * FROM files"</span>).is_err());
+<a href=#238 id=238 data-nosnippet>238</a>    }
+<a href=#239 id=239 data-nosnippet>239</a>}
 </code></pre></div></section></main></body></html>

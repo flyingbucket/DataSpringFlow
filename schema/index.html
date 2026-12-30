@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../views/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    程序自更新
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../verification/" class="md-nav__link">
         
   
@@ -716,6 +772,17 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#views" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        views · 聚合视图定义
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#_1" class="md-nav__link">
@@ -1466,6 +1533,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#views" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        views · 聚合视图定义
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1599,9 +1677,11 @@
 
 
 <h1 id="schema">元数据 Schema 与字段字典<a class="headerlink" href="#schema" title="Permanent link">&para;</a></h1>
-<p><strong>SQLite Schema v8 · Merkle v2 · DataSpringFlow v0.3.1</strong></p>
+<p><strong>SQLite Schema v9 · Merkle v2 · DSF v0.4.0</strong></p>
 <p>已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读<a href="../upgrade/">升级说明</a>。</p>
-<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 8 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
+<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 9 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
+<h2 id="views">views · 聚合视图定义<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
+<p>v9 只新增 <code>views</code> 表。<code>name</code> 为文本主键，<code>owner</code> 记录创建者，<code>created_at</code> 和 <code>updated_at</code> 使用 UTC Unix 秒。<code>definition</code> 保存 JSON 格式的<a href="../views/">视图规则</a>，其中 <code>version</code> 表示规则语法版本，当前为 1。数据库不保存展开的成员树。</p>
 <h2 id="_1">三张基线表如何关联<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
 <div class="relations"><b>files<small>多个文件行</small></b><span aria-label="指向登记">→</span><b>datasets<small>一个 name@tag</small></b><span aria-label="由子登记指向">←</span><b>dataset_deps<small>多条直接依赖</small></b></div>
 
@@ -1851,7 +1931,7 @@
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">db</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span> <span class="o">+</span> <span class="s2">&quot;?mode=ro&quot;</span><span class="p">,</span> <span class="n">uri</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;PRAGMA user_version&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-<span class="go">(8,)</span>
+<span class="go">(9,)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;SELECT child_id, parent_id FROM dataset_deps&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
 <span class="go">[(&#39;clean@v1&#39;, &#39;raw@v1&#39;)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">sql</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Scope"],"fn":["path"],"struct":["Coverage","Definition","Group","SavedView","Selection","StatusCounts"]};

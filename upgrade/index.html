@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,6 +545,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../views/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    程序自更新
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../verification/" class="md-nav__link">
         
   
@@ -631,6 +687,17 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v031-v040" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.1 升级到 v0.4.0
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v030-v031" class="md-nav__link">
@@ -1422,6 +1489,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v031-v040" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.1 升级到 v0.4.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v030-v031" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1511,6 +1589,10 @@
 
 
 <h1 id="_1">升级与备份<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h2 id="v031-v040">从 v0.3.1 升级到 v0.4.0<a class="headerlink" href="#v031-v040" title="Permanent link">&para;</a></h2>
+<p>v0.3.1 使用 Schema v8。v0.4.0 首次打开旧版可写库时会先通过 SQLite 备份接口保存当前状态，再自动升级到 v9，已有登记和校验结果保留。备份位于数据库同目录，默认文件名为 <code>dsf.db.bak-v8</code>，只保留最近一份自动备份。备份失败会阻止升级。请另行保留长期备份并协调读写客户端升级。</p>
+<p>默认安装器在全局安装时运行 <code>dsf init --global</code>，在个人安装时运行 <code>dsf init</code>，自动迁移对应的库。已完成初始化时无需再执行迁移。若使用 <code>--no-init</code>，可在安排好维护窗口后由管理员执行 <code>dsf migrate --global</code>，各用户执行 <code>dsf migrate</code>。已升级的库会输出 <code>Schema v9 -&gt; v9</code>。</p>
+<p><a href="../self-update/">自更新</a> 跳过初始化，允许先更新虚拟环境。v0.3.1 本身没有自更新命令。</p>
 <h2 id="v030-v031">从 v0.3.0 升级到 v0.3.1<a class="headerlink" href="#v030-v031" title="Permanent link">&para;</a></h2>
 <p>先停止旧版写入，按下文方法用新的备份文件名保存数据库，再统一升级共享库的读写客户端。v0.3.1 首次打开可写的 v6 或 v7 库时会自动迁移到 v8。即使不启用 SHA-256 也会迁移。旧程序会拒绝打开 v8 库，只读账户需要等维护者完成升级。</p>
 <p><code>dsf migrate</code> 首次输出 <code>Schema v6 -&gt; v8</code>，重复执行输出 <code>Schema v8 -&gt; v8</code>。已有 Merkle v2 基线、校验结果和扩展字段保留，无需重读数据。原有登记默认关闭 SHA-256，文件摘要列为空。若要对旧数据补算，优先用新标签<a href="../manifests/#sha256">登记并核对</a>。覆盖原登记会重建文件行和扩展字段。</p>

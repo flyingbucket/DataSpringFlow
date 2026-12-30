@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Commands","RelocateCheck","VerifyLevel"],"fn":["run"],"struct":["Cli","QueryArgs","VerificationExit"]};
+window.SIDEBAR_ITEMS = {"enum":["Commands","RelocateCheck","VerifyLevel"],"fn":["run"],"struct":["Cli","CommandExit","QueryArgs"]};

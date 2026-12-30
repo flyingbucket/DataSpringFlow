@@ -73,7 +73,7 @@
 <a href=#73 id=73 data-nosnippet>73</a>    }
 <a href=#74 id=74 data-nosnippet>74</a>}
 <a href=#75 id=75 data-nosnippet>75</a>
-<a href=#76 id=76 data-nosnippet>76</a><span class="kw">fn </span>require_admin(groups: <span class="kw-2">&amp;</span>Groups) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#76 id=76 data-nosnippet>76</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>require_admin(groups: <span class="kw-2">&amp;</span>Groups) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
 <a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">let </span>output = Command::new(<span class="string">"id"</span>).arg(<span class="string">"-Gn"</span>).output()<span class="question-mark">?</span>;
 <a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">if </span>!output.status.success()
 <a href=#79 id=79 data-nosnippet>79</a>        || !String::from_utf8_lossy(<span class="kw-2">&amp;</span>output.stdout)
@@ -81,7 +81,7 @@
 <a href=#81 id=81 data-nosnippet>81</a>            .any(|g| g == groups.admin)
 <a href=#82 id=82 data-nosnippet>82</a>    {
 <a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(denied(<span class="macro">format!</span>(
-<a href=#84 id=84 data-nosnippet>84</a>            <span class="string">"promote requires membership in global admin group {}"</span>,
+<a href=#84 id=84 data-nosnippet>84</a>            <span class="string">"operation requires membership in global admin group {}"</span>,
 <a href=#85 id=85 data-nosnippet>85</a>            groups.admin
 <a href=#86 id=86 data-nosnippet>86</a>        )));
 <a href=#87 id=87 data-nosnippet>87</a>    }

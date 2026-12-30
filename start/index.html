@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -627,6 +627,62 @@
     
   
     登记、版本与依赖
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../views/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    程序自更新
   
 
     
@@ -1483,7 +1539,7 @@
 <p>安装器会初始化注册中心。已有登记时，请在运行安装器或创建 <code>DSFService</code> <strong>之前</strong>阅读<a href="../upgrade/">升级与备份</a>。</p>
 </div>
 <h2 id="_2">可选方式 · 从源码构建<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>使用预编译包可直接跳至第 1 节。若要从源码构建，请在 <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.1">v0.3.1 源码</a>根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。</p>
+<p>使用预编译包可直接跳至第 1 节。若要从源码构建，请在 <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.4.0">v0.4.0 源码</a>根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。</p>
 <div class="language-bash highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>maturin
@@ -1495,24 +1551,25 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;fr
 </code></pre></div>
 <p>确认帮助中含有 <code>--sha256</code>，Python 输出 <code>True</code>。首次使用执行 <code>dsf init</code>，然后跳至第 2 节。</p>
 <h2 id="1-cli-python">1. 安装 CLI 与 Python 包<a class="headerlink" href="#1-cli-python" title="Permanent link">&para;</a></h2>
-<p>预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 <a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1">v0.3.1 发布页</a> 下载安装脚本和 <code>SHA256SUMS</code>，在同一目录用普通用户执行。</p>
-<div class="language-bash highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS
-bash<span class="w"> </span>dsf_installer_manylinux_2_28_x86_64.sh
+<p>预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 <a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.0">v0.4.0 发布页</a> 下载安装脚本、<code>SHA256SUMS</code> 和 <code>SHA256SUMS.minisig</code>。请通过可信渠道核对<a href="https://github.com/flyingbucket/DataSpringFlow/blob/v0.4.0/scripts/release.pub">发布公钥</a>。安装 minisign 后，在同一目录用普通用户执行。</p>
+<div class="language-bash highlight"><pre><span></span><code>minisign<span class="w"> </span>-Vm<span class="w"> </span>SHA256SUMS<span class="w"> </span>-P<span class="w"> </span>RWQ8fPnNN37L9pKdvVSwaLOH3AsKovB5Qry3r5PCb9BtMLZryOiQtpVE<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>bash<span class="w"> </span>dsf_installer_manylinux_2_28_x86_64.sh
 <span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin:</span><span class="nv">$PATH</span><span class="s2">&quot;</span>
 dsf<span class="w"> </span>--version
 </code></pre></div>
 <p>校验通过后再执行安装脚本。安装过程会输出多个步骤，以下是校验及版本检查的关键两行。</p>
 <div class="language-text highlight"><pre><span></span><code>dsf_installer_manylinux_2_28_x86_64.sh: OK
-dsf 0.3.1
+dsf 0.4.0
 </code></pre></div>
 <p>安装器已运行 <code>dsf init</code>。若管理员已经安装 CLI，普通用户先运行一次 <code>dsf init</code>，并把下一段的 <code>wheel_dir</code> 改为 <code>/var/lib/dataspringflow/py</code>。在受限环境中需先取得读者权限。</p>
 <div class="language-bash highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 <span class="nv">wheel_dir</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/py&quot;</span>
-python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-index<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$wheel_dir</span><span class="s2">&quot;</span>/dataspringflow-0.3.1-*.whl
+python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-index<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$wheel_dir</span><span class="s2">&quot;</span>/dataspringflow-0.4.0-*.whl
 python<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;from importlib.metadata import version; print(version(&quot;dataspringflow&quot;))&#39;</span>
 </code></pre></div>
-<p>最后一行应输出 <code>0.3.1</code>。若系统中有多个解释器，用 <code>python -m pip</code> 保证安装与运行使用同一个环境。发行包名是 <code>dataspringflow</code>，Python 的导入名是 <code>pydsf</code>。</p>
+<p>最后一行应输出 <code>0.4.0</code>。若系统中有多个解释器，用 <code>python -m pip</code> 保证安装与运行使用同一个环境。发行包名是 <code>dataspringflow</code>，Python 的导入名是 <code>pydsf</code>。</p>
 <h2 id="2">2. 登记一个最小目录<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <p>以下命令在新建目录里创建 <code>data/a</code> 和生成脚本。请在同一个终端继续。示例使用 <code>manual_demo@v1</code>，重复运行时应选择一个未使用的标签。</p>
 <div class="language-bash highlight"><pre><span></span><code>mkdir<span class="w"> </span>dsf-quickstart<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>dsf-quickstart

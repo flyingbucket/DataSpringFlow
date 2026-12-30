@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../views/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    程序自更新
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../verification/" class="md-nav__link">
         
   
@@ -896,6 +952,72 @@
     <span class="md-ellipsis">
       
         list_all_metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        聚合视图
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        group
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_create" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_create
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_show
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_delete
       
     </span>
   </a>
@@ -1431,6 +1553,72 @@
     <span class="md-ellipsis">
       
         list_all_metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        聚合视图
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        group
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_create" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_create
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_show
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_delete
       
     </span>
   </a>
@@ -1995,6 +2183,335 @@
 <span class="go">[&#39;clean@v1&#39;, &#39;raw@v1&#39;]</span>
 </code></pre></div>
     <p>列表元素通过属性访问。需要区分同名登记时同时检查 <code>item.backend</code>。</p>
+
+
+    </div>
+
+</div><h2 id="_2">聚合视图<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p><a href="../../views/">分组规则与完整示例</a></p>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.group" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">group</span>
+
+
+<a href="#pydsf.DSFService.group" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">group</span><span class="p">(</span>
+    <span class="n">group_by</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>按元数据临时分组，不保存规则。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>group_by</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>按层级排列的表达式。数组元素或跨月区间可以进入多个分组。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>where</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>筛选条件，多个条件同时满足时才纳入。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>scope</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>&#39;all&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>默认合并两个注册中心，同名登记私有优先。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">返回：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="dict">dict</span></code>
+          –
+          <div class="doc-md-description">
+            <p>完整分组树。每层的 dataset_count 和 total_bytes 按成员去重。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">group</span><span class="p">([</span><span class="s2">&quot;tag&quot;</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;extra.source = lab&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">&quot;groups&quot;</span><span class="p">][</span><span class="s2">&quot;v1&quot;</span><span class="p">][</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">]</span>
+<span class="go">11</span>
+</code></pre></div>
+    <p>只有原始登记的来源为 lab，因此结果为 11 字节。</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view_create" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view_create</span>
+
+
+<a href="#pydsf.DSFService.view_create" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_create</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
+    <span class="n">group_by</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
+    <span class="n">description</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">overwrite</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>校验表达式并保存视图，返回覆盖情况。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>name</code></b>
+              (<code><span title="str">str</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>视图名，与数据集名称规则相同。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>group_by</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>分组键和可选的筛选条件。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>where</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>分组键和可选的筛选条件。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>scope</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>&#39;all&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>数据来源。全局定义必须显式指定 global。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>description</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>可读说明。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>overwrite</code></b>
+              (<code><span title="bool">bool</span></code>, 默认：
+                  <code>False</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>同名时是否改写定义。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>target_backend</code></b>
+              (<code><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>定义保存位置，默认私有库。全局库需要管理组权限。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">返回：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="dict">dict</span></code>
+          –
+          <div class="doc-md-description">
+            <p>dataset_count 表示纳入的登记数，missing 按分组键列出缺值数。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;sources&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;extra.source&quot;</span><span class="p">])[</span><span class="s2">&quot;missing&quot;</span><span class="p">]</span>
+<span class="go">{&#39;extra.source&#39;: 1}</span>
+</code></pre></div>
+    <p>派生登记没有来源键，查看时归入未设置组。</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view_list" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view_list</span>
+
+
+<a href="#pydsf.DSFService.view_list" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_list</span><span class="p">(</span>
+    <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>列出可见视图和来源。省略目标时保留两个库的同名定义。</p>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">v</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_list</span><span class="p">()]</span>
+<span class="go">[(&#39;tags&#39;, &#39;private&#39;)]</span>
+</code></pre></div>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view_show" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view_show</span>
+
+
+<a href="#pydsf.DSFService.view_show" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_show</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">depth</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">members</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>按当前元数据展开视图。重名时私有优先。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>name</code></b>
+              (<code><span title="str">str</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>已保存的视图名。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>at</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>以斜杠分隔的组路径。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>depth</code></b>
+              (<code><span title="int">int</span></code>, 默认：
+                  <code>1</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>展开的层数。0 仅汇总当前组。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>members</code></b>
+              (<code><span title="bool">bool</span></code>, 默认：
+                  <code>False</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>是否附加成员 ID。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_show</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">&quot;v1&quot;</span><span class="p">,</span> <span class="n">members</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">&quot;members&quot;</span><span class="p">]</span>
+<span class="go">[&#39;clean@v1&#39;, &#39;raw@v1&#39;]</span>
+</code></pre></div>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view_delete" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view_delete</span>
+
+
+<a href="#pydsf.DSFService.view_delete" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_delete</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>删除指定库中的视图定义。默认删除私有定义，保留数据集及其文件。</p>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_delete</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_list</span><span class="p">()</span>
+<span class="go">[]</span>
+</code></pre></div>
 
 
     </div>
