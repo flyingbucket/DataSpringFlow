@@ -5,7 +5,7 @@ export function palette() {
     const style = getComputedStyle(document.documentElement);
     const color = name => style.getPropertyValue("--" + name).trim();
     return {
-        text: color("text"), surface: color("surface"), line: color("subtle"),
+        bg: color("bg"), muted: color("muted"), text: color("text"), surface: color("surface"), line: color("subtle"),
         healthy: color("mint"), broken: color("red"), broken_deps: color("amber"),
         busy: color("teal"), unverified: color("muted"),
         root: color("lime"), derived: color("teal"),
