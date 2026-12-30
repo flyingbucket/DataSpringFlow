@@ -11,6 +11,17 @@ use crate::{
 };
 use std::{collections::BTreeMap, io::Write, path::PathBuf};
 
+mod promote;
+pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
+
+fn description_name(id: &str) -> String {
+    if id.len() > 250 {
+        format!("{}.md", blake3::hash(id.as_bytes()).to_hex())
+    } else {
+        format!("{id}.md")
+    }
+}
+
 pub struct DSFService {
     backend: StackedBackend,
 }
@@ -136,12 +147,7 @@ impl DSFService {
         } else {
             let dir = be.db_path()?.with_file_name("descriptions");
             std::fs::create_dir_all(&dir)?;
-            let filename = if id.len() > 250 {
-                blake3::hash(id.as_bytes()).to_hex().to_string()
-            } else {
-                id.clone()
-            };
-            let path = dir.join(format!("{filename}.md"));
+            let path = dir.join(description_name(&id));
             match std::fs::File::create_new(&path) {
                 Ok(mut file) => writeln!(file, "# {id}\n\n<!-- TODO: add dataset description -->")?,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

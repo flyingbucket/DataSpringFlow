@@ -90,6 +90,28 @@ pub enum Commands {
         global: bool,
     },
 
+    /// Move private registrations to the local global registry without reading file contents
+    Promote {
+        /// Private dataset IDs (name@tag). Dependencies are processed first.
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        ids: Vec<String>,
+        /// Select all private registrations
+        #[arg(long)]
+        all: bool,
+        /// Keep private copies, which shadow global registrations
+        #[arg(long)]
+        keep: bool,
+        /// Compare manifest metadata only (quick), or skip the scan (none)
+        #[arg(long, default_value = "quick")]
+        check: dsf_core::service::PromoteCheck,
+        /// Preview outcomes without modifying either registry or descriptions
+        #[arg(long)]
+        dry_run: bool,
+        /// Print an array of per-ID results
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Register new dataset
     Register {
         #[arg(long)]
@@ -263,6 +285,31 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         } => handle_query(&id, level, show_diff, global, json, options(quick)),
         Commands::Grant { username, role } => permissions::grant(username, role),
         Commands::RevokeAudit { group } => permissions::revoke(group),
+        Commands::Promote {
+            ids,
+            all,
+            keep,
+            check,
+            dry_run,
+            json,
+        } => {
+            use dsf_core::service::{KEEP_WARNING, PromoteOptions};
+            if keep {
+                eprintln!("Warning: {KEEP_WARNING}");
+            }
+            if dry_run {
+                eprintln!("Dry run: no registrations or descriptions will be changed.");
+            }
+            let results = DSFService::for_promotion(dry_run)?.promote(
+                (!all).then_some(ids.as_slice()),
+                PromoteOptions {
+                    keep,
+                    check,
+                    dry_run,
+                },
+            )?;
+            report::promotions(&results, json)
+        }
         Commands::Register {
             name,
             tag,

@@ -95,7 +95,7 @@ getfacl -p /var/lib/dataspringflow/dsf.db
 
 ## 空引用列表能否证明安全删除
 
-`dsf referrers ID` 和 `svc.reference_report(ID)` 查询直接下游。查询全局登记时，审计关闭或调用者缺少审计资格会提示“未包含其他用户的私有登记”。部分用户库打不开时也会返回范围提示。跨用户发现只检查标准的 `~/.local/share/dataspringflow/dsf.db`，无法枚举他人的自定义路径。
+`dsf referrers ID` 和 `svc.reference_report(ID)` 查询直接下游。查询全局登记时，审计关闭或调用者缺少审计资格会提示“未包含其他用户的私有登记”。部分用户库打不开时也会返回范围提示。跨用户审计优先读取对方的 `~/.config/dataspringflow/config.yaml`，按配置中的绝对路径查库。读取不到配置时回退到 `~/.local/share/dataspringflow/dsf.db`。审计员需要相应目录的穿越权限以及配置和库的读取权限。其他账号的 `XDG_CONFIG_HOME` 无法从外部推断。需要完整审计时请使用默认配置和数据目录。
 
 以下代码在[示例环境](examples/index.md)中只读检查，不执行删除。
 

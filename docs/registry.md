@@ -59,3 +59,47 @@ Healthy
 未指定 `description_path` 时，程序在目标数据库同级的 `descriptions/` 内创建 Markdown 模板。常见名称为 `name@tag.md`，超长 ID 使用摘要文件名，实际路径以元数据为准。编辑说明后刷新工作台即可。如果把说明放在数据目录内，修改说明也会使校验结果变化。
 
 删除登记前先查 `reference_report`。默认删除会检查可见引用，`force=True` 可留下悬空依赖。**空引用列表的含义取决于审计范围**，详见[权限与部署](permissions.md)。
+
+## 私有登记转入全局库 { #promote }
+
+先确认本机全局库已挂载，当前用户属于配置中的管理组且有写权限。以下命令不提权。转移只复制登记、文件清单、依赖和说明文件。数据文件、生成脚本和原说明文件保留在原处。
+
+```bash
+dsf promote clean@v1 raw@v1 --dry-run
+dsf promote clean@v1 raw@v1 --json
+dsf promote --all --dry-run
+```
+
+- 指定一个或多个 ID，或单独用 `--all` 选择本人的全部私有登记。重复 ID 只处理一次。上游必须已在全局或同时选中。
+- 默认 `--check quick` 只比对路径集合、类型、大小和修改时间，即使文件很新也不打开文件内容。保留大小和时间的修改无法发现。`--check none` 允许数据离线，仍需能读取说明文件。两种模式都保留历史校验结果。
+- 说明复制到全局库旁的 `descriptions/`。已存在的同名说明必须逐字节一致。数据或脚本路径对读者可能不可读时给出提示。此提示依据路径权限位估算，实际访问还受 ACL 和挂载方式影响。
+- **默认在全局事务成功后删除私有登记**。`--keep` 可用于短期核对。私有副本会遮住全局副本，后续默认更新和校验只影响前者。
+- `--dry-run` 的结果表示预计操作，不会写入。正式运行遇到拒绝时，依赖该项的下游也会拒绝，无关项继续。只要有拒绝，CLI 就返回非零退出码。JSON 数组写到标准输出，提示和汇总写到标准错误。
+
+| 结果 | 含义与处理 |
+| --- | --- |
+| `moved` | 已复制到全局。演练时表示可以转移 |
+| `already_global` | 已在全局。两边同名且哈希相同会直接进入私有清理步骤，不合并两边的描述或标注。请先核对差异 |
+| `rejected` | 根据 `reason` 处理占用、版本、权限、冲突或缺失的依赖，再次执行 |
+
+若在写入全局前中断，同内容的说明可以复用。若已写入全局但私有删除失败，重跑会继续清理。没有覆盖全局的选项。
+
+### 在隔离环境里演练
+
+[示例脚本](examples/index.md)的 `with_global()` 会在临时目录增加第二个库，无需操作系统管理权限。使用[开发版构建](start.md)运行。
+
+```pycon
+>>> shared = demo.with_global()
+>>> shared.promote(["clean@v1"], dry_run=True)[0]["reason"]
+'missing global dependency: raw@v1'
+>>> ids = ["clean@v1", "raw@v1"]
+>>> plan = shared.promote(ids, dry_run=True)
+>>> [(r["id"], r["outcome"]) for r in plan]
+[('raw@v1', 'moved'), ('clean@v1', 'moved')]
+>>> shared.promote(ids) == plan
+True
+>>> shared.verify_deep("clean@v1").status
+Healthy
+```
+
+第一次只选了下游，演练指出缺少原始登记。显式选中两项后，上游先完成。最后一行单独执行完整校验，这一步才会读取数据内容。

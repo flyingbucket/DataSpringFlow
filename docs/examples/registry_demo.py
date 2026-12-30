@@ -1,5 +1,6 @@
 """Run with python -i registry_demo.py. Requires DataSpringFlow 0.3.0."""
 
+import grp
 import json
 import os
 import tempfile
@@ -63,6 +64,35 @@ class Demo:
             dependencies=["raw@v1"],
             deps_check="none",
         )
+
+    def with_global(self):
+        """Attach a second disposable SQLite registry, without changing OS groups."""
+        shared = self.root / "global.yaml"
+        shared.write_text(
+            json.dumps(
+                {
+                    "groups": {
+                        "admin": grp.getgrgid(os.getegid()).gr_name,
+                        "auditor": None,
+                    },
+                    "backend": {
+                        "private_sqlite_cfg": {
+                            "db_path": str(self.root / "shared" / "registry.db")
+                        },
+                        "global_repos": [],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        path = Path(self.config_home) / "dataspringflow" / "config.yaml"
+        config = json.loads(path.read_text(encoding="utf-8"))
+        config["backend"]["global_repos"] = [
+            {"type": "sqlite", "config_path": str(shared)}
+        ]
+        path.write_text(json.dumps(config), encoding="utf-8")
+        with patch.dict(os.environ, XDG_CONFIG_HOME=self.config_home):
+            return DSFService()
 
     def close(self):
         self._tmp.cleanup()

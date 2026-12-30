@@ -467,6 +467,60 @@ class DSFService:
 
         新 ID 引用同一数据目录，没有复制文件。None 表示还没有独立校验记录。最后一行可与供应商清单比对。"""
 
+    def promote(
+        self,
+        ids: Optional[list[str]],
+        keep: bool = False,
+        check: Literal["none", "quick"] = "quick",
+        dry_run: bool = False,
+    ) -> list[dict[str, Any]]:
+        """将当前用户的私有登记转入本机全局库，默认在全局提交后删除私有登记。
+
+        Parameters
+        ----------
+        ids : list[str] or None
+            要转移的 ID。None 选中全部，空列表不转移。上游先处理。
+        keep : bool, optional
+            保留私有副本。后续默认查询及写入会优先使用这份副本。
+        check : str, optional
+            quick 只核对路径、类型、大小和修改时间。none 允许离线转移。
+        dry_run : bool, optional
+            只模拟结果，不写入数据库或复制说明文件。
+
+        Returns
+        -------
+        list[dict]
+            每项含 id、outcome 和 reason。结果为 moved、already_global 或 rejected。
+            有读者权限提示时另含 warnings。单项拒绝不会中止无关登记。
+
+        Raises
+        ------
+        PermissionError
+            调用者不在全局管理组，或注册中心缺少所需权限。
+        ValueError
+            不支持的检查方式，或两个注册中心使用同一个文件。
+        FileNotFoundError
+            未配置本机全局库。
+
+        Notes
+        -----
+        只迁移登记、清单、依赖和 Markdown 说明。相同 ID 和根摘要视为已经写入全局，
+        默认直接清理私有登记，不合并两份标注。建议先演练并核对标注。
+
+        Examples
+        --------
+        >>> shared = demo.with_global()
+        >>> ids = ["clean@v1", "raw@v1"]
+        >>> preview = shared.promote(ids, dry_run=True)
+        >>> [(r["id"], r["outcome"]) for r in preview]
+        [('raw@v1', 'moved'), ('clean@v1', 'moved')]
+        >>> shared.promote(ids) == preview
+        True
+        >>> shared.promote(["raw@v1"])[0]["outcome"]
+        'already_global'
+
+        输入先写了派生集，执行时仍先转移原始登记。最后一次重跑没有重复写入。"""
+
     def update_merkle(
         self,
         id: str,

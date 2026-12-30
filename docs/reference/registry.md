@@ -6,6 +6,8 @@
 
 ::: pydsf.DSFService.register
 
+::: pydsf.DSFService.promote
+
 ::: pydsf.DSFService.query_meta
 
 ::: pydsf.DSFService.list_all_metadata

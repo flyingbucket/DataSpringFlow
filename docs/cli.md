@@ -10,6 +10,7 @@
 | `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
 | `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
 | `dsf register … --sha256` | 开发版登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
+| `dsf promote ID... --dry-run` | [演练从私有库转入全局库](registry.md#promote)，默认转移后删除私有登记 |
 | `dsf query ID --level meta-only` | 只看登记、占用与上一次校验 |
 | `dsf query ID --level deep --quick --show-diff --json` | 递归快速校验，返回结构化结果 |
 | `dsf update ID` | 以当前内容替换基线，默认 Full |

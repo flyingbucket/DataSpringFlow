@@ -344,6 +344,18 @@ dsf register \
 
 登记时间 `created_at` 仅首次写入。覆盖和更新会写 `updated_at`。登记时计算脚本文件的 BLAKE3，脚本路径为目录时留空。`--script-commit` 由调用者指定。`--extra-file` 接受 JSON 对象，重复的 `--extra key=value` 以字符串覆盖同名键。
 
+#### 私有登记转入全局库
+
+需要本机全局管理组成员资格和写权限。先演练，再转移。**默认删除私有登记**，数据和生成脚本留在原处。全局与私有出现同名同哈希时，重跑会直接清理私有登记，请先核对两份标注。
+
+```bash
+dsf promote clean@v1 raw@v1 --dry-run
+dsf promote clean@v1 raw@v1 --json
+dsf promote --all --dry-run
+```
+
+默认 `--check quick` 只查路径、类型、大小、修改时间。`--check none` 适合离线数据。`--keep` 会保留遮蔽全局登记的私有副本，后续默认更新和校验只作用于私有副本。详见[转移与失败恢复](docs/registry.md#promote)。
+
 #### 更新哈希
 
 ```bash
