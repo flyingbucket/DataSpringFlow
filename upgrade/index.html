@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -689,10 +689,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v031-v040" class="md-nav__link">
+  <a href="#v040-v041" class="md-nav__link">
     <span class="md-ellipsis">
       
-        从 v0.3.1 升级到 v0.4.0
+        从 v0.4.0 升级到 v0.4.1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v031-v04x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.1 升级到 v0.4.x
       
     </span>
   </a>
@@ -1489,10 +1500,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v031-v040" class="md-nav__link">
+  <a href="#v040-v041" class="md-nav__link">
     <span class="md-ellipsis">
       
-        从 v0.3.1 升级到 v0.4.0
+        从 v0.4.0 升级到 v0.4.1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v031-v04x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.1 升级到 v0.4.x
       
     </span>
   </a>
@@ -1589,8 +1611,12 @@
 
 
 <h1 id="_1">升级与备份<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<h2 id="v031-v040">从 v0.3.1 升级到 v0.4.0<a class="headerlink" href="#v031-v040" title="Permanent link">&para;</a></h2>
-<p>v0.3.1 使用 Schema v8。v0.4.0 首次打开旧版可写库时会先通过 SQLite 备份接口保存当前状态，再自动升级到 v9，已有登记和校验结果保留。备份位于数据库同目录，默认文件名为 <code>dsf.db.bak-v8</code>，只保留最近一份自动备份。备份失败会阻止升级。请另行保留长期备份并协调读写客户端升级。</p>
+<h2 id="v040-v041">从 v0.4.0 升级到 v0.4.1<a class="headerlink" href="#v040-v041" title="Permanent link">&para;</a></h2>
+<p>两个版本均使用 Schema v9。已迁移的库无需运行 <code>dsf migrate</code>。原来的视图定义可以直接用新版卡片浏览。</p>
+<p>使用官方个人安装器的用户可运行 <code>dsf self-update --version v0.4.1</code>。全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update --version v0.4.1</code>。更新前请结束正在运行的任务和工作台，更新后重新启动 <code>dsf serve</code>。</p>
+<p>每个 Python 项目需单独激活环境，执行 <code>dsf venv-install</code>，或在 uv 项目中执行 <code>dsf venv-install --uv</code>。前者只安装包，后者同时更新依赖与锁文件。详见<a href="../start/#venv-install">虚拟环境安装</a>。</p>
+<h2 id="v031-v04x">从 v0.3.1 升级到 v0.4.x<a class="headerlink" href="#v031-v04x" title="Permanent link">&para;</a></h2>
+<p>v0.3.1 使用 Schema v8。v0.4.x 首次打开旧版可写库时会先通过 SQLite 备份接口保存当前状态，再自动升级到 v9，已有登记和校验结果保留。备份位于数据库同目录，默认文件名为 <code>dsf.db.bak-v8</code>，只保留最近一份自动备份。备份失败会阻止升级。请另行保留长期备份并协调读写客户端升级。</p>
 <p>默认安装器在全局安装时运行 <code>dsf init --global</code>，在个人安装时运行 <code>dsf init</code>，自动迁移对应的库。已完成初始化时无需再执行迁移。若使用 <code>--no-init</code>，可在安排好维护窗口后由管理员执行 <code>dsf migrate --global</code>，各用户执行 <code>dsf migrate</code>。已升级的库会输出 <code>Schema v9 -&gt; v9</code>。</p>
 <p><a href="../self-update/">自更新</a> 跳过初始化，允许先更新虚拟环境。v0.3.1 本身没有自更新命令。</p>
 <h2 id="v030-v031">从 v0.3.0 升级到 v0.3.1<a class="headerlink" href="#v030-v031" title="Permanent link">&para;</a></h2>

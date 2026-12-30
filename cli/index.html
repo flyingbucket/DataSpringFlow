@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -1602,6 +1602,10 @@
 <td>初始化当前用户、查看配置和挂载后端</td>
 </tr>
 <tr>
+<td><code>dsf venv-install</code> · <code>dsf venv-install --uv</code></td>
+<td><a href="../start/#venv-install">将 pydsf 安装到已激活的虚拟环境</a>，支持 pip 和 uv add</td>
+</tr>
+<tr>
 <td><code>dsf migrate [--global]</code></td>
 <td><a href="../upgrade/">升级注册中心</a>并输出结构版本</td>
 </tr>
@@ -1713,6 +1717,7 @@ dsf<span class="w"> </span>verify<span class="w"> </span>raw@v1<span class="w"> 
 <p>服务默认监听 <code>127.0.0.1:8080</code>，只允许 Quick。若要开放 Full，运行 <code>dsf serve --allow-full-verify</code>。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读<a href="../permissions/">访问边界</a>。</p>
 <ul>
 <li><strong>概览</strong> <code>/</code> 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。</li>
+<li><strong><a href="../views/#web-views">聚合视图</a></strong> <code>/views</code> 展示已保存的视图卡片，点击后可浏览分组、查找成员和打开数据集详情。</li>
 <li><strong>全局力图</strong> <code>/graph</code> 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。</li>
 <li><strong>工作台</strong> <code>/workspace?id=manual_demo@v1</code> 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 <strong>Verify</strong> 后执行深度校验。只有启动时开放 Full 才能切换模式。上游有问题时，进入对应节点查看它自身的差异。</li>
 </ul>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -1731,7 +1731,7 @@ dsf<span class="w"> </span>promote<span class="w"> </span>--all<span class="w"> 
 </table>
 <p>若在写入全局前中断，同内容的说明可以复用。若已写入全局但私有删除失败，重跑会继续清理。没有覆盖全局的选项。</p>
 <h3 id="_6">在隔离环境里演练<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
-<p><a href="../examples/">示例脚本</a>的 <code>with_global()</code> 会在临时目录增加第二个库，无需操作系统管理权限。使用 <a href="../start/">v0.4.0</a> 运行。</p>
+<p><a href="../examples/">示例脚本</a>的 <code>with_global()</code> 会在临时目录增加第二个库，无需操作系统管理权限。使用 <a href="../start/">v0.4.1</a> 运行。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span> <span class="o">=</span> <span class="n">demo</span><span class="o">.</span><span class="n">with_global</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">([</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">],</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;reason&quot;</span><span class="p">]</span>
 <span class="go">&#39;missing global dependency: raw@v1&#39;</span>

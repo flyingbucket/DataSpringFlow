@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -648,6 +648,17 @@
     <span class="md-ellipsis">
       
         分享与权限
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web-views" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在 Web 工作台浏览视图
       
     </span>
   </a>
@@ -1505,6 +1516,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#web-views" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在 Web 工作台浏览视图
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1525,7 +1547,7 @@
 <h1 id="_1">按元数据分组<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">从 v0.4.0 开始支持</p>
-<p>请先<a href="../start/">安装 v0.4.0 的 CLI 和 Python 包</a>，打开可写库前先看<a href="../upgrade/">数据库升级说明</a>。</p>
+<p>请先<a href="../start/">安装 v0.4.1 的 CLI 和 Python 包</a>，打开可写库前先看<a href="../upgrade/">数据库升级说明</a>。</p>
 </div>
 <p>视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。</p>
 <h2 id="_2">先试算，再保存<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
@@ -1599,7 +1621,15 @@ dsf<span class="w"> </span>view<span class="w"> </span>show<span class="w"> </sp
 dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>--file<span class="w"> </span>by-month.yaml<span class="w"> </span>--global
 dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </span>by-month
 </code></pre></div>
-<p>同名覆盖需加 <code>--overwrite</code>。<code>promote</code> 不会复制视图。工作台的 <strong>Views</strong> 页面只读，逐层展开到成员后可打开数据集详情。接口为 <code>GET /api/views</code> 和 <code>GET /api/view?name=by-month&amp;depth=1</code>，后者还支持 <code>at</code>、<code>global=true</code> 和 <code>members=true</code>。</p>
+<p>同名覆盖需加 <code>--overwrite</code>。<code>promote</code> 不会复制视图。</p>
+<h2 id="web-views">在 Web 工作台浏览视图<a class="headerlink" href="#web-views" title="Permanent link">&para;</a></h2>
+<p>运行 <code>dsf serve</code> 后打开 <code>http://127.0.0.1:8080/views</code>。v0.4.1 将每个已保存视图显示为一张卡片，列出分组规则、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组字段搜索视图。页面只读，浏览不会触发重新校验。</p>
+<ol>
+<li>点击 <code>by-month</code> 卡片即可查看全部匹配成员。点击顶部的 <strong>Datasets</strong> 数量可直接跳到成员区。</li>
+<li>要缩小范围，依次点击分组卡片，例如 <code>XNAS.ITCH</code>、<code>mbo</code>、<code>2026-04</code>。统计和成员随选择更新。点击上方路径可返回任意一级，也可以复制当前网址保存筛选位置。</li>
+<li>在 <strong>Search datasets</strong> 输入名称或标签。点击成员卡片打开数据集工作台，查看登记、说明和依赖。条目较多时可搜索完整列表，或点击 <strong>Show more</strong> 分批显示。</li>
+</ol>
+<p>接口为 <code>GET /api/views</code> 和 <code>GET /api/view?name=by-month&amp;depth=1</code>，后者还支持 <code>at</code>、<code>global=true</code> 和 <code>members=true</code>。</p>
 
 
 
