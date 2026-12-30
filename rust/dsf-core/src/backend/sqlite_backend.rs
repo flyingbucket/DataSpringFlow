@@ -227,6 +227,42 @@ fn read_meta(r: &rusqlite::Row<'_>) -> BackendResult<MetaData> {
         busy_since: r.get("busy_since")?,
     })
 }
+fn read_registration(c: &Connection, id: &str) -> BackendResult<MetaData> {
+    let mut stmt = c.prepare(&format!("{SELECT} WHERE d.id=?"))?;
+    let mut rows = stmt.query([id])?;
+    read_meta(rows.next()?.ok_or_else(|| missing(id))?)
+}
+fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
+    let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256 FROM files WHERE dataset_id=? ORDER BY rel_path")?;
+    let mut rows = stmt.query([id])?;
+    let mut files = Vec::new();
+    while let Some(r) = rows.next()? {
+        let entry_type = match r.get::<_, u8>(1)? {
+            0 => EntryType::File,
+            1 => EntryType::Dir,
+            2 => EntryType::Symlink,
+            _ => {
+                return Err(BackendError::SerializationError {
+                    message: "Invalid entry type".into(),
+                });
+            }
+        };
+        files.push(FileRow {
+            rel_path: std::ffi::OsString::from_vec(r.get(0)?).into(),
+            entry_type,
+            size: r.get(2)?,
+            mtime_ns: r.get(3)?,
+            content_hash: r.get(4)?,
+            sha256: r.get(6)?,
+            extra: r
+                .get::<_, Option<String>>(5)?
+                .map(|s| serde_json::from_str(&s))
+                .transpose()?
+                .unwrap_or_default(),
+        });
+    }
+    Ok(files)
+}
 fn missing(id: &str) -> BackendError {
     BackendError::DatasetNotFound { id: id.into() }
 }
@@ -246,6 +282,38 @@ fn path_text(path: &Path) -> BackendResult<&str> {
 }
 
 impl SqliteBackend {
+    pub(crate) fn is_readonly(&self) -> bool {
+        self.readonly
+    }
+
+    // Hold the private writer reservation until the global commit succeeds.
+    // A failed copy or delete leaves the source registration intact.
+    pub(crate) fn promote_snapshot<T>(
+        &self,
+        id: &str,
+        remove: bool,
+        copy: impl FnOnce(MetaData, &dyn Fn() -> BackendResult<Vec<FileRow>>) -> BackendResult<T>,
+    ) -> BackendResult<T> {
+        use rusqlite::TransactionBehavior;
+        let mut conn = if remove {
+            self.writable()?
+        } else {
+            self.conn()?
+        };
+        let tx = conn.transaction_with_behavior(if remove {
+            TransactionBehavior::Immediate
+        } else {
+            TransactionBehavior::Deferred
+        })?;
+        let meta = read_registration(&tx, id)?;
+        let result = copy(meta, &|| read_files(&tx, id))?;
+        if remove {
+            updated(tx.execute("DELETE FROM datasets WHERE id=?", [id])?, id)?;
+        }
+        tx.commit()?;
+        Ok(result)
+    }
+
     fn writable(&self) -> BackendResult<PooledConnection<SqliteConnectionManager>> {
         if self.readonly {
             return Err(BackendError::PermissionDenied {
@@ -392,9 +460,7 @@ impl DatasetBackend for SqliteBackend {
     }
     fn get_metadata(&self, id: &str) -> BackendResult<MetaData> {
         let c = self.conn()?;
-        let mut stmt = c.prepare(&format!("{SELECT} WHERE d.id=?"))?;
-        let mut rows = stmt.query([id])?;
-        read_meta(rows.next()?.ok_or_else(|| missing(id))?)
+        read_registration(&c, id)
     }
     fn list_all_metadata(&self) -> BackendResult<Vec<MetaData>> {
         let c = self.conn()?;
@@ -414,35 +480,7 @@ impl DatasetBackend for SqliteBackend {
     }
     fn list_files(&self, id: &str) -> BackendResult<Vec<FileRow>> {
         let c = self.conn()?;
-        let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256 FROM files WHERE dataset_id=? ORDER BY rel_path")?;
-        let mut rows = stmt.query([id])?;
-        let mut files = Vec::new();
-        while let Some(r) = rows.next()? {
-            let entry_type = match r.get::<_, u8>(1)? {
-                0 => EntryType::File,
-                1 => EntryType::Dir,
-                2 => EntryType::Symlink,
-                _ => {
-                    return Err(BackendError::SerializationError {
-                        message: "Invalid entry type".into(),
-                    });
-                }
-            };
-            files.push(FileRow {
-                rel_path: std::ffi::OsString::from_vec(r.get(0)?).into(),
-                entry_type,
-                size: r.get(2)?,
-                mtime_ns: r.get(3)?,
-                content_hash: r.get(4)?,
-                sha256: r.get(6)?,
-                extra: r
-                    .get::<_, Option<String>>(5)?
-                    .map(|s| serde_json::from_str(&s))
-                    .transpose()?
-                    .unwrap_or_default(),
-            });
-        }
-        Ok(files)
+        read_files(&c, id)
     }
     fn set_file_extra(&self, id: &str, changes: &[(PathBuf, Extra)]) -> BackendResult<()> {
         let mut c = self.writable()?;

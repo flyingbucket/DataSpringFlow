@@ -399,7 +399,28 @@ impl StackedBackend {
     }
 }
 
-// Audit the standard user registries only. Never create or migrate another user's database.
+// Never create or migrate another user's database.
+// A user's configuration is untrusted. Resolve only their local database,
+// never a configured global backend or a path relative to the auditor's cwd.
+fn audit_database(home: &std::path::Path, uid: u32) -> io::Result<PathBuf> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let path = home.join(".config/dataspringflow/config.yaml");
+    let cfg = fs::File::options()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(&path)?;
+    let info = cfg.metadata()?;
+    if !info.is_file() || info.uid() != uid || info.len() > 1024 * 1024 {
+        return Err(io::Error::other("invalid private configuration"));
+    }
+    let cfg: AppConfig = serde_yaml::from_reader(cfg).map_err(io::Error::other)?;
+    let db = cfg.backend.private_sqlite_cfg.db_path;
+    if !db.is_absolute() {
+        return Err(io::Error::other("relative private database path"));
+    }
+    Ok(db)
+}
+
 fn audit_references(
     passwd: &str,
     current: &str,
@@ -417,17 +438,31 @@ fn audit_references(
         {
             continue;
         }
-        let path = PathBuf::from(fields[5]).join(".local/share/dataspringflow/dsf.db");
-        match path.try_exists() {
-            Ok(false) => continue,
-            Err(_) => {
-                warning = Some("部分私有登记不可访问");
-                continue;
+        use std::os::unix::fs::MetadataExt;
+        let Ok(uid) = fields[2].parse::<u32>() else {
+            continue;
+        };
+        let home = PathBuf::from(fields[5]);
+        let default = home.join(".local/share/dataspringflow/dsf.db");
+        let path = match audit_database(&home, uid) {
+            Ok(path) => path,
+            Err(e) => {
+                if e.kind() != io::ErrorKind::NotFound {
+                    warning = Some("部分私有登记不可访问");
+                }
+                default
             }
-            Ok(true) => {}
-        }
-        if path.is_symlink() || !path.is_file() {
-            warning = Some("部分私有登记不可访问");
+        };
+        if !path
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.uid() == uid)
+        {
+            // Skip service accounts without a registry, but never imply complete
+            // coverage for a login account whose registry could not be located.
+            if !(fields[6].ends_with("/nologin") || fields[6].ends_with("/false")) || path.exists()
+            {
+                warning = Some("部分私有登记不可访问");
+            }
             continue;
         }
         match SqliteBackend::open_readonly(SqliteConfig::new(path).pool_size(1))
@@ -450,4 +485,52 @@ fn audit_references(
         }
     }
     Ok(warning)
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    #[test]
+    fn configured_private_path_and_missing_registry_are_visible_to_audits() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let config = home.join(".config/dataspringflow");
+        fs::create_dir_all(&config).unwrap();
+        let passwd = format!(
+            "alice:x:{}:100::{}:/bin/sh",
+            home.metadata().unwrap().uid(),
+            home.display()
+        );
+        let db_path = root.path().join("data/custom.db");
+        let db = SqliteBackend::new(SqliteConfig::new(db_path.clone())).unwrap();
+        db.save_metadata(&MetaData {
+            name: "derived".into(),
+            tag: "v1".into(),
+            dependencies: vec!["input@v1".into()],
+            ..Default::default()
+        })
+        .unwrap();
+        fs::write(
+            config.join("config.yaml"),
+            format!(
+                "backend: {{private_sqlite_cfg: {{db_path: {}}}, global_repos: []}}",
+                db_path.display()
+            ),
+        )
+        .unwrap();
+        let mut refs = Vec::new();
+        assert_eq!(
+            audit_references(&passwd, "bob", "input@v1", &mut refs).unwrap(),
+            None
+        );
+        assert_eq!(refs[0].1, "derived@v1");
+        fs::remove_file(config.join("config.yaml")).unwrap();
+        assert!(
+            audit_references(&passwd, "bob", "input@v1", &mut refs)
+                .unwrap()
+                .is_some()
+        );
+    }
 }

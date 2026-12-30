@@ -30,5 +30,4 @@ r2d2_sqlite.workspace = true
 log.workspace = true
 backtrace.workspace = true
 
-[dev-dependencies]
 tempfile.workspace = true

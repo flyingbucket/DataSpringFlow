@@ -10,6 +10,7 @@
 | 任务 | 方法 | 关键返回值 |
 | --- | --- | --- |
 | 新建登记 | [register](reference/registry.md#pydsf.DSFService.register) | `None`，失败时抛异常 |
+| 私有转全局 | [promote](reference/registry.md#pydsf.DSFService.promote) | 按依赖顺序返回逐项结果 |
 | 按 ID 查找 | [query_meta](reference/registry.md#pydsf.DSFService.query_meta) | `list[ScopedMetaData]` |
 | 枚举可见登记 | [list_all_metadata](reference/registry.md#pydsf.DSFService.list_all_metadata) | 带后端来源的列表 |
 | 检查自身或上游 | [verify_self](reference/verify.md#pydsf.DSFService.verify_self) · [verify_deep](reference/verify.md#pydsf.DSFService.verify_deep) | `DataSetVerifyRes` |

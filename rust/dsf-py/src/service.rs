@@ -157,6 +157,32 @@ impl PyDSFService {
         })
     }
 
+    /// Move selected private registrations to the local global registry. Pass None for all.
+    #[pyo3(signature=(ids,keep=false,check="quick",dry_run=false))]
+    fn promote(
+        &self,
+        py: Python<'_>,
+        ids: Option<Vec<String>>,
+        keep: bool,
+        check: &str,
+        dry_run: bool,
+    ) -> PyResult<Py<PyAny>> {
+        use dsf_core::service::{KEEP_WARNING, PromoteOptions};
+        let opts = PromoteOptions {
+            keep,
+            check: check.parse().map_err(error)?,
+            dry_run,
+        };
+        if keep {
+            py.import("warnings")?
+                .call_method1("warn", (KEEP_WARNING,))?;
+        }
+        let results = py
+            .detach(|| self.inner.promote(ids.as_deref(), opts))
+            .map_err(error)?;
+        json_object(py, &results)
+    }
+
     /// Delete dataset metadata from the global database
     #[pyo3(signature = (id, force=false,target_backend=None))]
     pub fn delete_metadata(

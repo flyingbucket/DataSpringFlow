@@ -62,6 +62,43 @@ pub fn extras(pairs: Vec<String>, path: Option<PathBuf>) -> Result<Extra> {
     }
     Ok(map)
 }
+pub fn promotions(results: &[dsf_core::service::PromoteResult], json: bool) -> Result<()> {
+    use dsf_core::service::PromoteOutcome;
+    let (mut moved, mut skipped, mut rejected) = (0, 0, 0);
+    if json {
+        println!("{}", serde_json::to_string(results)?);
+    } else {
+        println!("ID\tOUTCOME\tREASON");
+    }
+    for r in results {
+        for warning in &r.warnings {
+            eprintln!("Warning: {}: {warning}", r.id);
+        }
+        let status = match r.outcome {
+            PromoteOutcome::Moved => {
+                moved += 1;
+                "moved"
+            }
+            PromoteOutcome::AlreadyGlobal => {
+                skipped += 1;
+                "already_global"
+            }
+            PromoteOutcome::Rejected => {
+                rejected += 1;
+                "rejected"
+            }
+        };
+        if !json {
+            println!("{}\t{status}\t{}", r.id, r.reason.as_deref().unwrap_or(""));
+        }
+    }
+    eprintln!("moved={moved} already_global={skipped} rejected={rejected}");
+    if rejected > 0 {
+        bail!("{rejected} registration(s) rejected");
+    }
+    Ok(())
+}
+
 pub fn metadata(m: &MetaData) {
     println!(
         "id: {}\npath: {}\nhash: {} (Merkle v{})\nowner: {}\ndeps: {:?}\nfiles: {}  bytes: {}",
