@@ -14,6 +14,11 @@ if [[ "${0}" != "./scripts/release.sh" && "${0}" != "scripts/release.sh" ]]; the
 fi
 
 DIST_DIR="dist_payload"
+VERSION=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' pyproject.toml)
+if [[ -z "$VERSION" || "$VERSION" != "$(sed -n 's/^version = "\([^"]*\)"$/\1/p' rust/Cargo.toml)" ]]; then
+  echo "ERROR: Python and Rust package versions must match."
+  exit 1
+fi
 rm -rf "$DIST_DIR" payload.tar.gz ./release/dsf_installer_manylinux_2_28_x86_64.sh
 mkdir -p "$DIST_DIR"
 
@@ -39,13 +44,14 @@ podman run --rm \
     
     echo '--> Compling dsf binary...'
     cd rust
-    cargo build --release --bin dsf
+    cargo build --locked --release --bin dsf
     cd ..
 
     echo '--> Compling manylinux Wheel...'
     /opt/python/cp311-cp311/bin/pip install --quiet maturin
     
     /opt/python/cp311-cp311/bin/maturin build \
+        --locked \
         --interpreter /opt/python/cp311-cp311/bin/python \
         --release \
         --strip \
@@ -53,9 +59,12 @@ podman run --rm \
 "
 
 echo "[Step 2] Collecting artifacts..."
-echo "[Step 2] Collecting artifacts..."
 cp "rust/target_container_release/release/dsf" "$DIST_DIR/"
-cp rust/target_container_release/wheels/*.whl "$DIST_DIR/"
+if [[ "$("$DIST_DIR/dsf" --version)" != "dsf $VERSION" ]]; then
+  echo "ERROR: Built CLI version does not match $VERSION."
+  exit 1
+fi
+cp "rust/target_container_release/wheels/dataspringflow-${VERSION}-cp39-abi3-manylinux_2_28_x86_64.whl" "$DIST_DIR/"
 cp README.md LICENSE "$DIST_DIR/" || true
 
 echo "[Step 3] Packing installer script..."
