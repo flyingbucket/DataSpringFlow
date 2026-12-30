@@ -4,14 +4,16 @@
 
 | 目的 | Python | CLI |
 | --- | --- | --- |
-| 仅读历史结果 | `query_meta(id)` | `dsf query ID --level meta-only` |
-| 完整检查自身 | `verify_self(id)` | `dsf query ID` |
-| 快速检查自身 | `verify_self(id, mode="quick")` | `dsf query ID --quick` |
-| 完整检查依赖树 | `verify_deep(id)` | `dsf query ID --level deep` |
-| 快速检查依赖树 | `verify_deep(id, mode="quick")` | `dsf query ID --level deep --quick` |
+| 仅读历史结果 | `query_meta(id)` | `dsf query ID` |
+| 完整检查自身 | `verify_self(id)` | `dsf verify ID` |
+| 快速检查自身 | `verify_self(id, mode="quick")` | `dsf verify ID --quick` |
+| 完整检查依赖树 | `verify_deep(id)` | `dsf verify ID --level deep` |
+| 快速检查依赖树 | `verify_deep(id, mode="quick")` | `dsf verify ID --level deep --quick` |
 | 接受新内容 | `update_merkle(id)` | `dsf update ID` |
 
-`dsf verify` 是 `dsf query` 的别名。Python 与 CLI 默认 Full，工作台的手动校验默认 Quick。不要用 `update` 排查疑似损坏，它会接受当前内容。
+`dsf query ID` 默认只查登记。为兼容旧脚本，未显式选择范围时加 `--quick` 或 `--show-diff` 仍会触发自身校验。`dsf verify ID` 与 Python 校验方法默认 Full，工作台默认只允许 Quick。不要用 `update` 排查疑似损坏，它会接受当前内容。
+
+完整校验始终重新读取内容。登记和更新支持[重试与中断续跑](cli.md#batch)。校验或更新期间可以用 `set-extra` 和 `set-file-extra` 写标注，提交时会保留最新标注。
 
 ## Quick 会读哪些文件
 
@@ -28,7 +30,7 @@ hash:
   max_parallel_files: 2
 ```
 
-默认值取可用 CPU 数与 8 的较小值。`--jobs N` 或 Python 的 `jobs=N` 适合临时降低 NAS 压力。每个并发读取的文件最多分配 16 MiB 读缓冲，目录扫描、清单和线程另占内存。深度校验每进入一个新数据集，计数重新开始。
+默认值取可用 CPU 数与 8 的较小值。文件按大小降序分给累计字节数最少的读取线程，最终按路径排序。`--jobs N` 或 Python 的 `jobs=N` 适合临时降低 NAS 压力。每个并发读取的文件最多分配 16 MiB 读缓冲，目录扫描、清单和线程另占内存。深度校验每进入一个新数据集，计数重新开始。
 
 在[示例环境](examples/index.md)中对同一份数据执行两种模式。
 
@@ -55,7 +57,7 @@ hash:
 | `Unverified` | 当前没有可用的历史结果 | 主动校验，旧登记先检查规则版本 |
 | `Busy(...)` | 目标正在创建、修改或删除，本次跳过 | 核对占用者，不要用旧结果替代本次检查 |
 
-`dep_status` 只列直接上游，`diff` 只描述目标自身。文件变化时请求 `--show-diff` 可见 `added`、`removed`、`modified`、`type_changed`，修改项包含路径与新旧字节数。人类可读输出每类最多 50 条，`--json` 返回完整内容。脚本要检查 JSON 的 `status`，仅凭 `query` 退出码不能判定健康。
+`dep_status` 只列直接上游，`diff` 只描述目标自身。文件变化时请求 `--show-diff` 可见 `added`、`removed`、`modified`、`type_changed`，修改项包含路径与新旧字节数。人类可读输出每类最多 50 条，`--json` 返回完整内容。`verify` 校验通过返回 0，自身损坏返回 2，依赖损坏返回 3，占用返回 4，执行错误通常为 1。`--json` 不改变退出码。仅查询元数据成功不能证明磁盘内容健康。
 
 ## 异常和恢复
 
@@ -81,4 +83,4 @@ hash:
 
 `Reading` 允许校验和基线更新，但仍禁止覆盖登记。其他忙碌状态会阻止基线更新，校验遇到这些状态也不会保存新结果。
 
-遇到遗留标记，用 `dsf query ID --level meta-only` 查看 `busy_owner` 和 `busy_since`。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 `dsf unlock ID`。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。
+遇到遗留标记，用 `dsf query ID` 查看 `busy_owner` 和 `busy_since`。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 `dsf unlock ID`。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。

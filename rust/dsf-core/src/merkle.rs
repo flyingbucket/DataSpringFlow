@@ -10,7 +10,8 @@ use std::{
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
-use walkdir::WalkDir;
+mod checkpoint;
+pub(crate) use checkpoint::Checkpoint;
 
 pub type HashRes = [u8; 32];
 pub const VERSION: u32 = 2;
@@ -34,7 +35,14 @@ pub struct FileRow {
     pub content_hash: HashRes,
     /// Optional SHA-256 of regular file bytes, independent of the Merkle digest.
     pub sha256: Option<HashRes>,
+    pub link_dir: bool,
     pub extra: Extra,
+}
+
+impl FileRow {
+    pub fn is_payload(&self) -> bool {
+        self.entry_type != EntryType::Dir && !self.link_dir
+    }
 }
 
 #[derive(Debug)]
@@ -44,6 +52,7 @@ pub struct ScanEntry {
     pub size: u64,
     pub mtime_ns: i64,
     pub is_dir: bool,
+    pub ctime_ns: i64,
 }
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -74,6 +83,7 @@ pub type Progress<'a> = dyn Fn(ProgressEvent) -> io::Result<()> + Sync + 'a;
 pub struct HashOptions<'a> {
     pub mode: VerifyMode,
     pub jobs: Option<usize>,
+    pub retries: Option<u8>,
     pub progress: Option<&'a Progress<'a>>,
 }
 pub fn default_jobs() -> usize {
@@ -89,26 +99,56 @@ fn stamp(meta: &fs::Metadata) -> i64 {
         .saturating_mul(1_000_000_000)
         .saturating_add(meta.mtime_nsec())
 }
+fn change_stamp(meta: &fs::Metadata) -> i64 {
+    meta.ctime()
+        .saturating_mul(1_000_000_000)
+        .saturating_add(meta.ctime_nsec())
+}
 pub fn scan(root: &Path) -> io::Result<Vec<ScanEntry>> {
     let mut entries = Vec::new();
-    // WalkDir follows directory links and checks ancestor loops in the same walk.
-    for entry in WalkDir::new(root).follow_links(true) {
-        let item = entry.map_err(|e| {
-            io::Error::new(
-                e.io_error()
-                    .map_or(io::ErrorKind::InvalidData, io::Error::kind),
-                e.to_string(),
-            )
-        })?;
-        let path = item.path();
-        let meta = fs::metadata(path).map_err(|e| at(path, e))?;
+    // One lstat per ordinary entry. A link additionally needs its target stat.
+    // Track only ancestors so distinct aliases of the same subtree remain valid.
+    enum Step {
+        Visit(PathBuf),
+        Leave((u64, u64)),
+    }
+    let mut todo = vec![Step::Visit(root.to_owned())];
+    let mut ancestors = std::collections::HashSet::new();
+    while let Some(step) = todo.pop() {
+        let path = match step {
+            Step::Visit(path) => path,
+            Step::Leave(key) => {
+                ancestors.remove(&key);
+                continue;
+            }
+        };
+        let meta = fs::symlink_metadata(&path).map_err(|e| at(&path, e))?;
+        let link = meta.is_symlink();
+        let meta = if link {
+            fs::metadata(&path).map_err(|e| at(&path, e))?
+        } else {
+            meta
+        };
+        if meta.is_dir() {
+            let key = (meta.dev(), meta.ino());
+            if !ancestors.insert(key) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("Filesystem loop: {}", path.display()),
+                ));
+            }
+            todo.push(Step::Leave(key));
+            for child in fs::read_dir(&path).map_err(|e| at(&path, e))? {
+                todo.push(Step::Visit(child.map_err(|e| at(&path, e))?.path()));
+            }
+        }
         if !meta.is_file() && !meta.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 format!("Unsupported file type: {}", path.display()),
             ));
         }
-        let entry_type = if item.path_is_symlink() {
+        let entry_type = if link {
             EntryType::Symlink
         } else if meta.is_dir() {
             EntryType::Dir
@@ -119,6 +159,7 @@ pub fn scan(root: &Path) -> io::Result<Vec<ScanEntry>> {
             rel_path: path.strip_prefix(root).map_err(io::Error::other)?.into(),
             entry_type,
             is_dir: meta.is_dir(),
+            ctime_ns: change_stamp(&meta),
             size: if meta.is_file() { meta.len() } else { 0 },
             mtime_ns: stamp(&meta),
         });
@@ -127,49 +168,79 @@ pub fn scan(root: &Path) -> io::Result<Vec<ScanEntry>> {
     Ok(entries)
 }
 const BUFFER: usize = 16 * 1024 * 1024;
-fn hash_file(
+fn hash_file<R: Read>(
     path: &Path,
     entry: &ScanEntry,
     sha256: bool,
-    mut notify: impl FnMut(u64) -> io::Result<()>,
+    retries: u8,
+    mut open: impl FnMut() -> io::Result<R>,
+    mut notify: impl FnMut(u64, u64) -> io::Result<()>,
 ) -> io::Result<(HashRes, Option<HashRes>)> {
-    let mut f = File::open(path).map_err(|e| at(path, e))?;
-    let mut hasher = blake3::Hasher::new();
-    let mut sha = sha256.then(Sha256::new);
     let mut buf = vec![0; entry.size.clamp(1, BUFFER as u64) as usize];
-    let mut read = 0;
-    loop {
-        let n = f.read(&mut buf).map_err(|e| at(path, e))?;
-        if n == 0 {
-            break;
+    let mut high_water = 0;
+    for attempt in 0..=retries {
+        let mut read = 0;
+        let mut hasher = blake3::Hasher::new();
+        let mut sha = sha256.then(Sha256::new);
+        let failure = match open() {
+            Err(e) => e,
+            Ok(mut f) => loop {
+                let n = match f.read(&mut buf) {
+                    Err(e) => break e,
+                    Ok(0) => {
+                        let after = fs::metadata(path).map_err(|e| at(path, e))?;
+                        if read != entry.size
+                            || after.len() != entry.size
+                            || stamp(&after) != entry.mtime_ns
+                            || change_stamp(&after) != entry.ctime_ns
+                        {
+                            return Err(io::Error::other(format!(
+                                "File changed during hashing: {}",
+                                path.display()
+                            )));
+                        }
+                        return Ok((hasher.finalize().into(), sha.map(|h| h.finalize().into())));
+                    }
+                    Ok(n) => n,
+                };
+                if n >= 1024 * 1024 {
+                    hasher.update_rayon(&buf[..n]);
+                } else {
+                    hasher.update(&buf[..n]);
+                }
+                if let Some(sha) = &mut sha {
+                    sha.update(&buf[..n]);
+                }
+                read += n as u64;
+                notify(read.saturating_sub(high_water), n as u64)?;
+                high_water = high_water.max(read);
+            },
+        };
+        if attempt == retries
+            || matches!(
+                failure.kind(),
+                io::ErrorKind::NotFound
+                    | io::ErrorKind::PermissionDenied
+                    | io::ErrorKind::InvalidInput
+            )
+        {
+            return Err(io::Error::new(
+                failure.kind(),
+                format!("{}: {failure} ({attempt} retries)", path.display()),
+            ));
         }
-        if n >= 1024 * 1024 {
-            hasher.update_rayon(&buf[..n]);
-        } else {
-            hasher.update(&buf[..n]);
-        }
-        if let Some(sha) = &mut sha {
-            sha.update(&buf[..n]);
-        }
-        read += n as u64;
-        notify(n as u64)?;
+        std::thread::sleep(std::time::Duration::from_millis(100u64 << attempt.min(5)));
     }
-    let after = fs::metadata(path).map_err(|e| at(path, e))?;
-    if read != entry.size || after.len() != entry.size || stamp(&after) != entry.mtime_ns {
-        return Err(io::Error::other(format!(
-            "File changed during hashing: {}",
-            path.display()
-        )));
-    }
-    Ok((hasher.finalize().into(), sha.map(|h| h.finalize().into())))
+    unreachable!()
 }
+
 pub fn hash_entries(
     root: &Path,
     entries: &[ScanEntry],
     old: &[FileRow],
     opts: HashOptions<'_>,
 ) -> io::Result<Vec<FileRow>> {
-    hash_entries_with(root, entries, old, opts, false)
+    hash_entries_with(root, entries, old, opts, false, None)
 }
 
 fn hash_entries_with(
@@ -178,6 +249,7 @@ fn hash_entries_with(
     old: &[FileRow],
     opts: HashOptions<'_>,
     sha256: bool,
+    checkpoint: Option<&Checkpoint>,
 ) -> io::Result<Vec<FileRow>> {
     let jobs = opts.jobs.unwrap_or_else(default_jobs);
     if jobs == 0 {
@@ -234,18 +306,37 @@ fn hash_entries_with(
                     && r.mtime_ns == e.mtime_ns
                     && now - i128::from(e.mtime_ns) >= 2_000_000_000
             });
-            if let Some(r) = reuse {
+            let cached = if let Some(r) = reuse {
+                Some((r.content_hash, r.sha256))
+            } else if let Some(cp) = checkpoint
+                && e.entry_type == EntryType::File
+            {
+                cp.lookup(e, sha256)?
+            } else {
+                None
+            };
+            if let Some(hashes) = cached {
                 report(e.size, 0, 1)?;
-                (r.content_hash, r.sha256)
+                hashes
             } else {
                 let path = if e.rel_path.as_os_str().is_empty() {
                     root.to_owned()
                 } else {
                     root.join(&e.rel_path)
                 };
-                let hash = hash_file(&path, e, sha256 && e.entry_type == EntryType::File, |n| {
-                    report(n, n, 0)
-                })?;
+                let hash = hash_file(
+                    &path,
+                    e,
+                    sha256 && e.entry_type == EntryType::File,
+                    opts.retries.unwrap_or(3),
+                    || File::open(&path),
+                    |completed, read| report(completed, read, 0),
+                )?;
+                if let Some(cp) = checkpoint
+                    && e.entry_type == EntryType::File
+                {
+                    cp.save(e, &hash.0, hash.1.as_ref())?;
+                }
                 report(0, 0, 1)?;
                 hash
             }
@@ -253,6 +344,7 @@ fn hash_entries_with(
         Ok(FileRow {
             rel_path: e.rel_path.clone(),
             entry_type: e.entry_type,
+            link_dir: e.entry_type == EntryType::Symlink && e.is_dir,
             size: e.size,
             mtime_ns: e.mtime_ns,
             content_hash,
@@ -265,14 +357,35 @@ fn hash_entries_with(
         .num_threads(workers)
         .build()
         .map_err(io::Error::other)?;
-    // At most one chunk per worker, including when BLAKE3 uses nested Rayon tasks.
-    pool.install(|| {
-        entries
-            .par_chunks(entries.len().div_ceil(workers).max(1))
-            .map(|chunk| chunk.iter().map(hash).collect::<io::Result<Vec<_>>>())
+    // One sequential lane per worker keeps open files bounded even when BLAKE3
+    // uses nested Rayon work. Restore scan order before reducing the Merkle tree.
+    use std::{cmp::Reverse, collections::BinaryHeap};
+    let mut order: Vec<_> = (0..entries.len()).collect();
+    order.sort_unstable_by_key(|&i| Reverse((entries[i].size, Reverse(i))));
+    let mut loads: BinaryHeap<_> = (0..workers).map(|i| Reverse((0u128, 0usize, i))).collect();
+    let mut lanes = vec![Vec::new(); workers];
+    for i in order {
+        let Reverse((bytes, count, lane)) = loads.pop().unwrap();
+        lanes[lane].push(i);
+        loads.push(Reverse((
+            bytes + u128::from(entries[i].size),
+            count + 1,
+            lane,
+        )));
+    }
+    let chunks = pool.install(|| {
+        lanes
+            .into_par_iter()
+            .map(|lane| {
+                lane.into_iter()
+                    .map(|i| hash(&entries[i]).map(|row| (i, row)))
+                    .collect::<io::Result<Vec<_>>>()
+            })
             .collect::<io::Result<Vec<_>>>()
-            .map(|chunks| chunks.into_iter().flatten().collect())
-    })
+    })?;
+    let mut indexed: Vec<_> = chunks.into_iter().flatten().collect();
+    indexed.sort_unstable_by_key(|(i, _)| *i);
+    Ok(indexed.into_iter().map(|(_, row)| row).collect())
 }
 // Sorted descendants follow their parent. Reduce in reverse order, then sort
 // siblings by raw name bytes, independent of locale and UTF-8 validity.
@@ -323,7 +436,7 @@ impl FileMerkleTree {
         old: &[FileRow],
         opts: HashOptions<'_>,
     ) -> io::Result<(HashRes, Vec<FileRow>)> {
-        self.calculate_with(old, opts, false)
+        self.calculate_with(old, opts, false, None)
     }
 
     pub(crate) fn calculate_with(
@@ -331,8 +444,16 @@ impl FileMerkleTree {
         old: &[FileRow],
         opts: HashOptions<'_>,
         sha256: bool,
+        checkpoint: Option<&Checkpoint>,
     ) -> io::Result<(HashRes, Vec<FileRow>)> {
-        let mut rows = hash_entries_with(&self.root_path, &self.entries, old, opts, sha256)?;
+        let mut rows = hash_entries_with(
+            &self.root_path,
+            &self.entries,
+            old,
+            opts,
+            sha256,
+            checkpoint,
+        )?;
         let digest = reduce(&self.entries, &mut rows)?;
         if self.entries[0].is_dir {
             rows.remove(0);
@@ -359,4 +480,34 @@ fn sample_vector() {
         blake3::Hash::from(hash).to_hex().as_str(),
         "e969128b11bd23b7408f7694eda0f006fdabcfa4f665b022f18c581e7f157960"
     );
+}
+
+#[test]
+fn transient_read_restarts_file_and_rebuilds_both_hashes() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a");
+    fs::write(&file, b"abc").unwrap();
+    let mut attempts = 0;
+    let mut completed = 0;
+    let hashes = hash_file(
+        &file,
+        &scan(&file).unwrap()[0],
+        true,
+        1,
+        || {
+            attempts += 1;
+            if attempts == 1 {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            Ok(io::Cursor::new(b"abc"))
+        },
+        |n, _| {
+            completed += n;
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!((attempts, completed), (2, 3));
+    assert_eq!(hashes.0, *blake3::hash(b"abc").as_bytes());
+    assert_eq!(hashes.1, Some(Sha256::digest(b"abc").into()));
 }

@@ -109,7 +109,7 @@ fn archive_commands_round_trip_and_compare_offline() {
         .arg("migrate")
         .assert()
         .success()
-        .stdout(predicate::str::contains("v0 -> v7"));
+        .stdout(predicate::str::contains("v0 -> v8"));
     let register = |name: &str, sha256: bool| {
         let mut cmd = cli();
         cmd.arg("register");
@@ -140,10 +140,10 @@ fn archive_commands_round_trip_and_compare_offline() {
     fs::rename(data.join("a"), data.join("b")).unwrap();
     register("second", false);
     let result = cli()
-        .args(["query", "first@v1", "--show-diff", "--json"])
+        .args(["verify", "first@v1", "--show-diff", "--json"])
         .output()
         .unwrap();
-    assert!(result.status.success());
+    assert_eq!(result.status.code(), Some(2));
     let diff = serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap();
     assert_eq!(diff["diff"]["removed"][0], "a");
     assert_eq!(diff["diff"]["added"][0], "b");

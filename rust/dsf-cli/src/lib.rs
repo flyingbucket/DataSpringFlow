@@ -1,3 +1,4 @@
+mod batch;
 pub mod cli;
 mod permissions;
 mod report;

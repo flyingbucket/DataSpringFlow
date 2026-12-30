@@ -12,6 +12,7 @@ dsf-core = { workspace = true }
 dsf-web = { workspace = true }
 
 clap.workspace = true
+rayon.workspace = true
 walkdir.workspace = true
 dialoguer.workspace = true
 colored.workspace = true

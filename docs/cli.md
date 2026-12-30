@@ -9,10 +9,14 @@
 | `dsf init` · `dsf show-config` | 初始化当前用户、查看配置和挂载后端 |
 | `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
 | `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
-| `dsf register … --sha256` | 开发版登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
+| `dsf register … --sha256` | 登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
 | `dsf promote ID... --dry-run` | [演练从私有库转入全局库](registry.md#promote)，默认转移后删除私有登记 |
-| `dsf query ID --level meta-only` | 只看登记、占用与上一次校验 |
-| `dsf query ID --level deep --quick --show-diff --json` | 递归快速校验，返回结构化结果 |
+| `dsf list --prefix raw --json` | 只列私有库中以 raw 开头的登记，`--global` 改查全局库 |
+| `dsf register --from datasets.jsonl --jobs 4` | [批量登记](#batch)，逐行返回处理结果 |
+| `dsf relocate ID --path DIR` | [迁移数据路径](#relocate)，不移动磁盘文件 |
+| `dsf verify ID` | 完整校验自身 |
+| `dsf query ID` | 只看登记、占用与上一次校验 |
+| `dsf verify ID --level deep --quick --show-diff --json` | 递归快速校验，返回结构化结果 |
 | `dsf update ID` | 以当前内容替换基线，默认 Full |
 | `dsf set-extra ID k=v` · `dsf set-file-extra ID --from FILE` | [写入扩展字段](manifests.md) |
 | `dsf export ID --format jsonl -o FILE` | 导出清单。默认 CSV，省略 `-o` 则写入标准输出 |
@@ -23,12 +27,50 @@
 | `dsf grant USER --role reader` · `dsf revoke-audit` | [管理角色与撤销授权](permissions.md) |
 | `dsf serve --host 127.0.0.1 --port 8080` | 启动本地工作台 |
 
-读写共享登记时显式加 `--global`。`query` 默认执行自身全量校验，`--jobs 2` 可限制同时读取的文件数。注册的 `--extra k=v` 会把值写为字符串，需要数字或嵌套对象时可传 `--extra-file metadata.json`。同名键由命令行键值覆盖。
+读写共享登记时显式加 `--global`。`query` 默认只查元数据。`verify` 默认完整校验自身，`--jobs 2` 可限制同时读取的文件数。注册的 `--extra k=v` 会把值写为字符串，需要数字或嵌套对象时可传 `--extra-file metadata.json`。同名键由命令行键值覆盖。
+
+## 批量登记和续跑 { #batch }
+
+接着[快速开始](start.md)的目录执行。下面用同一份三字节数据演示两个独立登记。每行一个 JSON 对象，必填 `name`、`tag`、`path` 和 `script_path`。相对路径从命令运行目录解析。
+
+```bash
+cat > datasets.jsonl <<'EOF'
+{"name":"batch_a","tag":"v1","path":"data","script_path":"prepare.sh","sha256":true}
+{"name":"batch_b","tag":"v1","path":"data","script_path":"prepare.sh","extra":{"batch":2}}
+EOF
+dsf register --from datasets.jsonl --jobs 2
+```
+
+第一次运行的标准输出为 JSONL，结果顺序与清单一致。
+
+```jsonl
+{"id":"batch_a@v1","line":1,"outcome":"registered"}
+{"id":"batch_b@v1","line":2,"outcome":"registered"}
+```
+
+重跑时，已存在的空闲登记返回 `skipped`。只有确需替换基线和文件行时才使用 `--overwrite`。单行错误会返回 `failed` 和 `reason`，不影响无关项，批次只要有失败就以非零状态退出。`--jobs` 限制整个批次同时读取的文件数。
+
+每行还可指定 `description_path`、`dependencies`、`deps_check` 等。CLI 默认 `recorded`，要求直接上游已保存健康结果。新登记尚无校验结果，同批登记下游时可在下游一行指定 `"deps_check":"full"`。Python 的 `register` 默认仍为 `full`。
+
+登记或更新中断后，按相同 ID 和路径重跑原命令。普通文件的大小、修改时间和状态变更时间均未变时，程序可复用已完成的摘要。尚未完成的文件会从头读取。短暂读取错误默认最多重试 3 次，等待时间逐次增加。`--retries 0` 可关闭重试。读取期间文件变化、权限不足或路径不存在会直接报错。
+
+运行 `dsf list --prefix batch_ --json` 可离线核对两个 ID。结果按 ID 排序，每项包含路径、文件数、总字节数和最近校验时间及状态。未校验的两个字段均为 `null`。
+
+## 数据目录改名 { #relocate }
+
+假设已把 `raw@v1` 的数据移动到 `/mnt/archive/raw`，脚本与说明文件仍在原位置。
+
+```bash
+dsf relocate raw@v1 --path /mnt/archive/raw
+dsf verify raw@v1 --json
+```
+
+默认 `--check quick` 只比对路径集合、类型、大小与修改时间，不打开数据文件。跨文件系统复制若改变了时间，可用 `--check full` 重读并核对根哈希，匹配后同步文件行的修改时间。两种方式都保留原有摘要和标注，检查失败会保留原登记路径。Quick 可能漏掉保留大小和时间的改动，第二条命令可独立验证内容。
 
 ## 读取机器可用的结果
 
 ```bash
-dsf query manual_demo@v1 --show-diff --json
+dsf verify manual_demo@v1 --show-diff --json
 ```
 
 若文件仍为快速开始中的 `abc`，标准输出为以下 JSON。
@@ -37,15 +79,15 @@ dsf query manual_demo@v1 --show-diff --json
 {"status":"healthy","dep_status":[],"mode":"full","diff":null}
 ```
 
-`dep_status` 为空是因为本次仅检查自身。`diff` 为 null 表示没有生成目标差异报告。进度和诊断写入标准错误，请不要把它们混入要解析的 JSON。
+`dep_status` 为空是因为本次仅检查自身。`diff` 为 null 表示没有生成目标差异报告。校验通过返回 0，自身损坏返回 2，依赖损坏返回 3，占用返回 4。即使退出码非零，也要保留输出的 JSON。进度和诊断写入标准错误，请不要把它们混入要解析的 JSON。
 
 ## 工作台与图谱
 
-服务默认监听 `0.0.0.0:8080`。个人使用建议显式绑定 `127.0.0.1`。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读[访问边界](permissions.md)。
+服务默认监听 `127.0.0.1:8080`，只允许 Quick。若要开放 Full，运行 `dsf serve --allow-full-verify`。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读[访问边界](permissions.md)。
 
 - **概览** `/` 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。
 - **全局力图** `/graph` 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。
-- **工作台** `/workspace?id=manual_demo@v1` 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 **Verify** 后执行深度校验。Quick 可切换为 Full。上游有问题时，进入对应节点查看它自身的差异。
+- **工作台** `/workspace?id=manual_demo@v1` 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 **Verify** 后执行深度校验。只有启动时开放 Full 才能切换模式。上游有问题时，进入对应节点查看它自身的差异。
 
 ### 说明文件
 

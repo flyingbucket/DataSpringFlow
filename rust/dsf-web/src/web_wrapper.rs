@@ -38,7 +38,18 @@ async fn static_handler(uri: Uri) -> impl IntoResponse {
     }
 }
 
-pub async fn run_server(service: DSFService, host: IpAddr, port: u16) -> anyhow::Result<()> {
+#[derive(Clone)]
+struct VerifyPolicy {
+    full: bool,
+    slot: Arc<tokio::sync::Mutex<()>>,
+}
+
+pub async fn run_server(
+    service: DSFService,
+    host: IpAddr,
+    port: u16,
+    allow_full_verify: bool,
+) -> anyhow::Result<()> {
     let shared_service = Arc::new(service);
 
     let app = Router::new()
@@ -55,6 +66,10 @@ pub async fn run_server(service: DSFService, host: IpAddr, port: u16) -> anyhow:
         .route("/api/referrers", get(check_referenced_handler))
         // 静态资源路由
         .nest_service("/assets", get(static_handler))
+        .layer(axum::Extension(VerifyPolicy {
+            full: allow_full_verify,
+            slot: Arc::new(tokio::sync::Mutex::new(())),
+        }))
         .with_state(shared_service);
 
     let addr = SocketAddr::new(host, port);
@@ -118,6 +133,7 @@ async fn workspace_ui_handler(
 
 /// Direct dependencies are already present in the metadata, including missing IDs.
 async fn detailed_panel_ui_handler(
+    axum::Extension(policy): axum::Extension<VerifyPolicy>,
     Query(query): Query<IdQuery>,
     State(service): State<Arc<DSFService>>,
 ) -> impl IntoResponse {
@@ -133,6 +149,7 @@ async fn detailed_panel_ui_handler(
                 .await
                 .unwrap_or(Err("Could not load the description."));
                 DetailedPanelView {
+                    allow_full_verify: policy.full,
                     detail,
                     description,
                 }
@@ -316,6 +333,7 @@ struct VerifyQuery {
 }
 
 async fn verify_handler(
+    axum::Extension(policy): axum::Extension<VerifyPolicy>,
     Query(query): Query<VerifyQuery>,
     State(service): State<Arc<DSFService>>,
     headers: axum::http::HeaderMap,
@@ -327,7 +345,18 @@ async fn verify_handler(
         return StatusCode::FORBIDDEN.into_response();
     }
     let mode = query.mode.unwrap_or(dsf_core::merkle::VerifyMode::Quick);
+    if mode == dsf_core::merkle::VerifyMode::Full && !policy.full {
+        return (StatusCode::FORBIDDEN, Json(serde_json::json!({"error":"Full verification is disabled. Start dsf serve with --allow-full-verify."}))).into_response();
+    }
+    let Ok(permit) = policy.slot.try_lock_owned() else {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({"error":"Verification already in progress"})),
+        )
+            .into_response();
+    };
     match tokio::task::spawn_blocking(move || {
+        let _permit = permit;
         service.verify_deep_with(
             &query.id,
             true,
@@ -350,5 +379,98 @@ async fn verify_handler(
             log::error!("Verification task failed: {e}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsf_core::{
+        backend::{SqliteConfig, StackedBackend, StackedBackendConfig},
+        merkle::VerifyMode,
+        service::RegisterOptions,
+    };
+
+    #[tokio::test]
+    async fn verification_policy_controls_modes_and_rejects_overlapping_requests() {
+        let root = tempfile::tempdir().unwrap();
+        let cfg = SqliteConfig::new(root.path().join("registry.db"));
+        let service = Arc::new(DSFService::new(
+            StackedBackend::new(StackedBackendConfig::new(cfg, vec![])).unwrap(),
+        ));
+        let path = root.path().join("sample");
+        std::fs::write(&path, "abc").unwrap();
+        service
+            .register(
+                RegisterOptions {
+                    name: "data".into(),
+                    tag: "v1".into(),
+                    path,
+                    script_path: root.path().into(),
+                    ..Default::default()
+                },
+                None,
+            )
+            .unwrap();
+
+        let policy = VerifyPolicy {
+            full: false,
+            slot: Arc::new(tokio::sync::Mutex::new(())),
+        };
+        let verify = |policy: &VerifyPolicy, mode| {
+            verify_handler(
+                axum::Extension(policy.clone()),
+                Query(VerifyQuery {
+                    id: "data@v1".into(),
+                    mode,
+                }),
+                State(service.clone()),
+                Default::default(),
+            )
+        };
+        let last_mode = || {
+            service
+                .query_meta("data@v1", None)
+                .unwrap()
+                .remove(0)
+                .1
+                .last_verify_mode
+        };
+        let full = Some(VerifyMode::Full);
+        let quick = Some(VerifyMode::Quick);
+        assert_eq!(
+            verify(&policy, full).await.into_response().status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(last_mode(), None);
+        assert_eq!(
+            verify(&policy, None).await.into_response().status(),
+            StatusCode::OK
+        );
+        assert_eq!(last_mode().as_deref(), Some("quick"));
+
+        let enabled = VerifyPolicy {
+            full: true,
+            ..policy
+        };
+        // Simulate a worker already holding this server's slot, without timing a file read.
+        let active = enabled.slot.lock().await;
+        for mode in [quick, full] {
+            assert_eq!(
+                verify(&enabled, mode).await.into_response().status(),
+                StatusCode::CONFLICT
+            );
+        }
+        drop(active);
+        assert_eq!(
+            verify(&enabled, full).await.into_response().status(),
+            StatusCode::OK
+        );
+        assert_eq!(last_mode().as_deref(), Some("full"));
+        assert_eq!(
+            verify(&enabled, quick).await.into_response().status(),
+            StatusCode::OK
+        );
+        assert_eq!(last_mode().as_deref(), Some("quick"));
     }
 }

@@ -5,9 +5,9 @@
 !!! warning "从旧版本升级"
     安装器会初始化注册中心。已有登记时，请在运行安装器或创建 `DSFService` **之前**阅读[升级与备份](upgrade.md)。
 
-## 开发版的安装方式
+## 可选方式 · 从源码构建
 
-本页下方的 v0.3.0 发布包可运行基础教程。若要试用 SHA-256，先完成[升级前备份](upgrade.md)，在开发版源码根目录用 Rust 工具链及 Python 虚拟环境构建。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
+使用预编译包可直接跳至第 1 节。若要从源码构建，请在 [v0.3.1 源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.1)根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
 
 ```bash
 python3 -m venv .venv
@@ -24,7 +24,7 @@ python -c 'from pydsf import FileRow; print(hasattr(FileRow, "sha256"))'
 
 ## 1. 安装 CLI 与 Python 包
 
-预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.3.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0) 下载安装脚本和 `SHA256SUMS`，在同一目录用普通用户执行。
+预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.3.1 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1) 下载安装脚本和 `SHA256SUMS`，在同一目录用普通用户执行。
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -37,7 +37,7 @@ dsf --version
 
 ```text
 dsf_installer_manylinux_2_28_x86_64.sh: OK
-dsf 0.3.0
+dsf 0.3.1
 ```
 
 安装器已运行 `dsf init`。若管理员已经安装 CLI，普通用户先运行一次 `dsf init`，并把下一段的 `wheel_dir` 改为 `/var/lib/dataspringflow/py`。在受限环境中需先取得读者权限。
@@ -46,11 +46,11 @@ dsf 0.3.0
 python3 -m venv .venv
 source .venv/bin/activate
 wheel_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py"
-python -m pip install --no-index "$wheel_dir"/dataspringflow-0.3.0-*.whl
+python -m pip install --no-index "$wheel_dir"/dataspringflow-0.3.1-*.whl
 python -c 'from importlib.metadata import version; print(version("dataspringflow"))'
 ```
 
-最后一行应输出 `0.3.0`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
+最后一行应输出 `0.3.1`。若系统中有多个解释器，用 `python -m pip` 保证安装与运行使用同一个环境。发行包名是 `dataspringflow`，Python 的导入名是 `pydsf`。
 
 ## 2. 登记一个最小目录
 
@@ -108,6 +108,6 @@ dsf query manual_demo@v1 --level meta-only
 dsf serve --host 127.0.0.1 --port 8080
 ```
 
-在浏览器打开 `http://127.0.0.1:8080`，选择 `manual_demo@v1`。按 Ctrl+C 停止服务。若要撤销本次练习，可运行 `dsf delete manual_demo@v1`，检查提示中的路径再确认。数据文件和说明文件会保留。
+在浏览器打开 `http://127.0.0.1:8080`，选择 `manual_demo@v1`。按 Ctrl+C 停止服务。若要撤销本次练习，可运行 `dsf delete manual_demo@v1`，检查提示中的路径再确认。数据文件会保留。注册中心内未经修改的自动说明模板会一并删除，编辑过的说明和外部文件会保留。
 
 接下来可以[登记派生版本](registry.md)，或用[三个隔离实验](examples/index.md)练习排查变更。

@@ -31,8 +31,38 @@ pub struct Cli {
     /// Maximum parallel file readers (overrides hash.max_parallel_files)
     #[arg(long, global = true)]
     pub jobs: Option<std::num::NonZeroUsize>,
+    /// Retries per transient file read error (default 3)
+    #[arg(long, global = true)]
+    pub retries: Option<u8>,
     #[command(subcommand)]
     pub command: Commands,
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
+pub enum RelocateCheck {
+    Quick,
+    Full,
+}
+
+#[derive(clap::Args, Debug)]
+pub struct QueryArgs {
+    /// Dataset ID in format: name@tag
+    id: String,
+    /// Verification Level
+    #[arg(short, long, value_enum)]
+    level: Option<VerifyLevel>,
+    /// Show differences on verification failure
+    #[arg(long, default_value_t = false)]
+    show_diff: bool,
+    /// Reuse hashes for unchanged size and mtime (not a full read)
+    #[arg(long)]
+    quick: bool,
+    /// Machine-readable output including all requested differences
+    #[arg(long)]
+    json: bool,
+    /// Query specifically against the global registry instead of private
+    #[arg(long, default_value_t = false)]
+    global: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -68,27 +98,29 @@ pub enum Commands {
         group: Option<String>,
     },
 
-    /// Query metadata or verify the registered contents (full by default)
-    #[command(alias = "verify")]
-    Query {
-        /// Dataset ID in format: name@tag
-        id: String,
-        /// Verification Level
-        #[arg(short, long, value_enum, default_value_t = VerifyLevel::SelfOnly)]
-        level: VerifyLevel,
-        /// Show differences on verification failure
-        #[arg(long, default_value_t = false)]
-        show_diff: bool,
-        /// Reuse hashes for unchanged size and mtime (not a full read)
+    /// List private (or --global) registrations without scanning data
+    List {
         #[arg(long)]
-        quick: bool,
-        /// Machine-readable output including all requested differences
+        global: bool,
+        #[arg(long)]
+        prefix: Option<String>,
         #[arg(long)]
         json: bool,
-        /// Query specifically against the global registry instead of private
-        #[arg(long, default_value_t = false)]
+    },
+    /// Change a registration's location after comparing the new manifest
+    Relocate {
+        id: String,
+        #[arg(long)]
+        path: PathBuf,
+        #[arg(long, value_enum, default_value_t=RelocateCheck::Quick)]
+        check: RelocateCheck,
+        #[arg(long)]
         global: bool,
     },
+    /// Show saved metadata by default. Select a verification level explicitly to read files
+    Query(QueryArgs),
+    /// Verify the registered contents (full by default)
+    Verify(QueryArgs),
 
     /// Move private registrations to the local global registry without reading file contents
     Promote {
@@ -114,14 +146,17 @@ pub enum Commands {
 
     /// Register new dataset
     Register {
+        /// Read one dataset object per JSONL line, skipping existing IDs unless --overwrite
         #[arg(long)]
-        name: String,
-        #[arg(long)]
-        tag: String,
-        #[arg(long)]
-        path: PathBuf,
-        #[arg(long)]
-        script_path: PathBuf,
+        from: Option<PathBuf>,
+        #[arg(long, required_unless_present = "from", conflicts_with = "from")]
+        name: Option<String>,
+        #[arg(long, required_unless_present = "from", conflicts_with = "from")]
+        tag: Option<String>,
+        #[arg(long, required_unless_present = "from", conflicts_with = "from")]
+        path: Option<PathBuf>,
+        #[arg(long, required_unless_present = "from", conflicts_with = "from")]
+        script_path: Option<PathBuf>,
         #[arg(long)]
         owner_nickname: Option<String>,
         #[arg(long)]
@@ -137,9 +172,9 @@ pub enum Commands {
         /// Compute SHA-256 for regular files in the same read as BLAKE3, also on updates
         #[arg(long)]
         sha256: bool,
-        /// Dependency verification: none, recorded, quick, full
-        #[arg(long, default_value = "full")]
-        deps_check: DepsCheck,
+        /// Dependency verification: none, recorded (default), quick, full
+        #[arg(long)]
+        deps_check: Option<DepsCheck>,
         #[arg(long)]
         script_commit: Option<String>,
         /// Additional key=value metadata (repeatable)
@@ -172,7 +207,7 @@ pub enum Commands {
         #[arg(long)]
         global: bool,
     },
-    /// Apply JSONL rows containing path and extra, in one transaction
+    /// Replace each file’s entire extra object using JSONL rows (one transaction)
     SetFileExtra {
         id: String,
         #[arg(long)]
@@ -222,8 +257,11 @@ pub enum Commands {
     /// Start the DataSpringFlow Web UI server
     Serve {
         /// Host address to bind
-        #[arg(long, default_value = "0.0.0.0")]
+        #[arg(long, default_value = "127.0.0.1")]
         host: IpAddr,
+        /// Permit full lineage verification in addition to Quick
+        #[arg(long)]
+        allow_full_verify: bool,
 
         /// Port to listen on
         #[arg(short, long, default_value_t = 8080)]
@@ -246,6 +284,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         } else {
             VerifyMode::Full
         },
+        retries: cli.retries,
         jobs: cli.jobs.map(|j| j.get()),
         progress: Some(&progress as &dsf_core::merkle::Progress<'_>),
     };
@@ -263,6 +302,15 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             let db = SqliteBackend::new(config.backend.private_sqlite_cfg)?;
             use dsf_core::backend::DatasetBackend;
             for m in db.list_all_metadata()? {
+                for path in [&m.path, &m.script_path, &m.description_path] {
+                    if !path.is_absolute() {
+                        eprintln!(
+                            "Warning: legacy relative path for {}: {} (unchanged)",
+                            m.id(),
+                            path.display()
+                        );
+                    }
+                }
                 if validate_dataset_id(&m.id()).is_err() {
                     eprintln!("Warning: invalid legacy ID {:?} (unchanged)", m.id());
                 }
@@ -275,14 +323,69 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             Ok(())
         }
         Commands::ShowConfig => handle_show_config(),
-        Commands::Query {
-            id,
-            level,
-            show_diff,
-            quick,
-            json,
+        Commands::Query(args) => {
+            let level = args.level.unwrap_or(if args.quick || args.show_diff {
+                VerifyLevel::SelfOnly
+            } else {
+                VerifyLevel::MetaOnly
+            });
+            handle_query(
+                &args.id,
+                level,
+                args.show_diff,
+                args.global,
+                args.json,
+                options(args.quick),
+            )
+        }
+        Commands::Verify(args) => handle_query(
+            &args.id,
+            args.level.unwrap_or(VerifyLevel::SelfOnly),
+            args.show_diff,
+            args.global,
+            args.json,
+            options(args.quick),
+        ),
+        Commands::List {
             global,
-        } => handle_query(&id, level, show_diff, global, json, options(quick)),
+            prefix,
+            json,
+        } => {
+            let rows =
+                service()?.list_registry(get_target_addr(global).as_ref(), prefix.as_deref())?;
+            if json {
+                println!("{}", serde_json::to_string(&rows)?);
+            } else {
+                println!("ID\tPATH\tFILES\tBYTES\tVERIFIED_AT\tSTATUS");
+                for m in rows {
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}\t{}",
+                        m.id,
+                        m.path.display(),
+                        m.file_count.map_or("-".into(), |n| n.to_string()),
+                        m.total_bytes.map_or("-".into(), |n| n.to_string()),
+                        m.last_verified_at.map_or("-".into(), |n| n.to_string()),
+                        m.last_verify_status.as_deref().unwrap_or("unverified")
+                    );
+                }
+            }
+            Ok(())
+        }
+        Commands::Relocate {
+            id,
+            path,
+            check,
+            global,
+        } => {
+            service()?.relocate(
+                &id,
+                &path,
+                get_target_addr(global).as_ref(),
+                options(matches!(check, RelocateCheck::Quick)),
+            )?;
+            println!("Relocated {id} to {}", std::path::absolute(path)?.display());
+            Ok(())
+        }
         Commands::Grant { username, role } => permissions::grant(username, role),
         Commands::RevokeAudit { group } => permissions::revoke(group),
         Commands::Promote {
@@ -311,6 +414,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             report::promotions(&results, json)
         }
         Commands::Register {
+            from,
             name,
             tag,
             path,
@@ -327,18 +431,41 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             extra_file,
             global,
         } => {
+            if let Some(manifest) = from {
+                if owner_nickname.is_some()
+                    || description_path.is_some()
+                    || !dependencies.is_empty()
+                    || script_commit.is_some()
+                    || !extra.is_empty()
+                    || extra_file.is_some()
+                    || force_heal
+                {
+                    bail!(
+                        "With --from, specify dataset metadata and dependencies in each JSONL object"
+                    );
+                }
+                return crate::batch::register(
+                    &service()?,
+                    &manifest,
+                    get_target_addr(global).as_ref(),
+                    options(false),
+                    overwrite,
+                    sha256,
+                    deps_check,
+                );
+            }
             let opts = RegisterOptions {
-                name,
-                tag,
-                path,
-                script_path,
+                name: name.context("missing name")?,
+                tag: tag.context("missing tag")?,
+                path: path.context("missing path")?,
+                script_path: script_path.context("missing script path")?,
                 owner_nickname,
                 description_path,
                 dependencies,
                 force_heal,
                 overwrite,
                 sha256,
-                deps_check,
+                deps_check: deps_check.unwrap_or(DepsCheck::Recorded),
                 script_commit,
                 extra: report::extras(extra, extra_file)?,
             };
@@ -445,8 +572,12 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             global,
         } => handle_delete(&id, force, yes, global),
 
-        Commands::Serve { host, port } => {
-            handle_serve(host, port, cli.jobs.map(|n| n.get())).await?;
+        Commands::Serve {
+            host,
+            port,
+            allow_full_verify,
+        } => {
+            handle_serve(host, port, allow_full_verify, cli.jobs.map(|n| n.get())).await?;
             Ok(())
         }
     }
@@ -557,8 +688,26 @@ fn handle_query(
         report::verification(id, &res);
         report::metadata(&service.query_meta(id, target.as_ref())?.remove(0).1);
     }
-    Ok(())
+    use dsf_core::core::DataSetStatus::*;
+    let code = match res.status {
+        Healthy => return Ok(()),
+        Broken => 2,
+        BrokenDeps => 3,
+        Busy(_) => 4,
+        Unverified => 1,
+    };
+    Err(VerificationExit(code).into())
 }
+
+#[derive(Debug)]
+pub struct VerificationExit(pub u8);
+impl std::fmt::Display for VerificationExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "verification failed ({})", self.0)
+    }
+}
+impl std::error::Error for VerificationExit {}
+
 fn handle_delete(id: &str, force: bool, yes: bool, global: bool) -> Result<()> {
     let service = DSFService::new(build_backend_auto()?);
     let target = get_target_addr(global);
@@ -590,7 +739,12 @@ fn handle_delete(id: &str, force: bool, yes: bool, global: bool) -> Result<()> {
     Ok(())
 }
 
-async fn handle_serve(host: IpAddr, port: u16, jobs: Option<usize>) -> anyhow::Result<()> {
+async fn handle_serve(
+    host: IpAddr,
+    port: u16,
+    allow_full_verify: bool,
+    jobs: Option<usize>,
+) -> anyhow::Result<()> {
     let mut backend = build_backend_auto()?;
     if let Some(n) = jobs {
         backend.jobs = n;
@@ -598,7 +752,12 @@ async fn handle_serve(host: IpAddr, port: u16, jobs: Option<usize>) -> anyhow::R
     let service = DSFService::new(backend);
 
     // 调用之前定义的 run_server
-    run_server(service, host, port).await?;
+    if !host.is_loopback() {
+        eprintln!(
+            "Warning: {host} exposes an unauthenticated registry. Restrict access with a firewall or authenticated proxy."
+        );
+    }
+    run_server(service, host, port, allow_full_verify).await?;
 
     Ok(())
 }
@@ -612,15 +771,15 @@ mod tests {
     fn parse_query_default_level() {
         let cli = Cli::parse_from(["dsf", "query", "mnist@v1"]);
         match cli.command {
-            Commands::Query {
+            Commands::Query(QueryArgs {
                 id,
                 level,
                 show_diff,
                 global,
                 ..
-            } => {
+            }) => {
                 assert_eq!(id, "mnist@v1");
-                assert_eq!(level, VerifyLevel::SelfOnly);
+                assert!(level.is_none());
                 assert!(!show_diff);
                 assert!(!global);
             }

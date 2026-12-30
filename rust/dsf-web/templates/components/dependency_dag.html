@@ -1,6 +1,6 @@
 <form id="verify-form">
     <label>Verify lineage
-        <select name="mode"><option value="quick">Quick</option><option value="full">Full</option></select>
+        <select name="mode"><option value="quick">Quick</option>{% if allow_full_verify %}<option value="full">Full</option>{% endif %}</select>
     </label>
     <button type="submit">Verify</button>
 </form>

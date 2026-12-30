@@ -192,7 +192,7 @@ pub fn export(
     let header = json!({"dataset_id":meta.id(),"root_hash":meta.hash,"merkle_version":meta.merkle_version,"exported_at":jiff::Timestamp::now().to_string()});
     let files = files
         .into_iter()
-        .filter(|r| r.entry_type == EntryType::File)
+        .filter(|r| r.is_payload())
         .collect::<Vec<_>>();
     let keys: BTreeSet<_> = files.iter().flat_map(|r| r.extra.keys()).collect();
     match format {
@@ -212,12 +212,17 @@ pub fn export(
     for row in &files {
         let time = jiff::Timestamp::from_nanosecond(i128::from(row.mtime_ns))?.to_string();
         let path = display_path(&row.rel_path);
+        let kind = if row.entry_type == EntryType::Symlink {
+            "symlink"
+        } else {
+            "file"
+        };
         let hash = hashres_to_hex(row.content_hash);
         let sha256 = row.sha256.map(hashres_to_hex);
         match format {
             Format::Csv => csv(
                 &mut out,
-                [path, "file".into(), row.size.to_string(), time, hash]
+                [path, kind.into(), row.size.to_string(), time, hash]
                     .into_iter()
                     .chain(meta.sha256_enabled.then(|| sha256.unwrap_or_default()))
                     .chain(keys.iter().map(|k| match row.extra.get(*k) {
@@ -227,7 +232,7 @@ pub fn export(
                     })),
             )?,
             Format::Jsonl => {
-                let mut item = json!({"path":path,"type":"file","size":row.size,"mtime":time,"content_hash":hash});
+                let mut item = json!({"path":path,"type":kind,"size":row.size,"mtime":time,"content_hash":hash});
                 if meta.sha256_enabled {
                     item["sha256"] = json!(sha256);
                 }

@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">开发版　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">v0.3.1　/　PYTHON 3.9+　/　LINUX</p>
 
 # DataSpringFlow 用户手册
 
@@ -15,7 +15,7 @@ hide:
 [元数据 Schema](schema.md){ .md-button }
 
 !!! warning "旧版用户请先备份"
-    [逐文件 SHA-256](manifests.md#sha256) 需要开发版。首次打开可写库会自动迁移到 Schema v7，v0.3.0 无法打开升级后的库。请先读[升级指南](upgrade.md)。
+    v0.3.1 支持[逐文件 SHA-256](manifests.md#sha256) 和[批量登记](cli.md#batch)。首次打开可写库会自动迁移到 Schema v8，v0.3.0 无法打开升级后的库。请先读[升级指南](upgrade.md)。
 
 ## 从一次校验读懂结果
 
@@ -40,4 +40,4 @@ hide:
 | 什么人能读全局登记，管理员能看到我的私有库吗？ | [权限矩阵与 ACL 配置](permissions.md) |
 | 如何在脚本、终端和浏览器中使用？ | [Python API 索引](api.md) · [CLI 与工作台](cli.md) |
 
-[下载 v0.3.0](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.0) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)
+[下载 v0.3.1](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.1) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)

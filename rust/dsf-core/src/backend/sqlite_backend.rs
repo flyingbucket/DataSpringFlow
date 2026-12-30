@@ -22,8 +22,6 @@ pub struct SqliteConfig {
     pub wal: bool,
     #[serde(default = "default_synchronous")]
     pub synchronous: String, // "NORMAL" | "FULL"
-    #[serde(default = "default_foreign_keys")]
-    pub foreign_keys: bool,
 }
 
 fn default_pool_size() -> u32 {
@@ -38,9 +36,6 @@ fn default_wal() -> bool {
 fn default_synchronous() -> String {
     "NORMAL".to_string()
 }
-fn default_foreign_keys() -> bool {
-    true
-}
 
 impl SqliteConfig {
     // 初始化时强制要求传入必填字段
@@ -51,7 +46,6 @@ impl SqliteConfig {
             busy_timeout_ms: default_busy_timeout_ms(),
             wal: default_wal(),
             synchronous: default_synchronous(),
-            foreign_keys: default_foreign_keys(),
         }
     }
 
@@ -74,7 +68,6 @@ impl SqliteConfig {
             busy_timeout_ms: self.busy_timeout_ms,
             wal: self.wal,
             synchronous: self.synchronous,
-            foreign_keys: self.foreign_keys,
         }
     }
 }
@@ -217,6 +210,7 @@ fn read_meta(r: &rusqlite::Row<'_>) -> BackendResult<MetaData> {
         total_bytes: r.get("total_bytes")?,
         created_at: r.get("created_at")?,
         updated_at: r.get("updated_at")?,
+        content_updated_at: r.get("content_updated_at")?,
         script_hash: r.get("script_hash")?,
         script_commit: r.get("script_commit")?,
         extra: serde_json::from_str(&r.get::<_, String>("extra_json")?)?,
@@ -233,7 +227,7 @@ fn read_registration(c: &Connection, id: &str) -> BackendResult<MetaData> {
     read_meta(rows.next()?.ok_or_else(|| missing(id))?)
 }
 fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
-    let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256 FROM files WHERE dataset_id=? ORDER BY rel_path")?;
+    let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir FROM files WHERE dataset_id=? ORDER BY rel_path")?;
     let mut rows = stmt.query([id])?;
     let mut files = Vec::new();
     while let Some(r) = rows.next()? {
@@ -254,6 +248,7 @@ fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
             mtime_ns: r.get(3)?,
             content_hash: r.get(4)?,
             sha256: r.get(6)?,
+            link_dir: r.get(7)?,
             extra: r
                 .get::<_, Option<String>>(5)?
                 .map(|s| serde_json::from_str(&s))
@@ -326,6 +321,9 @@ impl SqliteBackend {
         let id = m.id();
         let mut conn = self.writable()?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut extra = &m.extra;
+        let mut updated_at = m.updated_at;
+        let current;
         // Recheck after hashing while holding the writer lock. Never clear a concurrent fence.
         if let Some((_, mode)) = files {
             let old = tx
@@ -348,12 +346,12 @@ impl SqliteBackend {
                 if let WriteMode::Update(expected) = mode {
                     let mut stmt = tx.prepare(&format!("{SELECT} WHERE d.id=?"))?;
                     let mut rows = stmt.query([&id])?;
-                    let current = read_meta(rows.next()?.ok_or_else(|| missing(&id))?)?;
+                    current = read_meta(rows.next()?.ok_or_else(|| missing(&id))?)?;
                     if current.hash != expected.hash
                         || current.sha256_enabled != expected.sha256_enabled
                         || current.path != expected.path
-                        || current.updated_at != expected.updated_at
-                        || current.extra != expected.extra
+                        || current.content_updated_at != expected.content_updated_at
+                        || current.merkle_version != expected.merkle_version
                         || current.dependencies != expected.dependencies
                         || current.script_path != expected.script_path
                         || current.description_path != expected.description_path
@@ -363,6 +361,8 @@ impl SqliteBackend {
                     {
                         return Err(BackendError::Changed { id });
                     }
+                    extra = &current.extra;
+                    updated_at = updated_at.max(current.updated_at);
                 }
                 if matches!(mode, WriteMode::Create) {
                     return Err(BackendError::AlreadyExists { id });
@@ -371,14 +371,14 @@ impl SqliteBackend {
                 return Err(missing(&id));
             }
         }
-        tx.execute("INSERT INTO datasets(id,name,tag,hash,path,description_path,script_path,owner,merkle_version,file_count,total_bytes,created_at,updated_at,script_hash,script_commit,extra_json,last_verified_at,last_verify_status,last_verify_mode,busy_status,busy_owner,busy_since,sha256_enabled)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        tx.execute("INSERT INTO datasets(id,name,tag,hash,path,description_path,script_path,owner,merkle_version,file_count,total_bytes,created_at,updated_at,script_hash,script_commit,extra_json,last_verified_at,last_verify_status,last_verify_mode,busy_status,busy_owner,busy_since,sha256_enabled,content_updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET hash=excluded.hash,path=excluded.path,description_path=excluded.description_path,
         script_path=excluded.script_path,owner=excluded.owner,merkle_version=excluded.merkle_version,file_count=excluded.file_count,
         total_bytes=excluded.total_bytes,updated_at=excluded.updated_at,script_hash=excluded.script_hash,script_commit=excluded.script_commit,
-        sha256_enabled=excluded.sha256_enabled,extra_json=excluded.extra_json,last_verified_at=excluded.last_verified_at,last_verify_status=excluded.last_verify_status,last_verify_mode=excluded.last_verify_mode",
-        params![id,m.name,m.tag,m.hash,path_text(&m.path)?,path_text(&m.description_path)?,path_text(&m.script_path)?,m.owner,m.merkle_version,m.file_count,m.total_bytes,m.created_at,m.updated_at,m.script_hash,m.script_commit,serde_json::to_string(&m.extra)?,m.last_verified_at,m.last_verify_status,m.last_verify_mode,
-        (m.busy_status!=DataSetBusyStatus::Free).then(||m.busy_status.as_str()),m.busy_owner,m.busy_since,m.sha256_enabled])?;
+        content_updated_at=excluded.content_updated_at,sha256_enabled=excluded.sha256_enabled,extra_json=excluded.extra_json,last_verified_at=excluded.last_verified_at,last_verify_status=excluded.last_verify_status,last_verify_mode=excluded.last_verify_mode",
+        params![id,m.name,m.tag,m.hash,path_text(&m.path)?,path_text(&m.description_path)?,path_text(&m.script_path)?,m.owner,m.merkle_version,m.file_count,m.total_bytes,m.created_at,updated_at,m.script_hash,m.script_commit,serde_json::to_string(extra)?,m.last_verified_at,m.last_verify_status,m.last_verify_mode,
+        (m.busy_status!=DataSetBusyStatus::Free).then(||m.busy_status.as_str()),m.busy_owner,m.busy_since,m.sha256_enabled,m.content_updated_at])?;
         tx.execute("DELETE FROM dataset_deps WHERE child_id=?", [&id])?;
         for dep in &m.dependencies {
             tx.execute(
@@ -387,6 +387,7 @@ impl SqliteBackend {
             )?;
         }
         if let Some((rows, mode)) = files {
+            tx.execute("DELETE FROM hash_checkpoints WHERE dataset_id=?", [&id])?;
             // Preserve annotations written while an update was hashing, even
             // if both commits fall within the same Unix timestamp second.
             let mut annotations = std::collections::HashMap::new();
@@ -401,7 +402,7 @@ impl SqliteBackend {
                 }
             }
             tx.execute("DELETE FROM files WHERE dataset_id=?", [&id])?;
-            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256) VALUES (?,?,?,?,?,?,?,?)")?;
+            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir) VALUES (?,?,?,?,?,?,?,?,?)")?;
             for row in rows {
                 let extra = if matches!(mode, WriteMode::Update(_)) {
                     annotations
@@ -421,7 +422,8 @@ impl SqliteBackend {
                     row.mtime_ns,
                     row.content_hash.as_slice(),
                     extra,
-                    row.sha256.as_ref().map(|hash| hash.as_slice())
+                    row.sha256.as_ref().map(|hash| hash.as_slice()),
+                    row.link_dir
                 ])?;
             }
         }
@@ -542,11 +544,42 @@ impl DatasetBackend for SqliteBackend {
             m.id(),
         )
     }
+    fn relocate(
+        &self,
+        before: &MetaData,
+        path: &Path,
+        rows: Option<&[FileRow]>,
+    ) -> BackendResult<()> {
+        let mut conn = self.writable()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let id = before.id();
+        unchanged(tx.execute("UPDATE datasets SET path=?,content_updated_at=?,updated_at=max(coalesce(updated_at,0),?)
+            WHERE id=? AND path=? AND hash=? AND merkle_version=? AND content_updated_at IS ?
+            AND coalesce(busy_status,'free')='free'",
+            params![path_text(path)?,crate::utils::content_stamp(),crate::utils::now(),id,path_text(&before.path)?,before.hash,before.merkle_version,before.content_updated_at])?,id.clone())?;
+        if let Some(rows) = rows {
+            let mut stmt =
+                tx.prepare("UPDATE files SET mtime_ns=? WHERE dataset_id=? AND rel_path=?")?;
+            for row in rows {
+                if stmt.execute(params![
+                    row.mtime_ns,
+                    id,
+                    row.rel_path.as_os_str().as_bytes()
+                ])? != 1
+                {
+                    return Err(BackendError::Changed { id });
+                }
+            }
+        }
+        tx.execute("DELETE FROM hash_checkpoints WHERE dataset_id=?", [&id])?;
+        tx.commit()?;
+        Ok(())
+    }
     fn record_verify(&self, m: &MetaData, status: &str, mode: &str, at: i64) -> BackendResult<()> {
         unchanged(
             self.writable()?.execute(
                 "UPDATE datasets SET last_verified_at=?,last_verify_status=?,last_verify_mode=?
-             WHERE id=? AND hash=? AND path=? AND merkle_version=? AND updated_at IS ?
+             WHERE id=? AND hash=? AND path=? AND merkle_version=? AND content_updated_at IS ?
              AND coalesce(busy_status,'free') IN ('free','reading')",
                 params![
                     at,
@@ -556,7 +589,7 @@ impl DatasetBackend for SqliteBackend {
                     m.hash,
                     path_text(&m.path)?,
                     m.merkle_version,
-                    m.updated_at
+                    m.content_updated_at
                 ],
             )?,
             m.id(),

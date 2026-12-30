@@ -53,6 +53,19 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
     // v7: existing files have no measured SHA-256. Never infer it from user annotations.
     "ALTER TABLE datasets ADD COLUMN sha256_enabled INTEGER NOT NULL DEFAULT 0 CHECK(sha256_enabled IN (0,1));
     ALTER TABLE files ADD COLUMN sha256 BLOB CHECK(sha256 IS NULL OR (entry_type=0 AND typeof(sha256)='blob' AND length(sha256)=32));",
+    // v8: annotation writes do not invalidate an in-flight content operation.
+    "ALTER TABLE datasets ADD COLUMN content_updated_at INTEGER;
+     UPDATE datasets SET content_updated_at=updated_at*1000000000;
+     ALTER TABLE files ADD COLUMN link_dir INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE hash_checkpoints(
+        dataset_id TEXT NOT NULL, root BLOB NOT NULL, rel_path BLOB NOT NULL,
+        size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER NOT NULL,
+        content_hash BLOB NOT NULL CHECK(length(content_hash)=32), sha256 BLOB CHECK(length(sha256)=32),
+        PRIMARY KEY(dataset_id,root,rel_path)
+     ) WITHOUT ROWID;
+     CREATE TRIGGER clear_checkpoints AFTER DELETE ON datasets BEGIN
+       DELETE FROM hash_checkpoints WHERE dataset_id=OLD.id;
+     END;",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {
@@ -84,6 +97,24 @@ pub fn migrate(c: &mut Connection, readonly: bool) -> BackendResult<usize> {
             }
         }
         tx.execute_batch(sql)?;
+        if i + 1 == 8 {
+            // A directory link has descendants or the empty directory digest.
+            // Use the indexed raw-byte prefix range without touching the data.
+            tx.execute(
+                "UPDATE files AS f SET link_dir=1 WHERE entry_type=2 AND size=0 AND
+                 (content_hash=? OR EXISTS (SELECT 1 FROM files AS child
+                   WHERE child.dataset_id=f.dataset_id
+                     AND child.rel_path>=CAST(f.rel_path||x'2f' AS BLOB)
+                     AND child.rel_path<CAST(f.rel_path||x'30' AS BLOB)))",
+                [blake3::hash(b"dsf-merkle-v2\0").as_bytes().as_slice()],
+            )?;
+            tx.execute_batch(
+                "UPDATE datasets SET (file_count,total_bytes)=(
+                    SELECT count(*),coalesce(sum(size),0) FROM files
+                    WHERE dataset_id=datasets.id AND entry_type!=1 AND link_dir=0)
+                 WHERE id IN (SELECT dataset_id FROM files WHERE entry_type=2);",
+            )?;
+        }
         tx.pragma_update(None, "user_version", (i + 1) as u32)?;
     }
     tx.commit()?;

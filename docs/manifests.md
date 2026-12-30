@@ -4,8 +4,8 @@
 
 ## 登记时同步计算 SHA-256 { #sha256 }
 
-!!! warning "开发版功能"
-    v0.3.0 发布包不含这个选项。请使用[同一源码版本构建的 CLI 与 Python 包](start.md)。首次打开现有库前请[备份并安排升级](upgrade.md)。
+!!! note "从 v0.3.1 开始支持"
+    v0.3.0 发布包不含这个选项。请使用[同版本的 CLI 与 Python 包](start.md)。首次打开现有库前请[备份并安排升级](upgrade.md)。
 
 供应商通常按文件发布校验值。登记时加 `--sha256`，DSF 就会将每个普通文件的同一块数据同时交给 BLAKE3 和 SHA-256，增加计算量，无需为第二种算法再读文件。以下命令接着[快速开始](start.md)的目录执行，使用新标签。
 
@@ -81,7 +81,7 @@ dsf export raw@v1 --format csv -o files.csv
 dsf export raw@v1 --format jsonl -o files.jsonl
 ```
 
-- 两种格式都只导出普通文件，数据行数对应 `file_count`。目录和链接条目可从 `list_files` 读取。
+- 两种格式都导出普通文件和指向文件的符号链接，类型分别为 `file` 与 `symlink`，数据行数对应 `file_count`。目录和指向目录的链接不会单独导出，可从 `list_files` 读取。空目录也参与 Merkle 根计算，单凭导出清单无法重建根哈希。
 - CSV 第一行是 `# ` 加 JSON 元信息，第二行是列名。JSONL 第一行是含 `_meta` 的对象。元信息包含 `dataset_id`、`root_hash`、`merkle_version` 和 `exported_at`。
 - 数据行包含 `path`、`type`、`size`、`mtime`、`content_hash` 和展开的 `extra.*`。修改时间为 UTC ISO 8601 格式。JSONL 保留扩展值的 JSON 类型，更适合程序处理。
 
@@ -117,7 +117,7 @@ CSV 中的 `'1'` 是字符串，JSONL 中的 `1` 是整数。这里的时间取�
 
 ## 怎么判定整理成功
 
-`dsf compare A B --json` 比较两边的普通文件内容集合。若 `only_a` 或 `only_b` 非空，CLI 仍会输出报告并以非零状态退出。脚本还应区分可解析的差异报告与命令执行错误。Python 的 `svc.compare(a, b)` 正常返回字典。
+`dsf compare A B --json` 比较两边的文件内容集合，包含指向文件的符号链接。若 `only_a` 或 `only_b` 非空，CLI 仍会输出报告并以非零状态退出。脚本还应区分可解析的差异报告与命令执行错误。Python 的 `svc.compare(a, b)` 正常返回字典。
 
 | 键 | 含义 |
 | --- | --- |

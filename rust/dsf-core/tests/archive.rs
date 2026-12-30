@@ -46,6 +46,7 @@ fn quick_reuses_old_entries_but_full_reads_every_byte() {
     let opts = HashOptions {
         mode: VerifyMode::Quick,
         jobs: Some(1),
+        retries: None,
         progress: Some(&callback),
     };
     let check = || svc.verify_self_with(ID, true, None, opts).unwrap();
@@ -251,6 +252,7 @@ fn million_file_transaction() {
             entry_type: EntryType::File,
             content_hash: [0; 32],
             sha256: None,
+            link_dir: false,
             extra: Extra::new(),
         })
         .collect();
@@ -280,6 +282,7 @@ fn single_file_root_reuses_content_and_annotations() {
         HashOptions {
             mode: VerifyMode::Quick,
             jobs: Some(1),
+            retries: None,
             progress: Some(&|p| {
                 assert_eq!(p.bytes_read, 0);
                 Ok(())
