@@ -79,6 +79,7 @@ fn project() -> Result<ProjectDirs> {
 fn config(db: SqliteConfig) -> AppConfig {
     AppConfig {
         hash: Default::default(),
+        update: Default::default(),
         mode: InstallMode::User,
         config_path: None,
         groups: None,

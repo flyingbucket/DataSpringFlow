@@ -1,0 +1,14 @@
+{% extends "layouts/base.html" %}
+{% block title %}Views{% endblock %}
+{% block page %}views{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/assets/grouping.css">
+<script type="module" src="/assets/grouping.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-title"><h1>Views</h1><button id="refresh">Refresh</button></div>
+<div class="view-layout">
+    <aside class="panel"><h3>Saved views</h3><div id="view-list"></div></aside>
+    <section class="panel" id="view-detail" aria-live="polite">Loading views…</section>
+</div>
+{% endblock %}

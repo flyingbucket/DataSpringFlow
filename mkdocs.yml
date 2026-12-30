@@ -81,6 +81,8 @@ nav:
   - 使用指南:
       - 安装与快速开始: start.md
       - 登记、版本与依赖: registry.md
+      - 聚合视图: views.md
+      - 程序自更新: self-update.md
       - 校验与故障排查: verification.md
       - 升级与备份: upgrade.md
   - 元数据:

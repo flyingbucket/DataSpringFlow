@@ -310,3 +310,4 @@ dt, .hint, .related small { color: var(--muted) }
 #verify-form button:disabled { cursor: wait; opacity: .65 }
 #verify-result { margin-block: 12px; overflow-wrap: anywhere; font-size: 14px }
 #verify-diff { overflow: auto; max-height: 280px; background: var(--bg); padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere }
+@media(max-width:520px){ .header-row nav{overflow-x:auto;gap:16px;white-space:nowrap} }

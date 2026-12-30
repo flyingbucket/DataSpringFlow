@@ -8,6 +8,8 @@ hide:
 
 # DataSpringFlow 用户手册
 
+开发分支新增[聚合视图](views.md)和[程序自更新](self-update.md)。首次打开旧库前请阅读[升级说明](upgrade.md)。
+
 <p class="lead">训练前，怎么知道输入文件还是上一次用的那批？DataSpringFlow 为本地目录或文件建立可校验的登记，记录生成脚本、文件清单和上游依赖。数据保留在原来的位置。</p>
 
 [快速开始](start.md){ .md-button .md-button--primary }

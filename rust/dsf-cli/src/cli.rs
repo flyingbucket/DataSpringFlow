@@ -67,6 +67,11 @@ pub struct QueryArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// Check for or install a signed DSF release
+    SelfUpdate(crate::update::Args),
+    /// Report the newest supported schema without opening a database
+    #[command(hide = true)]
+    SchemaVersion,
     /// Initialization and installation
     Init {
         /// Global installation (/etc/dataspringflow + /var/lib/dataspringflow)
@@ -98,12 +103,22 @@ pub enum Commands {
         group: Option<String>,
     },
 
+    /// Manage saved metadata views
+    View {
+        #[command(subcommand)]
+        command: crate::views::ViewCommand,
+    },
     /// List private (or --global) registrations without scanning data
     List {
         #[arg(long)]
         global: bool,
         #[arg(long)]
         prefix: Option<String>,
+        /// Group metadata temporarily without saving a view
+        #[arg(long)]
+        group_by: Vec<String>,
+        #[arg(long = "where")]
+        filters: Vec<String>,
         #[arg(long)]
         json: bool,
     },
@@ -277,6 +292,18 @@ pub enum VerifyLevel {
 }
 
 pub async fn run(cli: Cli) -> anyhow::Result<()> {
+    if !matches!(
+        cli.command,
+        Commands::SelfUpdate(_) | Commands::SchemaVersion | Commands::Init { .. }
+    ) && std::env::current_exe().is_ok_and(|p| p != std::path::Path::new("/usr/local/bin/dsf"))
+        && let Ok(cfg) = dsf_core::backend::effective_config()
+        && let dsf_core::backend::VersionCheck::Mismatch { local, global } =
+            dsf_core::backend::global_version(&cfg)
+    {
+        eprintln!(
+            "Warning: user dsf {local} differs from global dsf {global}. Run dsf self-update."
+        );
+    }
     let progress = report::progress();
     let options = |quick| HashOptions {
         mode: if quick {
@@ -290,6 +317,11 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
     };
     let service = || -> Result<_> { Ok(DSFService::new(build_backend_auto()?)) };
     match cli.command {
+        Commands::SelfUpdate(args) => crate::update::run(args),
+        Commands::SchemaVersion => {
+            println!("{}", dsf_core::backend::migrations::VERSION);
+            Ok(())
+        }
         Commands::Init { global, groups } => permissions::init(global, groups),
         Commands::Migrate { global } => {
             let config = if global {
@@ -346,11 +378,24 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             args.json,
             options(args.quick),
         ),
+        Commands::View { command } => crate::views::run(&service()?, command),
         Commands::List {
+            group_by,
+            filters,
             global,
             prefix,
             json,
         } => {
+            if !group_by.is_empty() || !filters.is_empty() {
+                return crate::views::temporary(
+                    &service()?,
+                    group_by,
+                    filters,
+                    global,
+                    prefix.as_deref(),
+                    json,
+                );
+            }
             let rows =
                 service()?.list_registry(get_target_addr(global).as_ref(), prefix.as_deref())?;
             if json {
@@ -584,7 +629,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
 }
 
 /// Resolves the CLI `--global` flag into the StackedBackend Routing Address
-fn get_target_addr(global: bool) -> Option<BackendAddr> {
+pub(crate) fn get_target_addr(global: bool) -> Option<BackendAddr> {
     if global {
         Some(BackendAddr::Global {
             addr: GlobalBackendAddr::Sqlite {
@@ -696,17 +741,17 @@ fn handle_query(
         Busy(_) => 4,
         Unverified => 1,
     };
-    Err(VerificationExit(code).into())
+    Err(CommandExit(code).into())
 }
 
 #[derive(Debug)]
-pub struct VerificationExit(pub u8);
-impl std::fmt::Display for VerificationExit {
+pub struct CommandExit(pub u8);
+impl std::fmt::Display for CommandExit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "verification failed ({})", self.0)
+        write!(f, "command exited with status {}", self.0)
     }
 }
-impl std::error::Error for VerificationExit {}
+impl std::error::Error for CommandExit {}
 
 fn handle_delete(id: &str, force: bool, yes: bool, global: bool) -> Result<()> {
     let service = DSFService::new(build_backend_auto()?);

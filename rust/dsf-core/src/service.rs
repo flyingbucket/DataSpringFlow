@@ -17,6 +17,7 @@ use std::{
 };
 
 mod promote;
+mod views;
 pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
 
 fn initial_description(id: &str) -> String {
@@ -465,14 +466,29 @@ impl DSFService {
         validate_dataset_id(id)?;
         self.backend.check_is_referenced(id)
     }
+    pub fn global_addr(&self) -> Result<BackendAddr> {
+        let (addr, _) = self
+            .backend
+            .local_global_be
+            .as_ref()
+            .ok_or(DsfError::BackendNotFound)?;
+        Ok(BackendAddr::Global { addr: addr.clone() })
+    }
+    pub fn saved_graph(&self, id: &str, target: Option<&BackendAddr>) -> Result<DatasetGraph> {
+        validate_dataset_id(id)?;
+        let root = target
+            .map(|t| self.backend.get_backend_by_addr(Some(t)))
+            .transpose()?;
+        let g = DatasetGraph::build(id, &self.backend, root, None)?;
+        g.check_cycle()?;
+        Ok(g)
+    }
     pub fn query_dependency_graph(
         &self,
         id: &str,
         verify: Option<VerifyMode>,
     ) -> Result<DatasetGraph> {
-        validate_dataset_id(id)?;
-        let mut g = DatasetGraph::from_root(id, &self.backend)?;
-        g.check_cycle()?;
+        let mut g = self.saved_graph(id, None)?;
         if let Some(mode) = verify {
             g.verify_subgraph(
                 id,

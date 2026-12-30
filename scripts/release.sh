@@ -13,6 +13,20 @@ if [[ "${0}" != "./scripts/release.sh" && "${0}" != "scripts/release.sh" ]]; the
   exit 1
 fi
 
+# Release signing is deliberately outside the container. Only the public
+# verification key is supplied to Cargo. Never mount a private key under /io.
+PUBLISH=0
+if [[ "${1:-}" == --publish ]]; then PUBLISH=1; shift; fi
+[[ $# -eq 0 ]] || { echo "Usage: ./scripts/release.sh [--publish]" >&2; exit 2; }
+: "${DSF_UPDATE_PUBLIC_KEY:?Provide the base64 minisign public key}"
+: "${DSF_SIGNING_KEY:?Set the path of the release signing key outside the repository}"
+[[ -f "$DSF_SIGNING_KEY" && "$(realpath "$DSF_SIGNING_KEY")" != "$PWD/"* ]] || {
+  echo "Keep the release secret key outside the source tree" >&2; exit 1;
+}
+command -v minisign >/dev/null || command -v rsign >/dev/null || {
+  echo "Release signing requires minisign or rsign" >&2; exit 1;
+}
+export DSF_UPDATE_PUBLIC_KEY
 DIST_DIR="dist_payload"
 VERSION=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' pyproject.toml)
 if [[ -z "$VERSION" || "$VERSION" != "$(sed -n 's/^version = "\([^"]*\)"$/\1/p' rust/Cargo.toml)" ]]; then
@@ -27,6 +41,7 @@ echo " [Step 1] Starting manylinux container and compile..."
 mkdir -p .cargo_cache/rustup .cargo_cache/cargo rust/target_container
 
 podman run --rm \
+  --env DSF_UPDATE_PUBLIC_KEY \
   --env CARGO_NET_OFFLINE \
   -v "$(pwd)":/io:z \
   -v "$(pwd)/.cargo_cache/rustup:/root/.rustup:z" \
@@ -112,3 +127,10 @@ if strings "./release/dsf_installer_manylinux_2_28_x86_64.sh" | grep -F "$SENSIT
 fi
 
 echo "--> Audit passed: No sensitive paths detected."
+
+echo "[Step 5] Signing release manifest..."
+bash scripts/sign_release.sh "$VERSION"
+if (( PUBLISH )); then
+  gh release create "v$VERSION" --verify-tag --generate-notes \
+    release/dsf_installer_manylinux_2_28_x86_64.sh release/SHA256SUMS release/SHA256SUMS.minisig
+fi

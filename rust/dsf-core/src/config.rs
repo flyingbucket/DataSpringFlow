@@ -20,6 +20,8 @@ pub struct AppConfig {
     pub groups: Option<Groups>,
     #[serde(default)]
     pub hash: HashConfig,
+    #[serde(default)]
+    pub update: UpdateConfig,
     #[serde(skip)]
     pub mode: InstallMode,
     #[serde(skip)]
@@ -104,6 +106,20 @@ impl Default for HashConfig {
     fn default() -> Self {
         Self {
             max_parallel_files: crate::merkle::default_jobs(),
+        }
+    }
+}
+
+pub const RELEASES: &str = "https://github.com/flyingbucket/DataSpringFlow/releases";
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateConfig {
+    pub base_url: String,
+}
+impl Default for UpdateConfig {
+    fn default() -> Self {
+        Self {
+            base_url: RELEASES.into(),
         }
     }
 }

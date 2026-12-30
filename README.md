@@ -8,6 +8,12 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 ---
 
+## 开发分支功能
+
+- [聚合视图](docs/views.md) 按登记元数据筛选和分组，不重读数据。使用 `dsf view create by-source --group-by extra.source` 保存规则，`dsf view show by-source --members` 查看，或在 Web 工作台打开 Views。
+- [程序自更新](docs/self-update.md) 通过 `dsf self-update --check` 检查版本，`dsf self-update` 核对签名和 SHA-256 后安装。首次使用仍需手工安装带可信公钥的版本。发布者使用仓库外的签名密钥。
+- 此分支使用 Schema v9。首次打开旧版可写库时，先用 SQLite 备份再迁移。自动备份只保留最近一份。共享库请协调升级，已发布的 v0.3.1 无法打开 v9。
+
 ## 项目简介
 
 ### 功能特性

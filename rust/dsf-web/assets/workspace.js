@@ -31,6 +31,7 @@ async function loadPanel() {
     const container = document.querySelector("#dag-network");
     if (!container) return;
     const id = container.dataset.id;
+    const scope = container.dataset.global === "true" ? {global:true} : {};
     for (const link of document.querySelectorAll(".sidebar-item")) {
         if (new URL(link.href).searchParams.get("id") === id) link.setAttribute("aria-current", "true");
         else link.removeAttribute("aria-current");
@@ -49,7 +50,7 @@ async function loadPanel() {
     const diff = document.querySelector("#verify-diff");
     let graph;
     async function reload() {
-        const response = await fetch("/api/dependencies?root_id=" + encodeURIComponent(id), { signal });
+        const response = await fetch("/api/dependencies?" + new URLSearchParams({root_id:id,...scope}), { signal });
         if (!response.ok) throw new Error("Could not load the recorded lineage.");
         graph = await response.json();
         if (!container.isConnected) return;
@@ -68,7 +69,7 @@ async function loadPanel() {
         diff.hidden = true;
         result.textContent = "Verifying this dataset and its dependencies…";
         try {
-            const response = await fetch("/api/verify?" + new URLSearchParams({ id, mode }), { method: "POST", signal });
+            const response = await fetch("/api/verify?" + new URLSearchParams({ id, mode, ...scope }), { method: "POST", signal });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Verification failed.");
             result.textContent = [data.status, data.mode, ...data.dep_status.map((s, i) => "Upstream " + (i + 1) + " · " + s)].join(" · ");

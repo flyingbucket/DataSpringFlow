@@ -23,6 +23,7 @@ pub struct GraphView {
 #[derive(Template, WebTemplate)]
 #[template(path = "workspace.html")]
 pub struct DatasetWorkspaceView {
+    pub global: bool,
     pub datasets: Vec<Dataset>,
     pub active_id: Option<String>,
 }
@@ -31,6 +32,7 @@ pub struct DatasetWorkspaceView {
 #[derive(Template, WebTemplate)]
 #[template(path = "components/detailed_panel.html", escape = "html")]
 pub struct DetailedPanelView {
+    pub global: bool,
     pub allow_full_verify: bool,
     pub description: crate::description::Preview,
     pub detail: MetaDetailDto,
