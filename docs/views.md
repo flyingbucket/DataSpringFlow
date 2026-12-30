@@ -69,4 +69,4 @@ dsf view create --file by-month.yaml --global
 dsf view delete by-month
 ```
 
-同名覆盖需加 `--overwrite`。`promote` 不会复制视图。工作台的 **Views** 页面只读，逐层展开到成员后可打开数据集详情。接口为 `GET /api/views` 和 `GET /api/view?name=by-month&depth=1`，后者还支持 `at`、`global=true` 和 `members=true`。
+同名覆盖需加 `--overwrite`。`promote` 不会复制视图。工作台的 **Views** 页面只读。点击视图卡片即可查看统计和全部匹配的数据集，点击顶部的数据集数量可跳到成员区。选择分组卡片可缩小范围，通过顶部路径返回上级。可以按名称或标签搜索成员，点击成员卡片打开数据集详情。接口为 `GET /api/views` 和 `GET /api/view?name=by-month&depth=1`，后者还支持 `at`、`global=true` 和 `members=true`。

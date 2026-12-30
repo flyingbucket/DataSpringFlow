@@ -1,44 +1,86 @@
-.view-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:20px; align-items:start }
-.view-layout .panel { padding:22px; overflow-wrap:anywhere; min-width:0 }
-.view-layout h3,.group-head { color:var(--muted); font-size:12px; letter-spacing:.05em; text-transform:uppercase }
-#view-list { display:grid; gap:6px; margin:16px -10px 0 }
-#view-list a { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:10px; border-radius:8px }
-#view-list small,#view-detail p,.group-legend { font-size:13px; color:var(--muted) }
-#view-list [aria-current],.group-total { color:var(--mint); background:var(--accent-bg) }
-#view-detail p { margin:8px 0 }
-#view-detail code { color:var(--mint); white-space:pre-wrap }
-.group-table { overflow-x:auto; margin:22px -10px 0 }
-.group-line { min-width:790px; display:grid; grid-template-columns:minmax(140px,1fr) 76px 75px 90px 148px 110px 99px; align-items:center; padding:14px 10px; gap:5px; border-bottom:1px solid var(--line); font-size:13px; font-variant-numeric:tabular-nums }
-.group-head { font-size:11px }
-.group-key { display:flex; gap:7px; align-items:center; font-weight:600 }
-.group-key::before { content:"›"; color:var(--mint); font-size:18px; line-height:1 }
-details[open] > summary .group-key::before { transform:rotate(90deg) }
-.group-table summary { cursor:pointer; list-style:none }
-.group-table summary:hover,#view-list a:hover { background:var(--raised) }
-.distribution { display:grid; grid-template-columns:repeat(4,1fr); gap:2px }
-.distribution span,.group-legend span:not(:last-child) { display:inline-flex; align-items:center; gap:5px; color:var(--mark,var(--muted)) }
-.group-legend span:not(:last-child)::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
-.group-legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:20px }
-.view-layout .healthy { --mark:var(--mint) }
-.view-layout .broken { --mark:var(--red) }
-.view-layout .broken_deps { --mark:var(--amber) }
-.member-list { display:grid; max-height:300px; overflow-y:auto; background:var(--bg); padding:8px 26px }
-.member-list a { color:var(--mint); font:13px/2.4 monospace }
-.member-list a:hover { text-decoration:underline }
-@media(max-width:1000px){ .view-layout {grid-template-columns:1fr} #view-list{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))} }
-@media(max-width:760px) {
-    .group-head { display:none }
-    .group-line:not(.group-head) { min-width:0; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
-    .group-line > :first-child,.distribution { grid-column:1 / -1 }
-    .group-line > :nth-child(6) { grid-column:span 2 }
-    .group-line > :is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(6),:nth-child(7))::before {
-        display:block; font-size:11px; font-weight:400; color:var(--muted)
-    }
-    .group-line > :nth-child(2)::before { content:"Datasets" }
-    .group-line > :nth-child(3)::before { content:"Files" }
-    .group-line > :nth-child(4)::before { content:"Size" }
-    .group-line > :nth-child(6)::before { content:"Oldest check" }
-    .group-line > :nth-child(7)::before { content:"Latest entry" }
-    .group-key { font-size:15px }
-    .distribution span::before { content:""; background:currentColor; width:6px; height:6px; border-radius:50% }
+[data-page=views] .page-title { justify-content:flex-start; flex-wrap:wrap; gap:14px }
+#view-title { display:flex; align-items:center; gap:12px; margin-right:auto; overflow-wrap:anywhere; min-width:0 }
+#views { --type:var(--mint); overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.view-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.view-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(430px,44%) auto; gap:24px; align-items:center; padding:19px 22px }
+.view-card .open,.member-card .open { align-self:center }
+.view-card .tile { align-self:flex-start; margin-top:2px }
+.view-card p,.view-card code { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:4px; font-size:13px }
+.view-card p { color:var(--muted) }
+.view-card code,.view-info code,.view-collection h2 code { color:var(--mint) }
+.view-card .tag { text-transform:capitalize }
+.view-snapshot,.view-totals { display:grid; gap:14px; align-items:center }
+.view-snapshot { grid-template-columns:2.25fr 1fr; font-size:13px; color:var(--muted) }
+.view-totals { grid-template-columns:1fr .9fr 1.35fr }
+.view-stat { display:grid; gap:4px; min-width:0 }
+.view-stat span,.view-health { font-size:13px; color:var(--muted) }
+.view-stat strong { font-size:18px; line-height:1.35; font-weight:600; color:var(--text); letter-spacing:-.025em }
+.view-health { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 8px }
+.view-health b { color:var(--text); font-weight:500 }
+.health-bar { width:100%; display:flex; gap:2px; border-radius:4px; overflow:hidden; background:var(--raised); height:6px; margin:5px 0 }
+.health-bar span { background:var(--mark) }
+.view-health .healthy { --mark:var(--mint) }
+.view-health .broken { --mark:var(--red) }
+.view-health .broken_deps { --mark:var(--amber) }
+.view-health .unverified { --mark:var(--subtle) }
+.health-labels { display:flex; flex-wrap:wrap; gap:5px 22px }
+.health-labels span { display:flex; align-items:center; gap:7px }
+.health-labels span::before { content:""; width:8px; height:8px; background:var(--mark); border-radius:50% }
+
+.view-trail { order:-1; flex:1 0 100%; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:14px; color:var(--muted); overflow-wrap:anywhere }
+.view-trail a:first-child { display:inline-flex; align-items:center; gap:6px; color:var(--mint) }
+.view-trail a:hover { color:var(--mint); text-decoration:underline }
+.view-trail svg,.group-card svg { transform:rotate(-90deg); width:14px; height:14px; color:var(--subtle) }
+.view-trail a svg { color:inherit }
+.view-overview { display:grid; gap:20px; padding:22px 26px }
+.view-info { display:grid; gap:6px; font-size:15px }
+.view-info code { white-space:pre-wrap }
+.view-overview .view-totals { grid-template-columns:repeat(5,minmax(0,1fr)); padding-top:18px; border-top:1px solid var(--line) }
+.view-overview .view-stat strong { font-size:clamp(19px,1.8vw,26px) }
+.view-overview .view-health { gap:9px }
+.view-overview .health-bar { height:8px; margin:0 }
+.jump-to-members strong { color:var(--mint) }
+.jump-to-members svg { margin-left:6px; width:16px; height:16px }
+.jump-to-members:hover strong { text-decoration:underline }
+#members { scroll-margin-top:20px }
+.view-collection h2 { flex-wrap:wrap; gap:8px }
+.view-collection h2 code { font-size:16px; font-weight:500; min-width:0 }
+.group-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr)); gap:12px }
+.group-card { padding:16px 18px }
+.group-card .name { justify-content:space-between; color:var(--mint) }
+.group-counts { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px; color:var(--muted); font-size:13px; margin:8px 0 14px }
+.group-counts b { color:var(--text); font-size:22px; font-weight:600; letter-spacing:-.025em }
+.group-counts span:last-child { margin-left:auto }
+.group-card .view-health { font-size:12px }
+.group-card .health-bar { margin:2px 0 0 }
+.view-collection .toolbar { margin-top:30px }
+.view-collection .catalog { gap:10px }
+.member-card { display:flex; align-items:center; gap:10px; padding:14px }
+.member-card .identity { gap:10px; flex:1 }
+.member-card .tile { width:32px; height:32px; border-radius:8px }
+.member-card .tile svg { width:18px; height:18px }
+.member-card .name { font-size:14px; flex-wrap:wrap; gap:3px 7px }
+.member-card .name strong { white-space:normal; overflow-wrap:anywhere }
+.member-card .tag { max-width:100% }
+.view-collection > button { display:flex; margin:18px auto 0 }
+
+@media(max-width:980px) {
+    .view-card { grid-template-columns:minmax(0,1fr) auto; gap:14px; padding:16px 20px }
+    .view-snapshot { grid-area:2 / 1 / 3 / -1; border-top:1px solid var(--line); padding-top:12px }
+    .view-overview .view-totals { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:700px) {
+    [data-page=views] .page-title .search { width:100%; order:2 }
+    .view-card { padding:15px; gap:12px }
+    .view-card .tile { width:36px; height:36px }
+    .view-card .identity { gap:10px }
+    .view-card p { display:-webkit-box; white-space:normal; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+    .view-snapshot { grid-template-columns:1fr; gap:8px }
+    .view-overview { padding:16px; gap:14px }
+    .view-overview .view-totals { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .view-overview .view-stat:nth-child(3) { grid-column:1 / -1 }
+    .view-stat strong { font-size:16px }
+    .health-labels { gap:6px 14px }
+    .view-collection .toolbar .search { order:initial }
+    .view-collection h2 { font-size:18px }
 }
