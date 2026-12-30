@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -27,7 +27,7 @@
     
     
       
-        <title>从 v0.2.1 升级 - DataSpringFlow</title>
+        <title>升级与备份 - DataSpringFlow</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#v021" class="md-skip">
+        <a href="#_1" class="md-skip">
           跳转至
         </a>
       
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              从 v0.2.1 升级
+              升级与备份
             
           </span>
         </div>
@@ -589,7 +589,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -607,7 +607,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -633,6 +633,29 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v030-v031" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.0 升级到 v0.3.1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v021-v031" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.2.1 升级到 v0.3.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="从 v0.2.1 升级到 v0.3.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -642,8 +665,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -653,8 +676,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#3" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -664,8 +687,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#4" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -673,6 +696,11 @@
       
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1394,6 +1422,29 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v030-v031" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.3.0 升级到 v0.3.1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v021-v031" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.2.1 升级到 v0.3.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="从 v0.2.1 升级到 v0.3.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1403,8 +1454,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1414,8 +1465,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#3" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1425,8 +1476,8 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
+        
+          <li class="md-nav__item">
   <a href="#4" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1434,6 +1485,11 @@
       
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1454,24 +1510,30 @@
 
 
 
-<h1 id="v021">从 v0.2.1 升级<a class="headerlink" href="#v021" title="Permanent link">&para;</a></h1>
+<h1 id="_1">升级与备份<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h2 id="v030-v031">从 v0.3.0 升级到 v0.3.1<a class="headerlink" href="#v030-v031" title="Permanent link">&para;</a></h2>
+<p>先停止旧版写入，按下文方法用新的备份文件名保存数据库，再统一升级共享库的读写客户端。v0.3.1 首次打开可写的 v6 或 v7 库时会自动迁移到 v8。即使不启用 SHA-256 也会迁移。旧程序会拒绝打开 v8 库，只读账户需要等维护者完成升级。</p>
+<p><code>dsf migrate</code> 首次输出 <code>Schema v6 -&gt; v8</code>，重复执行输出 <code>Schema v8 -&gt; v8</code>。已有 Merkle v2 基线、校验结果和扩展字段保留，无需重读数据。原有登记默认关闭 SHA-256，文件摘要列为空。若要对旧数据补算，优先用新标签<a href="../manifests/#sha256">登记并核对</a>。覆盖原登记会重建文件行和扩展字段。</p>
+<p>旧登记的相对路径不会自动改写。先核对原工作目录，再用 <a href="../cli/#relocate"><code>relocate</code></a> 指向数据的绝对路径。升级自动化脚本时，请用 <code>dsf verify ID</code> 主动校验，并处理<a href="../verification/">新的退出码</a>。</p>
+<p>若需回退，停止新版服务，单独备份升级后新增的数据，恢复 v6 备份及配套配置，再启动旧版。备份之后的写入需另外处理。</p>
+<h2 id="v021-v031">从 v0.2.1 升级到 v0.3.1<a class="headerlink" href="#v021-v031" title="Permanent link">&para;</a></h2>
 <div class="admonition danger">
 <p class="admonition-title">在第一次打开新版之前完成备份</p>
 <p>安装器、CLI、Web 服务和 Python 的 <code>DSFService()</code> 都可能打开可写库并触发自动迁移。新版无法验证旧的 Merkle 哈希。需要确认升级前内容未变时，请先用旧版完整校验。</p>
 </div>
-<h2 id="1">1. 记录现状<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<h3 id="1">1. 记录现状<a class="headerlink" href="#1" title="Permanent link">&para;</a></h3>
 <p>用旧版 <code>dsf show-config</code> 确认库路径。列出要保留的 ID、实际数据挂载点和依赖顺序。名称含斜杠、空格或非 ASCII 字符的旧记录，需要事先规划<a href="../registry/">合法的新 ID</a>和对应依赖。新版迁移会告警并保留原值，不自动改名。</p>
 <p>停止服务和所有写入者，逐个备份私有及全局数据库。可以使用 SQLite 的在线备份接口。下面示例适用于默认私有库，需已安装 <code>sqlite3</code> 命令行工具，并在安全目录执行。</p>
 <div class="language-bash highlight"><pre><span></span><code><span class="nb">umask</span><span class="w"> </span><span class="m">077</span>
 <span class="nv">db</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/dsf.db&quot;</span>
-<span class="nb">test</span><span class="w"> </span>-f<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sqlite3<span class="w"> </span>-readonly<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="s2">&quot;.backup &#39;dsf-before-v030.db&#39;&quot;</span>
-sqlite3<span class="w"> </span>-readonly<span class="w"> </span>dsf-before-v030.db<span class="w"> </span><span class="s1">&#39;PRAGMA integrity_check;&#39;</span>
+<span class="nb">test</span><span class="w"> </span>-f<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sqlite3<span class="w"> </span>-readonly<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="s2">&quot;.backup &#39;dsf-before-v031.db&#39;&quot;</span>
+sqlite3<span class="w"> </span>-readonly<span class="w"> </span>dsf-before-v031.db<span class="w"> </span><span class="s1">&#39;PRAGMA integrity_check;&#39;</span>
 </code></pre></div>
 <p>预期完整性检查输出 <code>ok</code>。另外保存配置、说明文件和旧版 <code>merkle/</code> 快照目录。使用 WAL 的库不能只复制运行中的主数据库文件。数据库备份不会备份数据集本身。</p>
-<h2 id="2">2. 升级结构<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<h3 id="2">2. 升级结构<a class="headerlink" href="#2" title="Permanent link">&para;</a></h3>
 <p>全局库先由有写权限的维护者运行 <code>dsf migrate --global</code>，再让普通用户连接。每个用户运行 <code>dsf migrate</code> 检查私有库。命令会输出打开前后的版本。以 v1 测试库为例，首次执行和再次执行分别得到以下结果。</p>
-<div class="language-text highlight"><pre><span></span><code>Schema v1 -&gt; v6
-Schema v6 -&gt; v6
+<div class="language-text highlight"><pre><span></span><code>Schema v1 -&gt; v8
+Schema v8 -&gt; v8
 </code></pre></div>
 <p>旧库若没有写过 <code>user_version</code>，起点可为 v0。迁移按顺序完成，失败会回滚整个事务。只读旧库要求管理员升级，程序遇到过新的结构版本会拒绝打开。</p>
 <table>
@@ -1506,17 +1568,25 @@ Schema v6 -&gt; v6
 <td>v6</td>
 <td>占用者和起始时间</td>
 </tr>
+<tr>
+<td>v7</td>
+<td>逐文件实测 SHA-256 和数据集开关</td>
+</tr>
+<tr>
+<td>v8</td>
+<td>内容更新时间、目录链接标记、哈希续跑记录及链接统计修正</td>
+</tr>
 </tbody>
 </table>
-<h2 id="3">3. 逐个重建基线<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<h3 id="3">3. 逐个重建基线<a class="headerlink" href="#3" title="Permanent link">&para;</a></h3>
 <p>路径、说明、依赖和原有登记仍保留。旧条目会显示 <code>merkle_version = 1</code>。验证和清单读取会提示 <code>NeedsRehash</code>。确认当前文件内容可信后，按上游到下游的顺序逐个更新。以下 ID 请替换为实际登记。</p>
 <div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>query<span class="w"> </span>raw@v1<span class="w"> </span>--level<span class="w"> </span>meta-only
 dsf<span class="w"> </span>update<span class="w"> </span>raw@v1
 dsf<span class="w"> </span>update<span class="w"> </span>clean@v1
-dsf<span class="w"> </span>query<span class="w"> </span>clean@v1<span class="w"> </span>--level<span class="w"> </span>deep<span class="w"> </span>--show-diff<span class="w"> </span>--json
+dsf<span class="w"> </span>verify<span class="w"> </span>clean@v1<span class="w"> </span>--level<span class="w"> </span>deep<span class="w"> </span>--show-diff<span class="w"> </span>--json
 </code></pre></div>
 <p>全局条目在相应命令末尾加 <code>--global</code>。即使传入 <code>--quick</code>，旧格式首次更新也要全量读盘。这一步会把<strong>当下的文件</strong>确认为新基线。检查 <code>merkle_version = 2</code>、文件数量、字节总数及深度校验结果。确认后再决定是否手动清理旧快照。</p>
-<h2 id="4">4. 必要时回退<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<h3 id="4">4. 必要时回退<a class="headerlink" href="#4" title="Permanent link">&para;</a></h3>
 <p>停止新版程序，另存升级后新增的登记和对应数据。在没有进程访问的情况下恢复配套的旧库备份、配置、说明、快照以及旧程序，避免混用新版 WAL 或共享内存附属文件。复核样例 ID 和旧版校验结果。不要手动调低 <code>user_version</code>，它不能还原已删除的列。</p>
 <p>旧全局配置若缺少 <code>groups.auditor</code> 会沿用管理组。要切换到关闭审计，还需单独处理<a href="../permissions/">既有 ACL</a>。</p>
 

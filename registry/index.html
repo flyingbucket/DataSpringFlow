@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -631,6 +631,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#promote" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        私有登记转入全局库
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="私有登记转入全局库">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在隔离环境里演练
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -682,7 +710,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1459,6 +1487,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#promote" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        私有登记转入全局库
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="私有登记转入全局库">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在隔离环境里演练
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1479,7 +1535,7 @@
 <h1 id="_1">登记、版本与依赖<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <h2 id="id">一个 ID 对应什么<a class="headerlink" href="#id" title="Permanent link">&para;</a></h2>
 <p><code>name@tag</code> 在<strong>一个注册中心内</strong>唯一。名称和标签各为 1–128 个字符，允许 ASCII 字母、数字、点、下划线、连字符，不能以点开头。<code>images.raw@2026-12</code> 合法，<code>team/images@v1</code>、<code>.tmp@v1</code>、<code>raw@v1@fix</code> 非法。标签由项目自己定义，DSF 不推断版本先后。</p>
-<p>数据目录应能稳定重现。每天持续追加的大目录可以按已完成的批次拆分登记。路径按传入值存储，使用相对路径时，换一个工作目录就可能读到另一份数据。团队共用登记建议统一挂载点并传绝对路径。</p>
+<p>数据目录应能稳定重现。每天持续追加的大目录可以按已完成的批次拆分登记。登记时，数据、脚本和说明文件的相对路径会按当前工作目录转为绝对路径，保留符号链接。团队共用登记建议统一挂载点并传绝对路径。</p>
 <table>
 <thead>
 <tr>
@@ -1503,6 +1559,11 @@
 <td>接受了有意进行的原地修订</td>
 <td>复核后运行 <code>update_merkle</code></td>
 <td>以当前磁盘内容替换哈希和清单</td>
+</tr>
+<tr>
+<td>仅数据路径变化</td>
+<td><a href="../cli/#relocate"><code>dsf relocate</code></a></td>
+<td>核对后修改数据位置，保留基线和标注</td>
 </tr>
 <tr>
 <td>路径、脚本或依赖需要整体重新登记</td>
@@ -1544,7 +1605,7 @@
 </thead>
 <tbody>
 <tr>
-<td><code>full</code>，默认</td>
+<td><code>full</code>，Python 默认</td>
 <td>递归读取上游文件并校验</td>
 <td>首次交付、训练前复核</td>
 </tr>
@@ -1554,7 +1615,7 @@
 <td>频繁检查较大的输入</td>
 </tr>
 <tr>
-<td><code>recorded</code></td>
+<td><code>recorded</code>，CLI 默认</td>
 <td>直接依赖的历史结果必须是 Healthy</td>
 <td>已有可信的近期校验记录</td>
 </tr>
@@ -1571,11 +1632,63 @@
 <li><code>query_meta(id)</code> 可能同时返回私有和全局两条结果，私有在前。<code>list_all_metadata()</code> 也保留各自来源。</li>
 <li>查询文件、校验、依赖解析和内容比对通常采用私有优先。指定深度校验的全局根节点，也不会强制所有上游都从全局库读取。</li>
 <li>写操作默认写私有库。操作全局登记要显式指定 <code>--global</code> 或 <code>target_backend=BackendAddr.local_global()</code>。</li>
-<li><code>compare(a, b)</code> 的两端只有 ID 参数，无法分别选择同名的两个后端。跨库依赖请尽量使用不冲突的 ID。</li>
+<li><code>dsf compare raw@v1 global:raw@v1</code> 可对比同名的私有和全局登记。Python 的 <code>svc.compare</code> 同样支持 <code>global:</code> 前缀。跨库依赖请尽量使用不冲突的 ID。</li>
 </ul>
 <h2 id="_5">说明文件和引用<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p>未指定 <code>description_path</code> 时，程序在目标数据库同级的 <code>descriptions/</code> 内创建 Markdown 模板。常见名称为 <code>name@tag.md</code>，超长 ID 使用摘要文件名，实际路径以元数据为准。编辑说明后刷新工作台即可。如果把说明放在数据目录内，修改说明也会使校验结果变化。</p>
+<p>未指定 <code>description_path</code> 时，程序在哈希计算完成后，在目标数据库同级的 <code>descriptions/</code> 内创建 Markdown 模板。常见名称为 <code>name@tag.md</code>，超长 ID 使用摘要文件名，实际路径以元数据为准。编辑说明后刷新工作台即可。如果把说明放在数据目录内，修改说明也会使校验结果变化。</p>
+<p><code>dsf delete</code> 只清理注册中心说明目录内内容仍与初始模板一致的默认说明。自定义说明或编辑过的模板会保留，并提示路径。</p>
 <p>删除登记前先查 <code>reference_report</code>。默认删除会检查可见引用，<code>force=True</code> 可留下悬空依赖。<strong>空引用列表的含义取决于审计范围</strong>，详见<a href="../permissions/">权限与部署</a>。</p>
+<h2 id="promote">私有登记转入全局库<a class="headerlink" href="#promote" title="Permanent link">&para;</a></h2>
+<p>先确认本机全局库已挂载，当前用户属于配置中的管理组且有写权限。以下命令不提权。转移只复制登记、文件清单、依赖和说明文件。数据文件、生成脚本和原说明文件保留在原处。</p>
+<div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>promote<span class="w"> </span>clean@v1<span class="w"> </span>raw@v1<span class="w"> </span>--dry-run
+dsf<span class="w"> </span>promote<span class="w"> </span>clean@v1<span class="w"> </span>raw@v1<span class="w"> </span>--json
+dsf<span class="w"> </span>promote<span class="w"> </span>--all<span class="w"> </span>--dry-run
+</code></pre></div>
+<ul>
+<li>指定一个或多个 ID，或单独用 <code>--all</code> 选择本人的全部私有登记。重复 ID 只处理一次。上游必须已在全局或同时选中。</li>
+<li>默认 <code>--check quick</code> 只比对路径集合、类型、大小和修改时间，即使文件很新也不打开文件内容。保留大小和时间的修改无法发现。<code>--check none</code> 允许数据离线，仍需能读取说明文件。两种模式都保留历史校验结果。</li>
+<li>说明复制到全局库旁的 <code>descriptions/</code>。已存在的同名说明必须逐字节一致。数据或脚本路径对读者可能不可读时给出提示。此提示依据路径权限位估算，实际访问还受 ACL 和挂载方式影响。</li>
+<li><strong>默认在全局事务成功后删除私有登记</strong>。<code>--keep</code> 可用于短期核对。私有副本会遮住全局副本，后续默认更新和校验只影响前者。</li>
+<li><code>--dry-run</code> 的结果表示预计操作，不会写入。正式运行遇到拒绝时，依赖该项的下游也会拒绝，无关项继续。只要有拒绝，CLI 就返回非零退出码。JSON 数组写到标准输出，提示和汇总写到标准错误。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>结果</th>
+<th>含义与处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>moved</code></td>
+<td>已复制到全局。演练时表示可以转移</td>
+</tr>
+<tr>
+<td><code>already_global</code></td>
+<td>已在全局。两边同名且哈希相同会直接进入私有清理步骤，不合并两边的描述或标注。请先核对差异</td>
+</tr>
+<tr>
+<td><code>rejected</code></td>
+<td>根据 <code>reason</code> 处理占用、版本、权限、冲突或缺失的依赖，再次执行</td>
+</tr>
+</tbody>
+</table>
+<p>若在写入全局前中断，同内容的说明可以复用。若已写入全局但私有删除失败，重跑会继续清理。没有覆盖全局的选项。</p>
+<h3 id="_6">在隔离环境里演练<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
+<p><a href="../examples/">示例脚本</a>的 <code>with_global()</code> 会在临时目录增加第二个库，无需操作系统管理权限。使用 <a href="../start/">v0.3.1</a> 运行。</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span> <span class="o">=</span> <span class="n">demo</span><span class="o">.</span><span class="n">with_global</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">([</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">],</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;reason&quot;</span><span class="p">]</span>
+<span class="go">&#39;missing global dependency: raw@v1&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">,</span> <span class="s2">&quot;raw@v1&quot;</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span> <span class="o">=</span> <span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;outcome&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">]</span>
+<span class="go">[(&#39;raw@v1&#39;, &#39;moved&#39;), (&#39;clean@v1&#39;, &#39;moved&#39;)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">==</span> <span class="n">plan</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
+<span class="go">Healthy</span>
+</code></pre></div>
+<p>第一次只选了下游，演练指出缺少原始登记。显式选中两项后，上游先完成。最后一行单独执行完整校验，这一步才会读取数据内容。</p>
 
 
 

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -744,6 +744,34 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#sha256" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登记时同步计算 SHA-256
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="登记时同步计算 SHA-256">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用 Python 核对供应商清单
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
@@ -1411,6 +1439,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#sha256" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登记时同步计算 SHA-256
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="登记时同步计算 SHA-256">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用 Python 核对供应商清单
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1490,6 +1546,35 @@
 
 <h1 id="_1">文件清单与内容比对<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>登记时已保存逐文件摘要。源目录暂时离线时，仍能读取登记清单、导出文件信息和比对两个登记。要确认源文件<strong>现在</strong>是否一致，需要另行执行校验。</p>
+<h2 id="sha256">登记时同步计算 SHA-256<a class="headerlink" href="#sha256" title="Permanent link">&para;</a></h2>
+<div class="admonition note">
+<p class="admonition-title">从 v0.3.1 开始支持</p>
+<p>v0.3.0 发布包不含这个选项。请使用<a href="../start/">同版本的 CLI 与 Python 包</a>。首次打开现有库前请<a href="../upgrade/">备份并安排升级</a>。</p>
+</div>
+<p>供应商通常按文件发布校验值。登记时加 <code>--sha256</code>，DSF 就会将每个普通文件的同一块数据同时交给 BLAKE3 和 SHA-256，增加计算量，无需为第二种算法再读文件。以下命令接着<a href="../start/">快速开始</a>的目录执行，使用新标签。</p>
+<div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>register<span class="w"> </span>--name<span class="w"> </span>manual_demo<span class="w"> </span>--tag<span class="w"> </span>v2<span class="w"> </span>--path<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/data&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--script-path<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/prepare.sh&quot;</span><span class="w"> </span>--sha256
+dsf<span class="w"> </span><span class="nb">export</span><span class="w"> </span>manual_demo@v2<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>-o<span class="w"> </span>manifest.jsonl
+</code></pre></div>
+<p>清单的 <code>sha256</code> 是小写十六进制实测值。默认关闭，关闭时 CSV 和 JSONL 沿用原有列。用户填写的 <code>extra.sha256</code> 与实测值独立。目录和符号链接行不记录 SHA-256。</p>
+<h3 id="python">用 Python 核对供应商清单<a class="headerlink" href="#python" title="Permanent link">&para;</a></h3>
+<p>在<a href="../examples/">临时环境</a>中使用 <code>day.csv</code> 和一个已知校验值。实际使用时，从可信清单按相对路径取出预期值。</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">expected</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;day.csv&quot;</span><span class="p">:</span> <span class="s2">&quot;7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c&quot;</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;vendor&quot;</span><span class="p">,</span> <span class="s2">&quot;v1&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">script</span><span class="p">),</span>
+<span class="gp">... </span>             <span class="n">sha256</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;vendor@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span><span class="o">.</span><span class="n">sha256_enabled</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;bytes_read&quot;</span><span class="p">]</span>
+<span class="go">(True, 11, 11)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">actual</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">rel_path</span><span class="p">):</span> <span class="n">r</span><span class="o">.</span><span class="n">sha256</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">&quot;vendor@v1&quot;</span><span class="p">)</span>
+<span class="gp">... </span>          <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">entry_type</span> <span class="o">==</span> <span class="s2">&quot;file&quot;</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">actual</span> <span class="o">==</span> <span class="n">expected</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span><span class="o">.</span><span class="n">hash</span> <span class="o">==</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">hash</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>文件共 11 字节，本次登记读取了 11 字节。字典相等说明相对路径集合和每个摘要都与清单一致。最后一行说明增算 SHA-256 不改变 Merkle 根。登记本身不会自动读取供应商清单。若比对失败，应分别检查缺失路径、多出的路径和同路径内容差异。</p>
+<p><code>verify_self</code> 和 <code>verify_deep</code> 仍按 BLAKE3 基线校验，不会改写已保存的 SHA-256。<code>update_merkle</code> 沿用登记开关，Full 重算，Quick 对满足复用条件且已有两种摘要的普通文件一起复用。覆盖登记时需再次传入 <code>sha256=True</code> 以保留开启状态。</p>
 <h2 id="_2">给文件补充业务字段<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p>在<a href="../examples/">临时示例环境</a>运行以下代码。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">})</span>
@@ -1519,7 +1604,7 @@
 dsf<span class="w"> </span><span class="nb">export</span><span class="w"> </span>raw@v1<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>-o<span class="w"> </span>files.jsonl
 </code></pre></div>
 <ul>
-<li>两种格式都只导出普通文件，数据行数对应 <code>file_count</code>。目录和链接条目可从 <code>list_files</code> 读取。</li>
+<li>两种格式都导出普通文件和指向文件的符号链接，类型分别为 <code>file</code> 与 <code>symlink</code>，数据行数对应 <code>file_count</code>。目录和指向目录的链接不会单独导出，可从 <code>list_files</code> 读取。空目录也参与 Merkle 根计算，单凭导出清单无法重建根哈希。</li>
 <li>CSV 第一行是 <code>#</code> 加 JSON 元信息，第二行是列名。JSONL 第一行是含 <code>_meta</code> 的对象。元信息包含 <code>dataset_id</code>、<code>root_hash</code>、<code>merkle_version</code> 和 <code>exported_at</code>。</li>
 <li>数据行包含 <code>path</code>、<code>type</code>、<code>size</code>、<code>mtime</code>、<code>content_hash</code> 和展开的 <code>extra.*</code>。修改时间为 UTC ISO 8601 格式。JSONL 保留扩展值的 JSON 类型，更适合程序处理。</li>
 </ul>
@@ -1545,7 +1630,7 @@ dsf<span class="w"> </span><span class="nb">export</span><span class="w"> </span
 <div class="language-json highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="s2">&quot;day.csv&quot;</span><span class="p">,</span><span class="nt">&quot;extra&quot;</span><span class="p">:{</span><span class="nt">&quot;rows&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">&quot;unit&quot;</span><span class="p">:</span><span class="s2">&quot;lots&quot;</span><span class="p">}}</span>
 </code></pre></div>
 <h2 id="_5">怎么判定整理成功<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p><code>dsf compare A B --json</code> 比较两边的普通文件内容集合。若 <code>only_a</code> 或 <code>only_b</code> 非空，CLI 仍会输出报告并以非零状态退出。脚本还应区分可解析的差异报告与命令执行错误。Python 的 <code>svc.compare(a, b)</code> 正常返回字典。</p>
+<p><code>dsf compare A B --json</code> 比较两边的文件内容集合，包含指向文件的符号链接。若 <code>only_a</code> 或 <code>only_b</code> 非空，CLI 仍会输出报告并以非零状态退出。脚本还应区分可解析的差异报告与命令执行错误。Python 的 <code>svc.compare(a, b)</code> 正常返回字典。</p>
 <table>
 <thead>
 <tr>

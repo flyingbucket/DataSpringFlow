@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["DepsCheck"],"struct":["Comparison","ContentGroup","DSFService","RegisterOptions"]};
+window.SIDEBAR_ITEMS = {"constant":["KEEP_WARNING"],"enum":["DepsCheck","PromoteCheck","PromoteOutcome"],"struct":["Comparison","ContentGroup","DSFService","PromoteOptions","PromoteResult","RegisterOptions","RegistryEntry"]};

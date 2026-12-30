@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -644,7 +644,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1409,7 +1409,7 @@
 
 
 
-<p class="eyebrow">v0.3.0　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">v0.3.1　/　PYTHON 3.9+　/　LINUX</p>
 
 <h1 id="dataspringflow">DataSpringFlow 用户手册<a class="headerlink" href="#dataspringflow" title="Permanent link">&para;</a></h1>
 <p class="lead">训练前，怎么知道输入文件还是上一次用的那批？DataSpringFlow 为本地目录或文件建立可校验的登记，记录生成脚本、文件清单和上游依赖。数据保留在原来的位置。</p>
@@ -1418,8 +1418,8 @@
 <a class="md-button" href="api/">Python API</a>
 <a class="md-button" href="schema/">元数据 Schema</a></p>
 <div class="admonition warning">
-<p class="admonition-title">已有 v0.2.1 登记？</p>
-<p>新版打开可写库时会自动迁移。先用旧版核验并备份，再按<a href="upgrade/">升级指南</a>建立新基线。</p>
+<p class="admonition-title">旧版用户请先备份</p>
+<p>v0.3.1 支持<a href="manifests/#sha256">逐文件 SHA-256</a> 和<a href="cli/#batch">批量登记</a>。首次打开可写库会自动迁移到 Schema v8，v0.3.0 无法打开升级后的库。请先读<a href="upgrade/">升级指南</a>。</p>
 </div>
 <h2 id="_1">从一次校验读懂结果<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
 <p>下面使用<a href="examples/">可下载的示例环境</a>。<code>clean@v1</code> 由 <code>raw@v1</code> 派生，训练前需要同时检查两份数据。</p>
@@ -1463,7 +1463,7 @@
 </tr>
 </tbody>
 </table>
-<p><a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.0">下载 v0.3.0</a> · <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.0">版本源码</a> · <a href="https://github.com/flyingbucket/DataSpringFlow/issues">报告问题</a></p>
+<p><a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.3.1">下载 v0.3.1</a> · <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.3.1">版本源码</a> · <a href="https://github.com/flyingbucket/DataSpringFlow/issues">报告问题</a></p>
 
 
 

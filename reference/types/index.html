@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1783,11 +1783,19 @@
           </div>
         </li>
         <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.MetaData.sha256_enabled">sha256_enabled</span></code></b>
+              (<code><span title="bool">bool</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>登记和后续更新是否为普通文件计算 SHA-256。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
           <b><code><span title="pydsf.MetaData.file_count, total_bytes">file_count, total_bytes</span></code></b>
               (<code><span title="typing.Optional">Optional</span>[<span title="int">int</span>]</code>)
           –
           <div class="doc-md-description">
-            <p>普通文件数量与字节总数。旧登记可能为空。</p>
+            <p>普通文件和指向文件的符号链接的数量与字节总数。旧登记可能为空。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -1796,6 +1804,14 @@
           –
           <div class="doc-md-description">
             <p>首次登记及更新时间，UTC Unix 秒。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.MetaData.content_updated_at">content_updated_at</span></code></b>
+              (<code><span title="typing.Optional">Optional</span>[<span title="int">int</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>内容基线或位置最近一次更新的 Unix 纳秒时间戳，标注写入不会改变它。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -1980,7 +1996,15 @@
               (<code><span title="str">str</span></code>)
           –
           <div class="doc-md-description">
-            <p>32 字节摘要的 64 位十六进制编码。</p>
+            <p>BLAKE3 摘要的 64 位十六进制编码。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileRow.sha256">sha256</span></code></b>
+              (<code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>普通文件实测的 SHA-256 小写十六进制串。未启用、目录和符号链接返回 None。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">

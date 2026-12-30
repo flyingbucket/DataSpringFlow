@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -688,7 +688,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1502,27 +1502,27 @@
 <tr>
 <td>仅读历史结果</td>
 <td><code>query_meta(id)</code></td>
-<td><code>dsf query ID --level meta-only</code></td>
+<td><code>dsf query ID</code></td>
 </tr>
 <tr>
 <td>完整检查自身</td>
 <td><code>verify_self(id)</code></td>
-<td><code>dsf query ID</code></td>
+<td><code>dsf verify ID</code></td>
 </tr>
 <tr>
 <td>快速检查自身</td>
 <td><code>verify_self(id, mode="quick")</code></td>
-<td><code>dsf query ID --quick</code></td>
+<td><code>dsf verify ID --quick</code></td>
 </tr>
 <tr>
 <td>完整检查依赖树</td>
 <td><code>verify_deep(id)</code></td>
-<td><code>dsf query ID --level deep</code></td>
+<td><code>dsf verify ID --level deep</code></td>
 </tr>
 <tr>
 <td>快速检查依赖树</td>
 <td><code>verify_deep(id, mode="quick")</code></td>
-<td><code>dsf query ID --level deep --quick</code></td>
+<td><code>dsf verify ID --level deep --quick</code></td>
 </tr>
 <tr>
 <td>接受新内容</td>
@@ -1531,7 +1531,8 @@
 </tr>
 </tbody>
 </table>
-<p><code>dsf verify</code> 是 <code>dsf query</code> 的别名。Python 与 CLI 默认 Full，工作台的手动校验默认 Quick。不要用 <code>update</code> 排查疑似损坏，它会接受当前内容。</p>
+<p><code>dsf query ID</code> 默认只查登记。为兼容旧脚本，未显式选择范围时加 <code>--quick</code> 或 <code>--show-diff</code> 仍会触发自身校验。<code>dsf verify ID</code> 与 Python 校验方法默认 Full，工作台默认只允许 Quick。不要用 <code>update</code> 排查疑似损坏，它会接受当前内容。</p>
+<p>完整校验始终重新读取内容。登记和更新支持<a href="../cli/#batch">重试与中断续跑</a>。校验或更新期间可以用 <code>set-extra</code> 和 <code>set-file-extra</code> 写标注，提交时会保留最新标注。</p>
 <h2 id="quick">Quick 会读哪些文件<a class="headerlink" href="#quick" title="Permanent link">&para;</a></h2>
 <p>Quick 仍需遍历目录并读取元数据。只有相对路径、普通文件类型、大小和纳秒修改时间均与清单一致，且修改时间距现在至少两秒时，才能复用摘要。新增、改名、近期修改、时间在未来的文件会被重读。符号链接条目本身不走普通文件缓存。</p>
 <p><strong>保留时间戳的等长修改可能漏检</strong>。异地复制、归档交接和关键训练前建议 Full。参见<a href="../examples/quick/">可复现的漏检实验</a>。</p>
@@ -1540,7 +1541,7 @@
 <div class="language-yaml highlight"><pre><span></span><code><span class="nt">hash</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">max_parallel_files</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
 </code></pre></div>
-<p>默认值取可用 CPU 数与 8 的较小值。<code>--jobs N</code> 或 Python 的 <code>jobs=N</code> 适合临时降低 NAS 压力。每个并发读取的文件最多分配 16 MiB 读缓冲，目录扫描、清单和线程另占内存。深度校验每进入一个新数据集，计数重新开始。</p>
+<p>默认值取可用 CPU 数与 8 的较小值。文件按大小降序分给累计字节数最少的读取线程，最终按路径排序。<code>--jobs N</code> 或 Python 的 <code>jobs=N</code> 适合临时降低 NAS 压力。每个并发读取的文件最多分配 16 MiB 读缓冲，目录扫描、清单和线程另占内存。深度校验每进入一个新数据集，计数重新开始。</p>
 <p>在<a href="../examples/">示例环境</a>中对同一份数据执行两种模式。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span><span class="n">mode</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1589,7 +1590,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>dep_status</code> 只列直接上游，<code>diff</code> 只描述目标自身。文件变化时请求 <code>--show-diff</code> 可见 <code>added</code>、<code>removed</code>、<code>modified</code>、<code>type_changed</code>，修改项包含路径与新旧字节数。人类可读输出每类最多 50 条，<code>--json</code> 返回完整内容。脚本要检查 JSON 的 <code>status</code>，仅凭 <code>query</code> 退出码不能判定健康。</p>
+<p><code>dep_status</code> 只列直接上游，<code>diff</code> 只描述目标自身。文件变化时请求 <code>--show-diff</code> 可见 <code>added</code>、<code>removed</code>、<code>modified</code>、<code>type_changed</code>，修改项包含路径与新旧字节数。人类可读输出每类最多 50 条，<code>--json</code> 返回完整内容。<code>verify</code> 校验通过返回 0，自身损坏返回 2，依赖损坏返回 3，占用返回 4，执行错误通常为 1。<code>--json</code> 不改变退出码。仅查询元数据成功不能证明磁盘内容健康。</p>
 <h2 id="_4">异常和恢复<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1638,7 +1639,7 @@
 <li>持有外部写入权期间，将标记恢复为 <code>Free</code>，然后执行 <code>update_merkle</code>。检查新基线后释放外部写入权。</li>
 </ol>
 <p><code>Reading</code> 允许校验和基线更新，但仍禁止覆盖登记。其他忙碌状态会阻止基线更新，校验遇到这些状态也不会保存新结果。</p>
-<p>遇到遗留标记，用 <code>dsf query ID --level meta-only</code> 查看 <code>busy_owner</code> 和 <code>busy_since</code>。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 <code>dsf unlock ID</code>。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。</p>
+<p>遇到遗留标记，用 <code>dsf query ID</code> 查看 <code>busy_owner</code> 和 <code>busy_since</code>。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 <code>dsf unlock ID</code>。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。</p>
 
 
 
@@ -1691,13 +1692,13 @@
         
         
           
-          <a href="../upgrade/" class="md-footer__link md-footer__link--next" aria-label="下一页: 从 v0.2.1 升级">
+          <a href="../upgrade/" class="md-footer__link md-footer__link--next" aria-label="下一页: 升级与备份">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 下一页
               </span>
               <div class="md-ellipsis">
-                从 v0.2.1 升级
+                升级与备份
               </div>
             </div>
             <div class="md-footer__button md-icon">

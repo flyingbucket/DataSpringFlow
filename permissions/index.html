@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1669,7 +1669,7 @@ getfacl<span class="w"> </span>-p<span class="w"> </span>/var/lib/dataspringflow
 </ol>
 <p>审计目录上的读取权限也可能覆盖该目录中存放的说明和其他文件。执行前请检查实际路径。撤销后用 <code>getfacl</code> 复核家目录和 DSF 目录的访问及默认规则。</p>
 <h2 id="_7">空引用列表能否证明安全删除<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h2>
-<p><code>dsf referrers ID</code> 和 <code>svc.reference_report(ID)</code> 查询直接下游。查询全局登记时，审计关闭或调用者缺少审计资格会提示“未包含其他用户的私有登记”。部分用户库打不开时也会返回范围提示。跨用户发现只检查标准的 <code>~/.local/share/dataspringflow/dsf.db</code>，无法枚举他人的自定义路径。</p>
+<p><code>dsf referrers ID</code> 和 <code>svc.reference_report(ID)</code> 查询直接下游。查询全局登记时，审计关闭或调用者缺少审计资格会提示“未包含其他用户的私有登记”。部分用户库打不开时也会返回范围提示。跨用户审计优先读取对方的 <code>~/.config/dataspringflow/config.yaml</code>，按配置中的绝对路径查库。读取不到配置时回退到 <code>~/.local/share/dataspringflow/dsf.db</code>。审计员需要相应目录的穿越权限以及配置和库的读取权限。其他账号的 <code>XDG_CONFIG_HOME</code> 无法从外部推断。需要完整审计时请使用默认配置和数据目录。</p>
 <p>以下代码在<a href="../examples/">示例环境</a>中只读检查，不执行删除。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">refs</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">reference_report</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">warning</span><span class="p">:</span>
@@ -1682,7 +1682,7 @@ getfacl<span class="w"> </span>-p<span class="w"> </span>/var/lib/dataspringflow
 </code></pre></div>
 <p>当前只连接临时私有库，已发现一个下游，应先处理派生集的依赖。实际共享环境中，还要检查未覆盖的用户、占用状态和同名 ID。</p>
 <h2 id="web">Web 服务边界<a class="headerlink" href="#web" title="Permanent link">&para;</a></h2>
-<p>工作台通过<strong>启动服务的系统账号</strong>访问登记、说明和数据。能够访问该 HTTP 服务的用户可能看到该账号可见的信息，并能触发读取文件的校验请求。默认优先使用 <code>dsf serve --host 127.0.0.1</code>，对外服务前另行设置身份验证和网络访问控制。</p>
+<p>工作台通过<strong>启动服务的系统账号</strong>访问登记、说明和数据。能够访问该 HTTP 服务的用户可能看到该账号可见的信息，并能触发读取文件的校验请求。默认只监听 <code>127.0.0.1:8080</code>。绑定非回环地址会显示警告，对外服务前请另行设置身份验证和网络访问控制。每个服务进程同时只接受一次校验，繁忙时返回 HTTP 409。默认只允许 Quick，Full 请求会返回 HTTP 403。确实需要完整读取时，用 <code>dsf serve --allow-full-verify</code> 启动。</p>
 
 
 

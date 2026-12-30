@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -721,7 +721,7 @@
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
-        三张表如何关联
+        三张基线表如何关联
       
     </span>
   </a>
@@ -794,6 +794,17 @@
     <span class="md-ellipsis">
       
         dataset_deps · 依赖边
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hash_checkpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hash_checkpoints · 中断续跑
       
     </span>
   </a>
@@ -1458,7 +1469,7 @@
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
-        三张表如何关联
+        三张基线表如何关联
       
     </span>
   </a>
@@ -1538,6 +1549,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#hash_checkpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hash_checkpoints · 中断续跑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1577,9 +1599,10 @@
 
 
 <h1 id="schema">元数据 Schema 与字段字典<a class="headerlink" href="#schema" title="Permanent link">&para;</a></h1>
-<p><strong>SQLite Schema v6 · Merkle v2 · DataSpringFlow v0.3.0</strong></p>
-<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 6 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
-<h2 id="_1">三张表如何关联<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<p><strong>SQLite Schema v8 · Merkle v2 · DataSpringFlow v0.3.1</strong></p>
+<p>已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读<a href="../upgrade/">升级说明</a>。</p>
+<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 8 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
+<h2 id="_1">三张基线表如何关联<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
 <div class="relations"><b>files<small>多个文件行</small></b><span aria-label="指向登记">→</span><b>datasets<small>一个 name@tag</small></b><span aria-label="由子登记指向">←</span><b>dataset_deps<small>多条直接依赖</small></b></div>
 
 <p><code>files.dataset_id</code> 和 <code>dataset_deps.child_id</code> 都外键引用本库的 <code>datasets.id</code>。删除登记会级联删除这些行。<code>parent_id</code> 可以指向另一个注册中心，没有外键。一个下游可依赖多个上游，同一个上游也可被多个下游使用。</p>
@@ -1664,14 +1687,19 @@
 <td>1 表示待重算，当前规则为 2</td>
 </tr>
 <tr>
+<td><code>sha256_enabled</code></td>
+<td>INTEGER</td>
+<td>0 关闭、1 开启。控制登记和更新基线时是否同步计算普通文件 SHA-256，原有记录默认 0</td>
+</tr>
+<tr>
 <td><code>file_count</code></td>
 <td>INTEGER?</td>
-<td>普通文件数。空目录为 0，未知为 NULL</td>
+<td>普通文件与指向文件的符号链接总数，按路径计数。空目录为 0，未知为 NULL</td>
 </tr>
 <tr>
 <td><code>total_bytes</code></td>
 <td>INTEGER?</td>
-<td>普通文件的逻辑字节数总和，不代表磁盘实际分配空间</td>
+<td>与 <code>file_count</code> 同范围的逻辑字节数总和，不代表磁盘实际分配空间</td>
 </tr>
 <tr>
 <td><code>created_at</code></td>
@@ -1679,9 +1707,14 @@
 <td>最初登记的 UTC Unix 秒，覆盖时保留，旧登记可能未知</td>
 </tr>
 <tr>
+<td><code>content_updated_at</code></td>
+<td>INTEGER?</td>
+<td>基线或数据位置更新的 Unix 纳秒时间戳。标注写入不会改变它，校验和更新可与标注并行</td>
+</tr>
+<tr>
 <td><code>updated_at</code></td>
 <td>INTEGER?</td>
-<td>登记、更新基线、覆盖、修改扩展字段时写入的 UTC Unix 秒</td>
+<td>登记、更新基线、迁移路径、覆盖、修改扩展字段时写入的 UTC Unix 秒</td>
 </tr>
 </tbody>
 </table>
@@ -1760,6 +1793,11 @@
 <td>字节数，目录为 0；符号链接使用目标信息</td>
 </tr>
 <tr>
+<td><code>link_dir</code></td>
+<td>INTEGER</td>
+<td>1 表示指向目录的符号链接，其他条目为 0</td>
+</tr>
+<tr>
 <td><code>mtime_ns</code></td>
 <td>INTEGER</td>
 <td>UTC Unix <strong>纳秒</strong>。不要直接当成秒时间戳</td>
@@ -1768,6 +1806,11 @@
 <td><code>content_hash</code></td>
 <td>BLOB</td>
 <td>32 字节原始摘要，Python 返回 64 位十六进制字符串</td>
+</tr>
+<tr>
+<td><code>sha256</code></td>
+<td>BLOB?</td>
+<td><a href="../manifests/#sha256">普通文件的实测 SHA-256</a>，32 字节。<code>row.sha256</code> 为 64 个小写十六进制字符或 <code>None</code>，不参与 Merkle 根计算</td>
 </tr>
 <tr>
 <td><code>extra_json</code></td>
@@ -1800,25 +1843,28 @@
 </tbody>
 </table>
 <p>复合主键 <code>(child_id, parent_id)</code> 防止同一条边重复。<code>idx_deps_parent</code> 支持反向查询。<code>MetaData.dependencies</code> 由这张表汇总，包含直接上游。依赖图 JSON 中的 <code>source</code> 对应 child，<code>target</code> 对应 parent。工作台的流向箭头则从输入指向派生集。</p>
+<h2 id="hash_checkpoints">hash_checkpoints · 中断续跑<a class="headerlink" href="#hash_checkpoints" title="Permanent link">&para;</a></h2>
+<p>登记或更新时，已经算完的普通文件按 <code>dataset_id</code>、根路径 <code>root</code> 和相对路径 <code>rel_path</code> 暂存。重跑时核对 <code>size</code>、<code>mtime_ns</code> 和 <code>ctime_ns</code>，匹配后可复用 <code>content_hash</code> 与可选的 <code>sha256</code>。需要 SHA-256 但没有相应摘要时会重读。完整校验不使用这些记录。</p>
+<p>此表独立于已提交的基线。首次登记中断时可以有续跑记录而没有 <code>datasets</code> 行。提交成功或删除登记时清理对应记录。</p>
 <h2 id="_5">只读检查实际数据库<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>在<a href="../examples/">临时环境</a>中执行。连接显式使用 <code>mode=ro</code>，不会触发 DSF 的自动迁移。业务写入请使用服务 API。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">db</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span> <span class="o">+</span> <span class="s2">&quot;?mode=ro&quot;</span><span class="p">,</span> <span class="n">uri</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;PRAGMA user_version&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-<span class="go">(6,)</span>
+<span class="go">(8,)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;SELECT child_id, parent_id FROM dataset_deps&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
 <span class="go">[(&#39;clean@v1&#39;, &#39;raw@v1&#39;)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">sql</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
 <span class="gp">... </span><span class="s2">SELECT d.id, d.file_count, COUNT(f.rel_path), COALESCE(SUM(f.size), 0)</span>
 <span class="gp">... </span><span class="s2">FROM datasets AS d LEFT JOIN files AS f</span>
-<span class="gp">... </span><span class="s2">ON d.id = f.dataset_id AND f.entry_type = 0</span>
+<span class="gp">... </span><span class="s2">ON d.id = f.dataset_id AND f.entry_type != 1 AND f.link_dir = 0</span>
 <span class="gp">... </span><span class="s2">GROUP BY d.id ORDER BY d.id</span>
 <span class="gp">... </span><span class="s2">&quot;&quot;&quot;</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">sql</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
 <span class="go">[(&#39;clean@v1&#39;, 1, 1, 11), (&#39;raw@v1&#39;, 1, 1, 11)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </code></pre></div>
-<p>两行的第二列和第三列一致，表示登记计数和普通文件行数相符。最后的 11 是字节数。此查询只说明库内记录一致；确认磁盘仍与基线一致还需<a href="../verification/">执行校验</a>。</p>
+<p>两行的第二列和第三列一致，表示登记计数和参与统计的文件行数相符。最后的 11 是字节数。此查询只说明库内记录一致；确认磁盘仍与基线一致还需<a href="../verification/">执行校验</a>。</p>
 <h2 id="merkle-v2">Merkle v2 计算规则<a class="headerlink" href="#merkle-v2" title="Permanent link">&para;</a></h2>
 <ol>
 <li>普通文件对所有原始字节计算 BLAKE3。文件改名不改变这一级摘要。</li>
@@ -1866,7 +1912,7 @@
       <nav class="md-footer__inner md-grid" aria-label="页脚" >
         
           
-          <a href="../upgrade/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 从 v0.2.1 升级">
+          <a href="../upgrade/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 升级与备份">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1876,7 +1922,7 @@
                 上一页
               </span>
               <div class="md-ellipsis">
-                从 v0.2.1 升级
+                升级与备份
               </div>
             </div>
           </a>

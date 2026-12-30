@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.3.0 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.3.1 使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    从 v0.2.1 升级
+    升级与备份
   
 
     
@@ -1435,7 +1435,7 @@
 <h1 id="_1">复现实验环境<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>本节的所有示例使用同一份微型数据。你可以改名、删文件、模拟上游损坏，退出后由 Python 清理临时目录。脚本只连接自己创建的 SQLite 库，不加载本机的私有库和全局库。</p>
 <h2 id="_2">启动示例<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>先<a href="../start/">安装 v0.3.0 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
+<p>先<a href="../start/">安装 v0.3.1 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
 <div class="language-bash highlight"><pre><span></span><code>python<span class="w"> </span>-i<span class="w"> </span>registry_demo.py
 </code></pre></div>
 <p><strong>启动输出</strong></p>
@@ -1462,8 +1462,9 @@
 </ul>
 <details class="example">
 <summary>查看初始化脚本的完整源码</summary>
-<div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Run with python -i registry_demo.py. Requires DataSpringFlow 0.3.0.&quot;&quot;&quot;</span>
+<div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Run with python -i registry_demo.py. Requires DataSpringFlow 0.3.1.&quot;&quot;&quot;</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">grp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
@@ -1527,6 +1528,35 @@
             <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">],</span>
             <span class="n">deps_check</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">,</span>
         <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">with_global</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Attach a second disposable SQLite registry, without changing OS groups.&quot;&quot;&quot;</span>
+        <span class="n">shared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;global.yaml&quot;</span>
+        <span class="n">shared</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+            <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">&quot;groups&quot;</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">&quot;admin&quot;</span><span class="p">:</span> <span class="n">grp</span><span class="o">.</span><span class="n">getgrgid</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getegid</span><span class="p">())</span><span class="o">.</span><span class="n">gr_name</span><span class="p">,</span>
+                        <span class="s2">&quot;auditor&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="p">},</span>
+                    <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">&quot;private_sqlite_cfg&quot;</span><span class="p">:</span> <span class="p">{</span>
+                            <span class="s2">&quot;db_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;shared&quot;</span> <span class="o">/</span> <span class="s2">&quot;registry.db&quot;</span><span class="p">)</span>
+                        <span class="p">},</span>
+                        <span class="s2">&quot;global_repos&quot;</span><span class="p">:</span> <span class="p">[],</span>
+                    <span class="p">},</span>
+                <span class="p">}</span>
+            <span class="p">),</span>
+            <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">&quot;dataspringflow&quot;</span> <span class="o">/</span> <span class="s2">&quot;config.yaml&quot;</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+        <span class="n">config</span><span class="p">[</span><span class="s2">&quot;backend&quot;</span><span class="p">][</span><span class="s2">&quot;global_repos&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;sqlite&quot;</span><span class="p">,</span> <span class="s2">&quot;config_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">shared</span><span class="p">)}</span>
+        <span class="p">]</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">patch</span><span class="o">.</span><span class="n">dict</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">XDG_CONFIG_HOME</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">DSFService</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_tmp</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
