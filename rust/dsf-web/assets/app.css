@@ -204,14 +204,28 @@ dt, .hint, .related small { color: var(--muted) }
 .broken-deps { --type: var(--amber) }
 .in-use { --type: var(--teal) }
 .unknown { --type: var(--muted) }
-.graph-shell { display: grid; grid-template-columns: minmax(0, 1fr) 295px; overflow: hidden; height: max(520px, calc(100dvh - 215px)) }
-.stage { position: relative; min-width: 0 }
-#network { position: absolute; inset: 0 }
-.stage .search, .zoom, .stage .legend { position: absolute; left: 18px; top: 18px; width: min(270px, 65%); box-shadow: 0 3px 10px #0001 }
-.zoom { display: grid; width: auto; left: auto; right: 18px; gap: 3px; border: 1px solid var(--line); border-radius: 9px; padding: 4px; background: var(--surface) }
-.stage .legend { top: auto; bottom: 15px; width: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 13px; pointer-events: none }
-.inspector { border-left: 1px solid var(--line); padding: 24px; overflow: auto; overflow-wrap: anywhere }
-.inspector h2 { font-size: 18px; margin-bottom: 18px }
+.graph-shell { display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow: hidden; height: max(520px, calc(100dvh - 215px)) }
+.stage { position: relative; min-width: 0; --inset: 16px }
+#network { position: absolute; inset: 0; background: var(--bg) }
+.stage .search, .graph-settings, .zoom, .stage .legend, #feedback { position: absolute }
+.stage .search { left: var(--inset); top: var(--inset); width: min(250px, 65%) }
+#feedback { left: var(--inset); top: 64px; max-width: 80%; padding: 6px 10px; color: var(--red); background: var(--surface); border-radius: 6px; font-size: 13px }
+.graph-settings { right: var(--inset); top: var(--inset); z-index: 1 }
+.graph-settings summary, #close { display: grid; place-items: center; color: var(--muted); width: 39px; height: 39px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; cursor: pointer }
+.graph-settings summary::-webkit-details-marker { display: none }
+.graph-settings summary:hover, #close:hover { background: var(--raised); color: var(--text) }
+.graph-settings[open] summary { color: var(--mint); background: var(--accent-bg) }
+#settings { position: absolute; right: 0; top: 47px; width: min(268px, 80vw); padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 32px #0002 }
+#settings h3 { margin-bottom: 5px; font-size: 14px }
+#settings h3:not(:first-child) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
+#settings label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 13px; color: var(--muted) }
+#settings input { accent-color: var(--mint); flex: none; max-width: 49%; margin: 0; cursor: pointer }
+#settings button { width: 100%; margin-top: 14px; min-height: 32px; font-size: 13px }
+.zoom { display: flex; right: var(--inset); bottom: var(--inset); gap: 2px; border: 1px solid var(--line); border-radius: 9px; padding: 3px; background: var(--surface) }
+.stage .legend { left: var(--inset); bottom: var(--inset); margin: 0; min-height: 39px; padding: 0 6px; background: var(--bg); border-radius: 8px; pointer-events: none }
+.inspector { width: clamp(250px, 24vw, 310px); border-left: 1px solid var(--line); padding: 24px; overflow: auto; overflow-wrap: anywhere }
+.inspector h2 { font-size: 18px; margin-bottom: 18px; justify-content: space-between }
+#close { width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0 }
 .inspector h3 { margin: 16px 0 5px }
 .primary { width: 100%; background: var(--mint); border: none; color: var(--bg); margin: 18px 0 8px; font-weight: 600 }
 .primary:hover { background: color-mix(in srgb, var(--mint) 85%, var(--text)) }
@@ -231,7 +245,6 @@ dt, .hint, .related small { color: var(--muted) }
     .metrics { gap: 10px }
     nav { gap: 18px }
     .version { display: none }
-    .graph-shell { grid-template-columns: minmax(0, 1fr) 250px }
     .inspector { padding: 18px }
 }
 @media (max-width: 820px) {
@@ -247,9 +260,9 @@ dt, .hint, .related small { color: var(--muted) }
     .workspace, .graph-shell { display: block; height: auto }
     .sidebar { position: static; height: auto; margin-bottom: 22px; gap: 10px }
     .scroll { max-height: 158px }
-    .stage { height: max(390px, 55dvh) }
-    .inspector { border-top: 1px solid var(--line); border-left: 0 }
-    .stage .legend { left: 10px; bottom: 10px; margin-right: 10px; font-size: 12px }
+    .stage { height: max(410px, 65dvh); --inset: 10px }
+    .inspector { width: auto; border-top: 1px solid var(--line); border-left: 0 }
+    .stage .legend { font-size: 12px; max-width: calc(100% - 142px); gap: 4px 10px; justify-content: flex-start }
     .list .dataset-card { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px }
     .list .card-meta { flex-direction: column; align-items: flex-end }
     .list .tile { display: none }
@@ -272,8 +285,6 @@ dt, .hint, .related small { color: var(--muted) }
     .list .counts { flex-direction: column; align-items: flex-end; gap: 0 }
     .list .name { flex-wrap: wrap; gap: 3px }
     .list .name .tag { max-width: 100% }
-    .stage .search { left: 10px; top: 10px }
-    .zoom { right: 10px; top: 10px }
 }
 @media (max-width: 510px) {
     nav { gap: 0; justify-content: space-between }

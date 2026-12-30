@@ -19,6 +19,20 @@
             <input id="find" type="search" aria-label="Find dataset" list="nodes" placeholder="Find dataset…" autocomplete="off">
             <datalist id="nodes"></datalist>
         </form>
+        <p id="feedback" role="status" hidden></p>
+        <details class="graph-settings">
+            <summary aria-label="Graph settings" title="Graph settings"><svg><use href="/assets/icons.svg#filter"/></svg></summary>
+            <form id="settings">
+                <h3>Display</h3>
+                <label>Labels <input type="range" name="labels" min="0" max="100" value="75"></label>
+                <label>Always show arrows <input type="checkbox" name="arrows"></label>
+                <h3>Forces</h3>
+                <label>Center force <input type="range" name="center" min="5" max="80" value="15"></label>
+                <label>Repulsion <input type="range" name="repulsion" min="500" max="12000" step="100" value="7200"></label>
+                <label>Link distance <input type="range" name="distance" min="40" max="300" value="120"></label>
+                <button type="reset">Reset defaults</button>
+            </form>
+        </details>
         <div class="zoom">
             <button id="plus" aria-label="Zoom in" title="Zoom in"><svg><use href="/assets/icons.svg#plus"/></svg></button>
             <button id="minus" aria-label="Zoom out" title="Zoom out"><svg><use href="/assets/icons.svg#minus"/></svg></button>
@@ -26,18 +40,15 @@
         </div>
         <div class="legend">
             <span data-kind="root">Root</span><span data-kind="derived">Derived</span>
-            <span class="broken" id="missing" hidden>Missing</span>Upstream → downstream
+            <span class="broken" id="missing" hidden>Missing</span>
         </div>
     </div>
-    <aside class="inspector">
-        <h2>Dataset details</h2>
-        <p class="hint" id="feedback" role="status">Select a node to inspect its connections. Drag nodes to rearrange the graph or scroll to zoom.</p>
-        <div id="selected" hidden>
-            <h3></h3>
-            <p class="hint" id="attributes"></p>
-            <a class="button primary" id="inspect">Open workspace <svg><use href="/assets/icons.svg#arrow"/></svg></a>
-            <div id="neighbors"></div>
-        </div>
+    <aside class="inspector" id="selected" hidden>
+        <h2>Dataset details <button id="close" aria-label="Close details" title="Close details (Esc)"><svg><use href="/assets/icons.svg#close"/></svg></button></h2>
+        <h3></h3>
+        <p class="hint" id="attributes"></p>
+        <a class="button primary" id="inspect">Open workspace <svg><use href="/assets/icons.svg#arrow"/></svg></a>
+        <div id="neighbors"></div>
     </aside>
 </section>
 {% else %}
