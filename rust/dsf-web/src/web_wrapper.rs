@@ -14,6 +14,7 @@ use dsf_api::{
 };
 use dsf_core::service::DSFService;
 
+use crate::description;
 use crate::registry::Registry;
 use crate::views::{DatasetWorkspaceView, DetailedPanelView, GraphView, IndexView, ReferrersView};
 
@@ -121,10 +122,21 @@ async fn detailed_panel_ui_handler(
 ) -> impl IntoResponse {
     match service.query_meta(&query.id, None) {
         Ok(rows) => match rows.into_iter().next() {
-            Some(row) => DetailedPanelView {
-                detail: row.1.into(),
+            Some(row) => {
+                let detail: MetaDetailDto = row.1.into();
+                let path = detail.description_path.clone();
+                let id = detail.id.clone();
+                let description = tokio::task::spawn_blocking(move || {
+                    description::load(std::path::Path::new(&path), &id)
+                })
+                .await
+                .unwrap_or(Err("Could not load the description."));
+                DetailedPanelView {
+                    detail,
+                    description,
+                }
+                .into_response()
             }
-            .into_response(),
             None => StatusCode::NOT_FOUND.into_response(),
         },
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {

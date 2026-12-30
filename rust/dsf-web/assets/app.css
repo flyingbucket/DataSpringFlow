@@ -163,6 +163,38 @@ dt, .hint, .related small { color: var(--muted) }
 .related small { display: block; font-size: 12px }
 .hint { font-size: 14px; line-height: 1.65 }
 
+/* Document styles stay inside the description panel. */
+.description > h2 { margin-bottom: 7px }
+.description summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none }
+.description summary::-webkit-details-marker { display: none }
+.description summary h2 { margin: 0 }
+.description summary svg { color: var(--muted); transform: rotate(-90deg) }
+.description details[open] summary svg { transform: none }
+.description summary:hover svg { color: var(--mint) }
+.markdown { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.75 }
+.markdown > :first-child { margin-top: 0 }
+.markdown > :last-child { margin-bottom: 0 }
+.markdown :where(p, ul, ol, pre, blockquote, table, hr) { margin: 0 0 14px }
+.markdown :is(h1, h2, h3, h4, h5, h6) { display: block; font-weight: 600; letter-spacing: -.015em; line-height: 1.4; margin: 22px 0 8px }
+.markdown h1 { font-size: 22px }
+.markdown h2 { font-size: 19px }
+.markdown h3 { font-size: 17px }
+.markdown a { color: var(--mint); text-decoration: underline; text-underline-offset: 3px }
+.markdown a:hover { color: var(--text) }
+.markdown :is(ul, ol) { padding-left: 1.5em }
+.markdown li::marker { color: var(--mint) }
+.markdown li :is(ul, ol) { margin-bottom: 0 }
+.markdown input[type=checkbox] { accent-color: var(--mint); margin-right: 6px }
+.markdown :not(pre) > code { background: var(--raised); color: var(--mint); padding: 2px 5px; border-radius: 4px }
+.markdown pre { border: 1px solid var(--line); background: var(--bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.45 }
+.markdown blockquote { padding: 8px 15px; margin-inline: 0; border-left: 3px solid var(--mint); background: var(--accent-bg) }
+.markdown blockquote > :last-child { margin-bottom: 0 }
+.markdown hr { border: 0; border-top: 1px solid var(--line) }
+.markdown table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 14px }
+.markdown :is(th, td) { padding: 7px 13px; border: 1px solid var(--line); min-width: 6em; overflow-wrap: normal }
+.markdown th { background: var(--raised); font-weight: 600; text-align: left }
+.markdown img { max-width: 100%; height: auto; border-radius: 7px; vertical-align: middle }
+
 /* Lineage and force graph */
 .canvas { background: radial-gradient(var(--dot) .9px, transparent 1px) center / 18px 18px, var(--bg); overflow: hidden }
 #dag-network { height: 345px; border: 1px solid var(--line); border-radius: 10px }

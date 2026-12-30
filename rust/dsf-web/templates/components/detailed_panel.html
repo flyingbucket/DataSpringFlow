@@ -3,6 +3,7 @@
     <a class="button" href="/graph?id={{ detail.id|urlencode_strict }}"><svg><use href="/assets/icons.svg#graph"/></svg>View in graph</a>
 </div>
 {% include "detailed_meta.html" %}
+{% include "description.html" %}
 <section class="panel">
     <h2>Dependency lineage</h2>
     {% include "dependency_dag.html" %}

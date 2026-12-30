@@ -1,0 +1,15 @@
+<section class="panel description">
+    {% match description %}
+    {% when Ok with (html) %}
+    <details open>
+        <summary>
+            <h2>Dataset description</h2>
+            <svg aria-hidden="true"><use href="/assets/icons.svg#chevron"/></svg>
+        </summary>
+        <div class="markdown">{{ html|safe }}</div>
+    </details>
+    {% when Err with (message) %}
+    <h2>Dataset description</h2>
+    <p class="hint">{{ message }}</p>
+    {% endmatch %}
+</section>
