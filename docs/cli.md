@@ -7,7 +7,7 @@
 | 命令 | 主要用途 |
 | --- | --- |
 | `dsf init` · `dsf show-config` | 初始化当前用户、查看配置和挂载后端 |
-| `dsf venv-install` · `dsf venv-install --uv` | [将 pydsf 安装到已激活的虚拟环境](start.md#venv-install)，开发分支可用 |
+| `dsf venv-install` · `dsf venv-install --uv` | [将 pydsf 安装到已激活的虚拟环境](start.md#venv-install)，支持 pip 和 uv add |
 | `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
 | `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
 | `dsf register … --sha256` | 登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
@@ -87,6 +87,7 @@ dsf verify manual_demo@v1 --show-diff --json
 服务默认监听 `127.0.0.1:8080`，只允许 Quick。若要开放 Full，运行 `dsf serve --allow-full-verify`。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读[访问边界](permissions.md)。
 
 - **概览** `/` 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。
+- **[聚合视图](views.md#web-views)** `/views` 展示已保存的视图卡片，点击后可浏览分组、查找成员和打开数据集详情。
 - **全局力图** `/graph` 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。
 - **工作台** `/workspace?id=manual_demo@v1` 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 **Verify** 后执行深度校验。只有启动时开放 Full 才能切换模式。上游有问题时，进入对应节点查看它自身的差异。
 
