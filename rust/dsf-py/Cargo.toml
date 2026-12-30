@@ -8,6 +8,7 @@ name = "pydsf"
 crate-type = ["cdylib"]
 
 [dependencies]
+dsf-api.workspace = true
 dsf-core = { workspace = true }
 pyo3.workspace = true
 pyo3-log.workspace = true

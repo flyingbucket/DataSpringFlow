@@ -15,8 +15,9 @@ fn create_dummy_metadata(name: &str, tag: &str) -> MetaData {
         script_path: PathBuf::from(format!("/mock/scripts/{}.py", name)),
         owner: "mockuser$nobody".to_string(),
         dependencies: vec!["base_dataset@v1.0".to_string(), "labels@v2.0".to_string()],
-        merkle_tree_path: PathBuf::from(format!("/mock/merkle/{}.bincode", name)),
+
         busy_status: DataSetBusyStatus::Free,
+        ..Default::default()
     }
 }
 
@@ -97,8 +98,7 @@ fn test_get_metadata_not_found_returns_none() {
     // 探测不存在的 ID
     let res = backend.get_metadata("ghost_dataset@v9.9");
     assert!(res.is_err(), "对于不存在的 ID，应该返回 Err");
-    let backend_err = res.unwrap_err();
-    let io_err = backend_err.to_io_error();
+    let io_err = res.unwrap_err();
     assert_eq!(
         io_err.kind(),
         std::io::ErrorKind::NotFound,
@@ -123,8 +123,7 @@ fn test_delete_metadata_success_and_fail_subsequent() {
     // 确认已经被清除
     let check = backend.get_metadata(id);
     assert!(check.is_err(), "对于不存在的 ID，应该返回 Err");
-    let backend_err = check.unwrap_err();
-    let io_err = backend_err.to_io_error();
+    let io_err = check.unwrap_err();
     assert_eq!(
         io_err.kind(),
         std::io::ErrorKind::NotFound,
@@ -136,8 +135,7 @@ fn test_delete_metadata_success_and_fail_subsequent() {
     let res = backend.delete_metadata(id);
     assert!(res.is_err(), "重复删除同一个 ID 应当报错");
 
-    let backend_err = res.unwrap_err();
-    let io_err = backend_err.to_io_error();
+    let io_err = res.unwrap_err();
     assert_eq!(
         io_err.kind(),
         std::io::ErrorKind::NotFound,
@@ -229,4 +227,18 @@ fn test_mark_status_not_found() {
         }
         other => panic!(r#"预期返回 DatasetNotFound，但实际得到了: {:?}"#, other),
     }
+}
+
+#[test]
+fn references_are_exact_and_read_only_connections_work() {
+    let dir = tempdir().unwrap();
+    let cfg = SqliteConfig::new(dir.path().join("reg.db"));
+    let db = SqliteBackend::new(cfg.clone()).unwrap();
+    let mut m = create_dummy_metadata("child", "v1");
+    m.dependencies = vec!["axb@v1".into()];
+    db.save_metadata(&m).unwrap();
+    let reader = SqliteBackend::open_readonly(cfg).unwrap();
+    assert!(reader.check_is_referenced("a_b@v1").unwrap().is_empty());
+    assert_eq!(reader.check_is_referenced("axb@v1").unwrap(), ["child@v1"]);
+    assert!(reader.save_metadata(&m).is_err());
 }

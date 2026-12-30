@@ -1,16 +1,10 @@
-use std::collections::HashMap;
-use std::fmt;
-use std::io;
-use std::path::PathBuf;
-
-use crate::backend::StackedBackend;
 use crate::{
-    backend::BackendRef,
-    dag::{DatasetGraph, DatasetGraphError},
-    merkle::{FileMerkleTree, HashRes, MerkleTreeSnapshot},
-    utils::{get_username, hashres_to_hex},
+    backend::{BackendRef, BackendResult, DsfError, WriteMode},
+    merkle::{self, EntryType, Extra, FileMerkleTree, FileRow, HashOptions, VerifyMode},
+    utils::{display_path, get_username, hashres_to_hex, now},
 };
-
+use serde::Serialize;
+use std::{collections::BTreeMap, fmt, io, path::PathBuf};
 #[derive(Debug)]
 pub enum MetaDataError {
     InvalidName(String),
@@ -40,7 +34,7 @@ impl fmt::Display for MetaDataError {
 
 impl std::error::Error for MetaDataError {}
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct MetaData {
     pub name: String,
     pub tag: String,
@@ -50,7 +44,19 @@ pub struct MetaData {
     pub script_path: PathBuf,
     pub owner: String,
     pub dependencies: Vec<String>,
-    pub merkle_tree_path: PathBuf,
+    pub merkle_version: u32,
+    pub file_count: Option<u64>,
+    pub total_bytes: Option<u64>,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    pub script_hash: Option<String>,
+    pub script_commit: Option<String>,
+    pub extra: Extra,
+    pub last_verified_at: Option<i64>,
+    pub last_verify_status: Option<String>,
+    pub last_verify_mode: Option<String>,
+    pub busy_owner: Option<String>,
+    pub busy_since: Option<i64>,
     pub busy_status: DataSetBusyStatus,
 }
 
@@ -58,69 +64,80 @@ impl MetaData {
     pub fn id(&self) -> String {
         format!("{}@{}", self.name, self.tag)
     }
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
-        name: &str,
-        tag: &str,
-        path: PathBuf,
-        description_path: Option<PathBuf>,
-        script_path: PathBuf,
-        owner_nickname: Option<String>,
-        dependencies: Vec<String>,
-        merkle_tree_path: PathBuf,
-        busy_status: DataSetBusyStatus,
-    ) -> Result<Self, MetaDataError> {
-        if name.contains('@') {
-            return Err(MetaDataError::InvalidName(
-                "name must not contain '@'".to_string(),
-            ));
-        }
-        if tag.contains('@') {
-            return Err(MetaDataError::InvalidTag(
-                "tag must not contain '@'".to_string(),
-            ));
-        }
-
-        let mut merkle_tree = FileMerkleTree::new(path.clone())?;
-        let hash = hashres_to_hex(merkle_tree.get_hash()?);
-        merkle_tree.save_to_disk(&merkle_tree_path)?;
-
-        let final_description_path = match description_path {
-            Some(p) => p,
-            None => {
-                let desc_dir =
-                    directories::ProjectDirs::from("io", "flyingbucket", "dataspringflow")
-                        .map(|proj| proj.data_dir().join("descriptions"))
-                        .unwrap_or_else(|| std::path::PathBuf::from("./data/descriptions"));
-
-                std::fs::create_dir_all(&desc_dir)?;
-                let p = desc_dir.join(format!("{}_{}.md", name, tag));
-
-                if !p.exists() {
-                    let mut f = std::fs::File::create(&p)?;
-                    use std::io::Write;
-                    writeln!(f, "# {}@{}", name, tag)?;
-                    writeln!(f)?;
-                    writeln!(f, "<!-- TODO: add dataset description -->")?;
-                }
-                p
-            }
+        opts: crate::service::RegisterOptions,
+        description_path: PathBuf,
+        hash_opts: HashOptions<'_>,
+    ) -> BackendResult<(Self, Vec<FileRow>)> {
+        crate::utils::validate_name_tag(&opts.name, &opts.tag)?;
+        let owner = Self::merge_owner_name(opts.owner_nickname)?;
+        let script_hash = if std::fs::metadata(&opts.script_path)?.is_file() {
+            let mut hasher = blake3::Hasher::new();
+            hasher.update_reader(std::fs::File::open(&opts.script_path)?)?;
+            Some(hasher.finalize().to_hex().to_string())
+        } else {
+            None
         };
-
-        let owner = Self::merge_owner_name(owner_nickname)?;
-
-        Ok(Self {
-            name: name.to_string(),
-            tag: tag.to_string(),
-            hash,
-            path,
-            description_path: final_description_path,
-            script_path,
+        let mut meta = Self {
+            name: opts.name,
+            tag: opts.tag,
+            path: opts.path,
+            description_path,
+            script_path: opts.script_path,
             owner,
-            dependencies,
-            merkle_tree_path,
-            busy_status,
-        })
+            dependencies: opts.dependencies,
+            script_hash,
+            script_commit: opts.script_commit,
+            extra: opts.extra,
+            ..Default::default()
+        };
+        let rows = meta.refresh(&[], hash_opts)?;
+        meta.created_at = meta.updated_at;
+        Ok((meta, rows))
+    }
+    pub fn require_current(&self) -> BackendResult<()> {
+        if self.merkle_version != merkle::VERSION {
+            return Err(DsfError::NeedsRehash { id: self.id() });
+        }
+        Ok(())
+    }
+    fn refresh(&mut self, old: &[FileRow], opts: HashOptions<'_>) -> BackendResult<Vec<FileRow>> {
+        if !matches!(
+            self.busy_status,
+            DataSetBusyStatus::Free | DataSetBusyStatus::Reading
+        ) {
+            return Err(DsfError::Busy {
+                id: self.id(),
+                status: self.busy_status,
+            });
+        }
+        let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate(old, opts)?;
+        self.hash = hashres_to_hex(hash);
+        self.merkle_version = merkle::VERSION;
+        self.file_count = Some(
+            rows.iter()
+                .filter(|r| r.entry_type == EntryType::File)
+                .count() as u64,
+        );
+        self.total_bytes = Some(
+            rows.iter()
+                .filter(|r| r.entry_type == EntryType::File)
+                .map(|r| r.size)
+                .sum(),
+        );
+        self.updated_at = Some(now());
+        Ok(rows)
+    }
+    pub fn recorded(&self) -> DataSetStatus {
+        if self.merkle_version != merkle::VERSION {
+            return DataSetStatus::Unverified;
+        }
+        match self.last_verify_status.as_deref() {
+            Some("healthy") => DataSetStatus::Healthy,
+            Some("broken") => DataSetStatus::Broken,
+            Some("broken_deps") => DataSetStatus::BrokenDeps,
+            _ => DataSetStatus::Unverified,
+        }
     }
 
     fn merge_owner_name(nickname: Option<String>) -> Result<String, MetaDataError> {
@@ -180,8 +197,10 @@ pub enum DataSetStatus {
     Busy(DataSetBusyStatus),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DataSetBusyStatus {
+    #[default]
     Free,
     Reading,
     Modifying,
@@ -243,132 +262,157 @@ impl fmt::Display for DataSetStatus {
         write!(f, "{}", self.as_str())
     }
 }
-#[derive(Clone, Debug)]
+
+impl Serialize for DataSetStatus {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Modified {
+    pub path: String,
+    pub old_size: u64,
+    pub new_size: u64,
+}
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DiffReport {
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+    pub modified: Vec<Modified>,
+    pub type_changed: Vec<String>,
+}
+impl DiffReport {
+    pub fn between(before: &[FileRow], after: &[FileRow]) -> Self {
+        let mut old: BTreeMap<_, _> = before.iter().map(|r| (&r.rel_path, r)).collect();
+        let mut report = Self::default();
+        for row in after {
+            let path = display_path(&row.rel_path);
+            match old.remove(&row.rel_path) {
+                None => report.added.push(path),
+                Some(r) if r.entry_type != row.entry_type => report.type_changed.push(path),
+                Some(r) if r.entry_type != EntryType::Dir && r.content_hash != row.content_hash => {
+                    report.modified.push(Modified {
+                        path,
+                        old_size: r.size,
+                        new_size: row.size,
+                    })
+                }
+                _ => {}
+            }
+        }
+        report.removed = old.keys().map(|p| display_path(p)).collect();
+        report
+    }
+}
+#[derive(Clone, Debug, Serialize)]
 pub struct DataSetVerifyRes {
     pub status: DataSetStatus,
     pub dep_status: Vec<DataSetStatus>,
+    pub mode: VerifyMode,
+    pub diff: Option<DiffReport>,
 }
-
+impl Default for DataSetVerifyRes {
+    fn default() -> Self {
+        Self {
+            status: DataSetStatus::Unverified,
+            dep_status: vec![],
+            mode: VerifyMode::Full,
+            diff: None,
+        }
+    }
+}
 impl DSFDataSet {
-    pub(crate) fn load_from_id(id: &str, backend: BackendRef) -> io::Result<Self> {
-        let metadata = backend.get_metadata(id).map_err(|e| e.to_io_error())?;
-
-        Ok(DSFDataSet {
-            metadata,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
+    pub(crate) fn load_from_id(id: &str, backend: BackendRef) -> BackendResult<Self> {
+        let metadata = backend.get_metadata(id)?;
+        let detailed_status = DataSetVerifyRes {
+            status: metadata.recorded(),
+            mode: if metadata.last_verify_mode.as_deref() == Some("quick") {
+                VerifyMode::Quick
+            } else {
+                VerifyMode::Full
             },
+            ..Default::default()
+        };
+        Ok(Self {
+            metadata,
+            detailed_status,
         })
     }
-
-    pub fn verify(
-        &mut self,
-        backend: &StackedBackend,
-        show_diff: bool,
-    ) -> Result<DataSetVerifyRes, DatasetGraphError> {
-        let root_id = self.metadata.id();
-        let mut graph = DatasetGraph::from_root(&root_id, backend)?;
-        let res = graph.verify_subgraph(&root_id, show_diff)?;
-        self.detailed_status = res.clone();
-        Ok(res)
-    }
-
     pub(crate) fn verify_single(
         &mut self,
         show_diff: bool,
-        dep_statuses: &[DataSetStatus],
-    ) -> io::Result<DataSetVerifyRes> {
+        deps: &[DataSetStatus],
+        backend: Option<BackendRef>,
+        opts: HashOptions<'_>,
+    ) -> BackendResult<DataSetVerifyRes> {
+        let m = &mut self.metadata;
+        m.require_current()?;
+        let mut result = DataSetVerifyRes {
+            mode: opts.mode,
+            dep_status: deps.to_vec(),
+            ..Default::default()
+        };
         if !matches!(
-            self.metadata.busy_status,
+            m.busy_status,
             DataSetBusyStatus::Free | DataSetBusyStatus::Reading
         ) {
-            let detailed_status = DataSetVerifyRes {
-                status: DataSetStatus::Busy(self.metadata.busy_status),
-                dep_status: dep_statuses.to_vec(),
-            };
-            self.detailed_status = detailed_status.clone();
-            return Ok(detailed_status);
-        }
-
-        let mut curr_merkle = FileMerkleTree::new(self.metadata.path.clone())?;
-        let curr_hash = hashres_to_hex(curr_merkle.get_hash()?);
-
-        let all_deps_healthy = dep_statuses
-            .iter()
-            .all(|&status| status == DataSetStatus::Healthy);
-
-        let self_status = if curr_hash == self.metadata.hash && all_deps_healthy {
-            DataSetStatus::Healthy
-        } else if curr_hash != self.metadata.hash {
-            if show_diff {
-                let old_tree =
-                    MerkleTreeSnapshot::load_from_disk(self.metadata.merkle_tree_path.clone())?;
-                self.find_differences(&old_tree, &curr_merkle);
-            }
-            DataSetStatus::Broken
+            result.status = DataSetStatus::Busy(m.busy_status);
         } else {
-            DataSetStatus::BrokenDeps
-        };
-
-        let detailed_status = DataSetVerifyRes {
-            status: self_status,
-            dep_status: dep_statuses.to_vec(),
-        };
-
-        self.detailed_status = detailed_status.clone();
-        Ok(detailed_status)
-    }
-
-    pub(crate) fn commit(&self, backend: BackendRef) -> io::Result<()> {
-        let _ = backend
-            .save_metadata(&self.metadata)
-            .map_err(|e| e.to_io_error());
-        Ok(())
-    }
-    pub(crate) fn refresh_hash_and_merkle(&mut self) -> io::Result<()> {
-        if !matches!(
-            self.metadata.busy_status,
-            DataSetBusyStatus::Free | DataSetBusyStatus::Reading
-        ) {
-            return Err(io::Error::new(
-                io::ErrorKind::ResourceBusy,
-                format!(
-                    "Cannot refresh merkle tree: Dataset is currently in busy status: {}",
-                    self.metadata.busy_status
-                ),
-            ));
-        }
-        let mut merkle = FileMerkleTree::new(self.metadata.path.clone())?;
-        self.metadata.hash = hashres_to_hex(merkle.get_hash()?);
-        merkle.save_to_disk(&self.metadata.merkle_tree_path)?;
-        Ok(())
-    }
-    pub(crate) fn refresh_and_commit(&mut self, backend: BackendRef<'_>) -> io::Result<()> {
-        self.refresh_hash_and_merkle()?;
-        self.commit(backend)
-    }
-
-    /// TODO: need UI or frontend refactor
-    fn find_differences(&self, old_tree: &MerkleTreeSnapshot, current_tree: &FileMerkleTree) {
-        let old_map: HashMap<PathBuf, HashRes> = old_tree
-            .entries
-            .iter()
-            .map(|e| (e.path.clone(), e.hash))
-            .collect();
-
-        for entry in &current_tree.entries {
-            if let Some(old_hash) = old_map.get(&entry.rel_path) {
-                if old_hash != &entry.hash {
-                    log::info!("File hash changed: {:?}", entry.rel_path);
-                }
+            let old = if let Some(be) = backend
+                && (show_diff || opts.mode == VerifyMode::Quick)
+            {
+                be.list_files(&m.id())?
             } else {
-                log::info!("New file: {:?}", entry.rel_path);
+                Vec::new()
+            };
+            let (hash, rows) = FileMerkleTree::new(m.path.clone())?.calculate(&old, opts)?;
+            result.status = if hashres_to_hex(hash) != m.hash {
+                if show_diff {
+                    result.diff = Some(DiffReport::between(&old, &rows));
+                }
+                DataSetStatus::Broken
+            } else if deps.iter().any(|s| *s != DataSetStatus::Healthy) {
+                DataSetStatus::BrokenDeps
+            } else {
+                DataSetStatus::Healthy
+            };
+            let at = now();
+            if let Some(be) = backend {
+                // A read-only global reader can verify data but cannot publish the result.
+                match be.record_verify(m, result.status.as_str(), opts.mode.as_str(), at) {
+                    Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                        log::warn!("Could not save verification for {}: {e}", m.id())
+                    }
+                    Err(e) => return Err(e),
+                    Ok(()) => {
+                        m.last_verified_at = Some(at);
+                        m.last_verify_status = Some(result.status.to_string());
+                        m.last_verify_mode = Some(opts.mode.as_str().into());
+                    }
+                }
             }
         }
+        self.detailed_status = result.clone();
+        Ok(result)
+    }
+    pub(crate) fn refresh_and_commit(
+        &mut self,
+        be: BackendRef,
+        mut opts: HashOptions<'_>,
+    ) -> BackendResult<()> {
+        let m = &mut self.metadata;
+        if m.merkle_version != merkle::VERSION {
+            opts.mode = VerifyMode::Full;
+        }
+        let before = m.clone();
+        let rows = m.refresh(&be.list_files(&m.id())?, opts)?;
+        m.last_verified_at = m.updated_at;
+        m.last_verify_status = Some("healthy".into());
+        m.last_verify_mode = Some(opts.mode.as_str().into());
+        be.write_dataset(m, &rows, WriteMode::Update(&before))
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,7 +424,6 @@ mod tests {
     fn create_mock_metadata(busy: DataSetBusyStatus) -> (MetaData, tempfile::TempDir) {
         let dir = tempdir().expect("Failed to create temp dir");
         let ds_path = dir.path().join("data");
-        let mt_path = dir.path().join("merkle.json");
         let script_path = dir.path().join("script.py");
 
         std::fs::create_dir(&ds_path).unwrap();
@@ -389,19 +432,19 @@ mod tests {
 
         File::create(&script_path).unwrap();
 
-        let meta = MetaData::new(
-            "test_ds",
-            "v1",
-            ds_path,
-            None,
-            script_path,
-            Some("tester".to_string()),
-            vec![],
-            mt_path,
-            busy,
+        let (mut meta, _) = MetaData::new(
+            crate::service::RegisterOptions {
+                name: "test_ds".into(),
+                tag: "v1".into(),
+                path: ds_path,
+                script_path,
+                ..Default::default()
+            },
+            dir.path().join("desc.md"),
+            Default::default(),
         )
-        .expect("Failed to create mock metadata");
-
+        .unwrap();
+        meta.busy_status = busy;
         (meta, dir)
     }
 
@@ -411,12 +454,11 @@ mod tests {
         let (meta_free, _dir1) = create_mock_metadata(DataSetBusyStatus::Free);
         let mut ds_free = DSFDataSet {
             metadata: meta_free,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
-        let res_free = ds_free.verify_single(false, &[]).unwrap();
+        let res_free = ds_free
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res_free.status,
             DataSetStatus::Healthy,
@@ -427,12 +469,11 @@ mod tests {
         let (meta_reading, _dir2) = create_mock_metadata(DataSetBusyStatus::Reading);
         let mut ds_reading = DSFDataSet {
             metadata: meta_reading,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
-        let res_reading = ds_reading.verify_single(false, &[]).unwrap();
+        let res_reading = ds_reading
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res_reading.status,
             DataSetStatus::Healthy,
@@ -445,14 +486,13 @@ mod tests {
         let (meta_mod, _dir) = create_mock_metadata(DataSetBusyStatus::Modifying);
         let mut ds_mod = DSFDataSet {
             metadata: meta_mod,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
 
         // 即使底层文件完全合法，只要标记为 Modifying，就必须立刻短路返回 Busy
-        let res = ds_mod.verify_single(false, &[]).unwrap();
+        let res = ds_mod
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res.status,
             DataSetStatus::Busy(DataSetBusyStatus::Modifying),
@@ -467,14 +507,11 @@ mod tests {
         let (meta_mod, _dir) = create_mock_metadata(DataSetBusyStatus::Modifying);
         let mut ds_mod = DSFDataSet {
             metadata: meta_mod,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
 
         // 尝试在一个正在被“修改中”的数据集上刷新 Hash，系统应当直接拒绝！
-        let result = ds_mod.refresh_hash_and_merkle();
+        let result = ds_mod.metadata.refresh(&[], Default::default());
 
         assert!(
             result.is_err(),
@@ -496,12 +533,11 @@ mod tests {
         let (meta_creating, _dir1) = create_mock_metadata(DataSetBusyStatus::Creating);
         let mut ds_creating = DSFDataSet {
             metadata: meta_creating,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
-        let res_creating = ds_creating.verify_single(false, &[]).unwrap();
+        let res_creating = ds_creating
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res_creating.status,
             DataSetStatus::Busy(DataSetBusyStatus::Creating),
@@ -512,12 +548,11 @@ mod tests {
         let (meta_deleting, _dir2) = create_mock_metadata(DataSetBusyStatus::Deleting);
         let mut ds_deleting = DSFDataSet {
             metadata: meta_deleting,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
-        let res_deleting = ds_deleting.verify_single(false, &[]).unwrap();
+        let res_deleting = ds_deleting
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res_deleting.status,
             DataSetStatus::Busy(DataSetBusyStatus::Deleting),
@@ -531,14 +566,13 @@ mod tests {
         let (meta_mod, _dir) = create_mock_metadata(DataSetBusyStatus::Modifying);
         let mut ds = DSFDataSet {
             metadata: meta_mod,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
 
         let mock_deps = vec![DataSetStatus::Healthy, DataSetStatus::BrokenDeps];
-        let res = ds.verify_single(false, &mock_deps).unwrap();
+        let res = ds
+            .verify_single(false, &mock_deps, None, Default::default())
+            .unwrap();
 
         assert_eq!(
             res.status,
@@ -565,13 +599,12 @@ mod tests {
 
         let mut ds = DSFDataSet {
             metadata: meta,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
 
-        let res = ds.verify_single(false, &[]).unwrap();
+        let res = ds
+            .verify_single(false, &[], None, Default::default())
+            .unwrap();
         assert_eq!(
             res.status,
             DataSetStatus::Broken,
@@ -585,14 +618,13 @@ mod tests {
         let (meta, _dir) = create_mock_metadata(DataSetBusyStatus::Free);
         let mut ds = DSFDataSet {
             metadata: meta,
-            detailed_status: DataSetVerifyRes {
-                status: DataSetStatus::Unverified,
-                dep_status: vec![],
-            },
+            detailed_status: DataSetVerifyRes::default(),
         };
 
         let bad_deps = vec![DataSetStatus::Healthy, DataSetStatus::Broken];
-        let res = ds.verify_single(false, &bad_deps).unwrap();
+        let res = ds
+            .verify_single(false, &bad_deps, None, Default::default())
+            .unwrap();
 
         assert_eq!(
             res.status,

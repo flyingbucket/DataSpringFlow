@@ -4,10 +4,18 @@
         <dt>Dataset ID</dt><dd><code>{{ detail.id }}</code></dd>
         <dt>Owner</dt><dd>{{ detail.owner }}</dd>
         <dt>Activity</dt><dd class="activity">{{ detail.busy_status }}</dd>
-        <dt>Metadata hash</dt><dd><code>{{ detail.hash }}</code></dd>
+        <dt>Root hash</dt><dd><code>{{ detail.hash }}</code></dd>
         <dt>Data path</dt><dd><code>{{ detail.path }}</code></dd>
         <dt>Description path</dt><dd><code>{{ detail.description_path }}</code></dd>
         <dt>Script path</dt><dd><code>{{ detail.script_path }}</code></dd>
-        <dt>Merkle tree path</dt><dd><code>{{ detail.merkle_tree_path }}</code></dd>
+        <dt>Merkle version</dt><dd>{{ detail.merkle_version }}{% if detail.merkle_version == 1 %} · Run <code>dsf update {{ detail.id }}</code> to rebuild{% endif %}</dd>
+        <dt>Files</dt><dd>{% if let Some(count) = detail.file_count %}{{ count }} files · {{ detail.total_bytes.unwrap_or(0) }} bytes{% else %}Unknown{% endif %}</dd>
+        <dt>Registered</dt><dd><time data-epoch="{{ detail.created_at.unwrap_or(0) }}">Unknown</time></dd>
+        <dt>Updated</dt><dd><time data-epoch="{{ detail.updated_at.unwrap_or(0) }}">Unknown</time></dd>
+        {% if let Some(value) = detail.script_hash %}<dt>Script hash</dt><dd><code>{{ value }}</code></dd>{% endif %}
+        {% if let Some(value) = detail.script_commit %}<dt>Script commit</dt><dd><code>{{ value }}</code></dd>{% endif %}
+        {% if let Some(owner) = detail.busy_owner %}<dt>Held by</dt><dd>{{ owner }} since <time data-epoch="{{ detail.busy_since.unwrap_or(0) }}">Unknown</time></dd>{% endif %}
+        <dt>Extra metadata</dt><dd><code>{{ detail.extra }}</code></dd>
+        <dt>Last verification</dt><dd id="last-verified">{{ detail.last_verify_status.as_deref().unwrap_or("Unverified") }} {{ detail.last_verify_mode.as_deref().unwrap_or("") }} · <time data-epoch="{{ detail.last_verified_at.unwrap_or(0) }}">Unknown</time></dd>
     </dl>
 </section>

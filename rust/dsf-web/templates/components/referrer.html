@@ -4,5 +4,6 @@
     <svg><use href="/assets/icons.svg#arrow"/></svg>
 </a>
 {% else %}
-<p class="hint">No other datasets depend on this one.</p>
+<p class="hint">No referrers found in the checked registries.</p>
 {% endfor %}
+{% if let Some(message) = warning %}<p class="hint">{{ message }}</p>{% endif %}

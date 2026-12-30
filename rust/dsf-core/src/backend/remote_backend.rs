@@ -6,38 +6,32 @@ pub struct RemoteBackend {}
 
 impl RemoteBackend {
     pub fn reachable(&self) -> bool {
-        todo!()
+        false
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoteConfig {}
 impl DatasetBackend for RemoteBackend {
-    fn get_metadata(&self, id: &str) -> BackendResult<crate::core::MetaData> {
-        let _ = id;
-        todo!()
+    fn get_metadata(&self, _id: &str) -> BackendResult<crate::core::MetaData> {
+        Err(super::unsupported())
     }
 
-    fn mark_status(&self, id: &str, status: DataSetBusyStatus) -> BackendResult<()> {
-        let _ = status;
-        let _ = id;
-        todo!()
+    fn mark_status(&self, _id: &str, _status: DataSetBusyStatus) -> BackendResult<()> {
+        Err(super::unsupported())
     }
-    fn save_metadata(&self, metadata: &crate::core::MetaData) -> BackendResult<()> {
-        let _ = metadata;
-        todo!()
+    fn save_metadata(&self, _metadata: &crate::core::MetaData) -> BackendResult<()> {
+        Err(super::unsupported())
     }
 
-    fn check_is_referenced(&self, target_id: &str) -> BackendResult<Vec<String>> {
-        let _ = target_id;
-        todo!()
+    fn check_is_referenced(&self, _target_id: &str) -> BackendResult<Vec<String>> {
+        Err(super::unsupported())
     }
 
     fn list_all_metadata(&self) -> BackendResult<Vec<crate::core::MetaData>> {
-        todo!()
+        Err(super::unsupported())
     }
 
-    fn delete_metadata(&self, id: &str) -> BackendResult<()> {
-        let _ = id;
-        todo!()
+    fn delete_metadata(&self, _id: &str) -> BackendResult<()> {
+        Err(super::unsupported())
     }
 }

@@ -1,5 +1,5 @@
 import os
-from pydsf import DSFService, BackendAddr, DatasetStatus
+from pydsf import DSFService, BackendAddr, BusyStatus
 from mock_creator import (
     create_shell_dir,
     generate_blurred_mnist,
@@ -82,24 +82,17 @@ def main():
         ds_id = f"{ds['name']}@{ds['tag']}"
         print(f"[Step 2/4] 将 {ds_id} 标注为 BusyCreating...")
         service.mark_status(
-            id=ds_id, status=DatasetStatus.BusyCreating, target_backend=private_backend
+            id=ds_id, status=BusyStatus.Creating, target_backend=private_backend
         )
 
         # 3. 运行生成流水线，生成派生文件
         print("[Step 3/4] 运行派生流水线产生实际衍生数据...")
         ds["generator"](ds["path"])
 
-        # 4. 重新注册锁死
-        print("[Step 4/4] 落盘完成，更新元数据和最终哈希...")
-        service.register(
-            name=ds["name"],
-            tag=ds["tag"],
-            path=ds["path"],
-            script_path=ds["script_path"],
-            owner_nickname="private_dev",
-            dependencies=ds["dependencies"],
-            target_backend=private_backend,
-        )
+        # 4. 数据落盘后释放占用，再更新已登记的哈希。
+        print("[Step 4/4] 落盘完成，更新 Merkle 哈希...")
+        service.mark_status(ds_id, BusyStatus.Free, target_backend=private_backend)
+        service.update_merkle(ds_id, target_backend=private_backend)
         print(f"{ds_id} 在私有后端注册成功！")
 
     # ================= 拓扑及数据深度校验验证 =================

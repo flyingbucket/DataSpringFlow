@@ -18,8 +18,20 @@ impl From<MetaData> for MetaDetailDto {
             script_path: meta.script_path.to_string_lossy().into_owned(),
             owner: meta.owner,
             dependencies: meta.dependencies,
-            merkle_tree_path: meta.merkle_tree_path.to_string_lossy().into_owned(),
             busy_status,
+            extra: serde_json::Value::Object(meta.extra),
+            merkle_version: meta.merkle_version,
+            file_count: meta.file_count,
+            total_bytes: meta.total_bytes,
+            created_at: meta.created_at,
+            updated_at: meta.updated_at,
+            script_hash: meta.script_hash,
+            script_commit: meta.script_commit,
+            last_verified_at: meta.last_verified_at,
+            last_verify_status: meta.last_verify_status,
+            last_verify_mode: meta.last_verify_mode,
+            busy_owner: meta.busy_owner,
+            busy_since: meta.busy_since,
         }
     }
 }
@@ -31,6 +43,9 @@ impl From<DatasetGraph> for WebGraphResponse {
 
         for (id, dataset) in &value.datasets {
             nodes.push(WebGraphNode {
+                last_verified_at: dataset.metadata.last_verified_at,
+                last_verify_mode: dataset.metadata.last_verify_mode.clone(),
+                busy_status: dataset.metadata.busy_status.to_string(),
                 id: id.clone(),
                 status: dataset.detailed_status.status.to_string(),
                 owner: Some(dataset.metadata.owner.clone()),

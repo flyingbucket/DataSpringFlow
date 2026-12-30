@@ -17,8 +17,21 @@ pub struct MetaDetailDto {
     pub script_path: String,
     pub owner: String,
     pub dependencies: Vec<String>,
-    pub merkle_tree_path: String,
+
     pub busy_status: String,
+    pub extra: serde_json::Value,
+    pub merkle_version: u32,
+    pub file_count: Option<u64>,
+    pub total_bytes: Option<u64>,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    pub script_hash: Option<String>,
+    pub script_commit: Option<String>,
+    pub last_verified_at: Option<i64>,
+    pub last_verify_status: Option<String>,
+    pub last_verify_mode: Option<String>,
+    pub busy_owner: Option<String>,
+    pub busy_since: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -42,6 +55,9 @@ pub struct DatasetMetaDto {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct WebGraphNode {
+    pub last_verified_at: Option<i64>,
+    pub last_verify_mode: Option<String>,
+    pub busy_status: String,
     pub id: String,
     pub status: String,
     pub owner: Option<String>,
