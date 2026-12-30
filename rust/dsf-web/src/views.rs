@@ -45,5 +45,6 @@ pub struct DetailedMetaView {
 #[derive(Template, WebTemplate)]
 #[template(path = "components/referrer.html")]
 pub struct ReferrersView {
+    pub warning: Option<&'static str>,
     pub referrers: Vec<ReferrerDto>,
 }

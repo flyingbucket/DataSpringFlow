@@ -1,8 +1,9 @@
+from registry_fixture import isolated_service
 import tempfile
 import unittest
 from pathlib import Path
 
-from pydsf import DSFService, BusyStatus, DatasetStatus
+from pydsf import BusyStatus, DatasetStatus
 import logging
 
 logging.basicConfig(level=logging.DEBUG)
@@ -35,7 +36,7 @@ class TestConcurrencyFenceE2E(unittest.TestCase):
 
         cls.child_data_path = cls.clean_data_dir / "clean_corpus.txt"
         cls.child_data_path.write_text("cleaned corpus data V1", encoding="utf-8")
-        cls.service = DSFService()
+        cls.service = isolated_service(cls.addClassCleanup)
 
         # 注册上游基础数据集
         cls.service.register(

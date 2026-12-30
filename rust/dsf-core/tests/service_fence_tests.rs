@@ -47,6 +47,7 @@ fn test_service_verify_self_bridges_free_and_reading_to_healthy() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -82,6 +83,7 @@ fn test_service_verify_self_fences_modifying_status() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -118,6 +120,7 @@ fn test_service_update_merkle_blocked_by_fence_when_busy() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -160,6 +163,7 @@ fn test_service_register_blocked_when_dependency_is_busy_even_with_force_heal() 
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -182,6 +186,7 @@ fn test_service_register_blocked_when_dependency_is_busy_even_with_force_heal() 
             owner_nickname: None,
             dependencies: vec!["base@v1".to_string()],
             force_heal: true, // 开启强行自愈！
+            ..Default::default()
         },
         None,
     );
@@ -211,6 +216,7 @@ fn test_service_verify_deep_propagates_busy_dependency() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -228,6 +234,7 @@ fn test_service_verify_deep_propagates_busy_dependency() {
                 owner_nickname: None,
                 dependencies: vec!["root_ds@v1".to_string()],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -267,6 +274,7 @@ fn test_service_mark_status_persistence_and_recovery() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )

@@ -1,3 +1,4 @@
+from registry_fixture import isolated_service
 import unittest
 import pydsf as dsf
 
@@ -13,6 +14,7 @@ class TestDSFPublicExportsAndCore(unittest.TestCase):
         assert_has("DSFService")
         assert_has("DSFDataset")
         assert_has("MetaData")
+        assert_has("FileRow")
         assert_has("DataSetVerifyRes")
         assert_has("DatasetStatus")
         assert_has("BackendAddr")
@@ -45,17 +47,13 @@ class TestDSFServiceEndpoints(unittest.TestCase):
     """测试 DSFService 端的每一个增删改查及校验接口签名"""
 
     def setUp(self):
-        """尝试初始化服务。如果自动探测后端失败，优雅跳过当前测试方法"""
-        try:
-            self.svc = dsf.DSFService()
-        except Exception as e:
-            self.skipTest(f"DSFService backend unavailable in test env: {e}")
+        self.svc = isolated_service(self.addCleanup)
 
         # 准备一个合法格式但不存在的测试 ID
         self.dummy_id = "__definitely_not_existing__@__nope__"
 
     def test_service_can_be_constructed(self):
-        """验证服务成功实例化（若未被 setUp 中的 skipTest 拦截，则说明成功）"""
+        """验证服务成功实例化"""
         self.assertIsNotNone(self.svc)
 
     def test_service_query_and_list_on_nonexistent(self):

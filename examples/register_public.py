@@ -1,5 +1,5 @@
 import os
-from pydsf import DSFService, BackendAddr, DatasetStatus
+from pydsf import DSFService, BackendAddr, BusyStatus
 from mock_creator import (
     create_shell_dir,
     generate_mnist_data,
@@ -65,23 +65,17 @@ def main():
         ds_id = f"{ds['name']}@{ds['tag']}"
         print(f"[Step 2/4] 将 {ds_id} 标注为 BusyCreating...")
         service.mark_status(
-            id=ds_id, status=DatasetStatus.BusyCreating, target_backend=global_backend
+            id=ds_id, status=BusyStatus.Creating, target_backend=global_backend
         )
 
         # 3. 实际构造落盘数据 (与 metadata 解耦)
         print("[Step 3/4] 实际构建生成本地 mock 数据...")
         ds["generator"](ds["path"])
 
-        # 4. 数据落盘完成后，再次注册更新最终元数据及哈希
-        print("[Step 4/4] 落盘完成，重新注册更新 Merkle 哈希...")
-        service.register(
-            name=ds["name"],
-            tag=ds["tag"],
-            path=ds["path"],
-            script_path=ds["script_path"],
-            owner_nickname="public_mirror",
-            target_backend=global_backend,
-        )
+        # 4. 数据落盘后释放占用，再更新已登记的哈希。
+        print("[Step 4/4] 落盘完成，更新 Merkle 哈希...")
+        service.mark_status(ds_id, BusyStatus.Free, target_backend=global_backend)
+        service.update_merkle(ds_id, target_backend=global_backend)
         print(f"{ds_id} 注册成功！")
 
 

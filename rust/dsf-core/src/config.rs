@@ -16,6 +16,10 @@ pub enum InstallMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Groups>,
+    #[serde(default)]
+    pub hash: HashConfig,
     #[serde(skip)]
     pub mode: InstallMode,
     #[serde(skip)]
@@ -89,4 +93,92 @@ impl AppConfig {
         }
         Ok(local_global)
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HashConfig {
+    pub max_parallel_files: usize,
+}
+impl Default for HashConfig {
+    fn default() -> Self {
+        Self {
+            max_parallel_files: crate::merkle::default_jobs(),
+        }
+    }
+}
+
+pub const DEFAULT_ADMIN: &str = "DSFadmin";
+pub const GLOBAL_CONFIG: &str = "/etc/dataspringflow/config.yaml";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Groups {
+    pub admin: String,
+    pub reader: Option<String>,
+    pub auditor: Option<String>,
+    /// Only DSF-created reader/auditor groups may be changed by grant.
+    #[serde(default)]
+    pub managed: Vec<String>,
+}
+impl Default for Groups {
+    fn default() -> Self {
+        Self {
+            admin: DEFAULT_ADMIN.into(),
+            reader: None,
+            auditor: None,
+            managed: Vec::new(),
+        }
+    }
+}
+impl<'de> Deserialize<'de> for Groups {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // The absence of the auditor key is the legacy policy. Explicit null disables audit.
+        fn present<'de, D: serde::Deserializer<'de>>(
+            d: D,
+        ) -> Result<Option<Option<String>>, D::Error> {
+            Option::<String>::deserialize(d).map(Some)
+        }
+        #[derive(Deserialize)]
+        struct Raw {
+            admin: Option<String>,
+            reader: Option<String>,
+            #[serde(default, deserialize_with = "present")]
+            auditor: Option<Option<String>>,
+            #[serde(default)]
+            managed: Vec<String>,
+        }
+        let r = Raw::deserialize(deserializer)?;
+        let admin = r.admin.unwrap_or_else(|| DEFAULT_ADMIN.into());
+        let auditor = r
+            .auditor
+            .unwrap_or_else(|| Some(admin.clone()))
+            .filter(|s| !s.is_empty());
+        Ok(Self {
+            admin,
+            reader: r.reader.filter(|s| !s.is_empty()),
+            auditor,
+            managed: r.managed,
+        })
+    }
+}
+impl AppConfig {
+    pub fn read(path: &std::path::Path) -> io::Result<Self> {
+        serde_yaml::from_str(&fs::read_to_string(path)?)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+    pub fn global_groups(&self) -> Groups {
+        self.groups.clone().unwrap_or_else(|| Groups {
+            auditor: Some(DEFAULT_ADMIN.into()),
+            ..Default::default()
+        })
+    }
+}
+#[test]
+fn audit_defaults_distinguish_legacy_from_explicit_opt_out() {
+    let parse = |s: &str| serde_yaml::from_str::<Groups>(s).unwrap().auditor;
+    assert_eq!(parse("admin: custom").as_deref(), Some("custom"));
+    assert_eq!(parse("auditor: null"), None);
+    assert_eq!(parse("auditor: ''"), None);
+    assert_eq!(parse("auditor: audit").as_deref(), Some("audit"));
+    assert_eq!(Groups::default().auditor, None);
 }

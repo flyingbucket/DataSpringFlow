@@ -303,3 +303,10 @@ dt, .hint, .related small { color: var(--muted) }
     .page-title h1 { font-size: 21px }
     .counts { font-size: 11px }
 }
+
+#verify-form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px }
+#verify-form select { margin-left: 6px; padding: 7px 12px; background: var(--raised); border-radius: 6px }
+#verify-form button { color: var(--mint) }
+#verify-form button:disabled { cursor: wait; opacity: .65 }
+#verify-result { margin-block: 12px; overflow-wrap: anywhere; font-size: 14px }
+#verify-diff { overflow: auto; max-height: 280px; background: var(--bg); padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere }

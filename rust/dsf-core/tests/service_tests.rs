@@ -46,6 +46,7 @@ fn test_service_register_and_query_success() {
         owner_nickname: None,
         dependencies: vec![],
         force_heal: false,
+        ..Default::default()
     };
 
     // 适配 target_backend: Option<&BackendAddr>
@@ -81,6 +82,7 @@ fn test_service_register_missing_dependency() {
         owner_nickname: Some("john".to_string()),
         dependencies: vec!["ghost_dataset@v1".to_string()], // 依赖不存在
         force_heal: false,
+        ..Default::default()
     };
 
     let reg_res = service.register(opts, None);
@@ -112,6 +114,7 @@ fn test_service_delete_with_reference_protection() {
                 owner_nickname: Some("Mick".to_string()),
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -130,6 +133,7 @@ fn test_service_delete_with_reference_protection() {
                 owner_nickname: Some("Mick".to_string()),
                 dependencies: vec!["base@v1".to_string()],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -174,6 +178,7 @@ fn test_service_check_is_referenced_returns_referrers() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -191,6 +196,7 @@ fn test_service_check_is_referenced_returns_referrers() {
                 owner_nickname: None,
                 dependencies: vec!["base@v1".to_string()],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -222,6 +228,7 @@ fn test_service_verify_deep_and_self() {
                 owner_nickname: None,
                 dependencies: vec![],
                 force_heal: false,
+                ..Default::default()
             },
             None,
         )
@@ -232,4 +239,47 @@ fn test_service_verify_deep_and_self() {
 
     let res = service.verify_self("it_vd_base@v1", false, None);
     assert!(res.is_ok());
+}
+
+#[test]
+fn explicit_overwrite_and_safe_ids() {
+    use dsf_core::core::DataSetBusyStatus;
+    let dir = tempdir().unwrap();
+    let svc = setup_test_service(dir.path());
+    let (path, script_path, _) = create_dummy_req_files(dir.path(), "data");
+    let mut opts = RegisterOptions {
+        name: "a_b".into(),
+        tag: "v1".into(),
+        path,
+        script_path,
+        ..Default::default()
+    };
+    for name in [
+        "../x",
+        "a/b",
+        ".secret",
+        "%",
+        "a b",
+        "雪",
+        "",
+        &"x".repeat(129),
+    ] {
+        assert!(
+            svc.register(
+                RegisterOptions {
+                    name: name.into(),
+                    ..opts.clone()
+                },
+                None
+            )
+            .is_err()
+        );
+    }
+    svc.register(opts.clone(), None).unwrap();
+    assert!(svc.register(opts.clone(), None).is_err());
+    opts.overwrite = true;
+    svc.register(opts.clone(), None).unwrap();
+    svc.mark_status("a_b@v1", DataSetBusyStatus::Reading, None)
+        .unwrap();
+    assert!(svc.register(opts, None).is_err());
 }

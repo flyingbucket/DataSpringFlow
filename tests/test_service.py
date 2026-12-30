@@ -1,8 +1,8 @@
+from registry_fixture import isolated_service
 import unittest
 import os
 import tempfile
 from pydsf import (
-    DSFService,
     BackendAddr,
     DatasetStatus,
     DataSetVerifyRes,
@@ -16,7 +16,7 @@ class TestDSFService(unittest.TestCase):
     def setUp(self):
         """每个测试用例执行前的初始化"""
         # 初始化服务层
-        self.service = DSFService()
+        self.service = isolated_service(self.addCleanup)
 
         # 准备一些模拟的路径和数据集信息
         self.temp_dir = tempfile.TemporaryDirectory()

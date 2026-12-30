@@ -1,5 +1,13 @@
+<form id="verify-form">
+    <label>Verify lineage
+        <select name="mode"><option value="quick">Quick</option><option value="full">Full</option></select>
+    </label>
+    <button type="submit">Verify</button>
+</form>
+<p class="hint" id="verify-result" role="status">Showing saved results. Quick mode reuses hashes for unchanged size and modification time.</p>
+<pre id="verify-diff" hidden></pre>
 <div id="dag-network" data-id="{{ detail.id }}" class="canvas">
-    <p class="empty" aria-busy="true">Verifying upstream datasets…</p>
+    <p class="empty" aria-busy="true">Loading recorded verification results…</p>
 </div>
 <div class="legend">
     <span class="healthy">Healthy</span><span class="broken">Broken</span>

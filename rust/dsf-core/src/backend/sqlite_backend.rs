@@ -81,6 +81,8 @@ impl SqliteConfig {
 pub struct SqliteBackend {
     cfg: SqliteConfig,
     pool: Pool<SqliteConnectionManager>,
+    pub previous_version: usize,
+    readonly: bool,
 }
 
 impl SqliteBackend {
@@ -91,7 +93,47 @@ impl SqliteBackend {
             fs::create_dir_all(parent)?;
         }
 
-        let manager = SqliteConnectionManager::file(&cfg.db_path);
+        let readonly = match fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&cfg.db_path)
+        {
+            Ok(_) => false,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                fs::File::open(&cfg.db_path)?;
+                true
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Self::open(cfg, readonly)
+    }
+    pub fn open_readonly(cfg: SqliteConfig) -> BackendResult<Self> {
+        Self::open(cfg, true)
+    }
+    fn open(cfg: SqliteConfig, readonly: bool) -> BackendResult<Self> {
+        if cfg.pool_size == 0 {
+            return Err(BackendError::InvalidConfig {
+                message: "pool_size must be positive".into(),
+            });
+        }
+        let flags = if readonly {
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+        } else {
+            rusqlite::OpenFlags::default()
+        };
+        let mut c = Connection::open_with_flags(&cfg.db_path, flags)?;
+        c.busy_timeout(Duration::from_millis(cfg.busy_timeout_ms))?;
+        let readonly = readonly || c.is_readonly("main")?;
+        let previous_version = super::migrations::migrate(&mut c, readonly)?;
+        // Switch journals on the migration connection, before any pool reader
+        // can hold a lock. Read-only clients must never negotiate journal mode.
+        if !readonly {
+            let mode = if cfg.wal { "WAL" } else { "DELETE" };
+            c.pragma_update(None, "journal_mode", mode)?;
+        }
+        drop(c);
+        let manager = SqliteConnectionManager::file(&cfg.db_path).with_flags(flags);
         let pool = Pool::builder()
             .max_size(cfg.pool_size)
             .build(manager)
@@ -100,8 +142,10 @@ impl SqliteBackend {
         let backend = Self {
             cfg: cfg.clone(),
             pool,
+            readonly,
+            previous_version,
         };
-        backend.init()?;
+        drop(backend.conn()?);
         Ok(backend)
     }
 
@@ -119,15 +163,10 @@ impl SqliteBackend {
         conn.busy_timeout(Duration::from_millis(self.cfg.busy_timeout_ms))
             .map_err(|e| Error::other(format!("set busy_timeout failed: {e}")))?;
 
-        let wal_mode = if self.cfg.wal { "WAL" } else { "DELETE" };
-        conn.pragma_update(None, "journal_mode", wal_mode)
-            .map_err(|e| {
-                capture_backtrace();
-                BackendError::SetPragma {
-                    message: format!("journal_mode {e}"),
-                }
-            })?;
-
+        conn.pragma_update(None, "foreign_keys", true)?;
+        if self.readonly {
+            return Ok(());
+        }
         let sync = self.cfg.synchronous.to_uppercase();
         if sync != "NORMAL" && sync != "FULL" {
             return Err(BackendError::InvalidConfig {
@@ -145,331 +184,355 @@ impl SqliteBackend {
                 }
             })?;
 
-        let fk = if self.cfg.foreign_keys { "ON" } else { "OFF" };
-        conn.pragma_update(None, "foreign_keys", fk).map_err(|e| {
-            capture_backtrace();
-            BackendError::SetPragma {
-                message: format!("foreign_keys: {e}"),
-            }
-        })?;
-
-        Ok(())
-    }
-
-    fn init(&self) -> BackendResult<()> {
-        let conn = self.conn()?;
-        conn.execute_batch(
-            r#"
-            CREATE TABLE IF NOT EXISTS datasets (
-                id                TEXT PRIMARY KEY,
-                name              TEXT NOT NULL,
-                tag               TEXT NOT NULL,
-                hash              TEXT NOT NULL,
-                path              TEXT NOT NULL,
-                description_path  TEXT NOT NULL,
-                script_path       TEXT NOT NULL,
-                owner             TEXT NOT NULL,
-                dependencies_json TEXT NOT NULL,
-                merkle_tree_path  TEXT NOT NULL,
-                busy_status       TEXT DEFAULT NULL
-            );
-
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_datasets_name_tag
-            ON datasets(name, tag);
-            "#,
-        )
-        .map_err(|e| {
-            capture_backtrace();
-            log::error!("init schema failed");
-            BackendError::StorageError { source: e }
-        })?;
         Ok(())
     }
 }
+use super::WriteMode;
+use crate::merkle::{EntryType, Extra, FileRow};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::Path;
 
-impl DatasetBackend for SqliteBackend {
-    fn mark_status(&self, id: &str, status: DataSetBusyStatus) -> BackendResult<()> {
-        let mut conn = self.conn()?;
-
-        let tx = conn
-            .transaction()
-            .map_err(|e| BackendError::StorageError { source: e })?;
-
-        let status_param = match status {
-            DataSetBusyStatus::Free => None,
-            other => Some(other.as_str()),
-        };
-
-        //TODO: if rows_affected>1, fatual error happened in sqlite database db file
-        let rows_affected = tx
-            .execute(
-                "UPDATE datasets SET busy_status = ?1 WHERE id = ?2",
-                rusqlite::params![status_param, id],
-            )
-            .map_err(|e| BackendError::StorageError { source: e })?;
-
-        if rows_affected == 0 {
-            capture_backtrace();
-            return Err(BackendError::DatasetNotFound { id: id.to_string() });
-        }
-
-        tx.commit()
-            .map_err(|e| BackendError::StorageError { source: e })?;
-
+const SELECT: &str = "SELECT d.*, (SELECT json_group_array(parent_id) FROM dataset_deps WHERE child_id=d.id) AS deps FROM datasets d";
+fn read_meta(r: &rusqlite::Row<'_>) -> BackendResult<MetaData> {
+    let status = r
+        .get::<_, Option<String>>("busy_status")?
+        .unwrap_or_else(|| "free".into());
+    Ok(MetaData {
+        name: r.get("name")?,
+        tag: r.get("tag")?,
+        hash: r.get("hash")?,
+        path: r.get::<_, String>("path")?.into(),
+        description_path: r.get::<_, String>("description_path")?.into(),
+        script_path: r.get::<_, String>("script_path")?.into(),
+        owner: r.get("owner")?,
+        dependencies: serde_json::from_str(&r.get::<_, String>("deps")?)?,
+        busy_status: status
+            .parse()
+            .map_err(|_| BackendError::SerializationError {
+                message: format!("Invalid busy status {status}"),
+            })?,
+        merkle_version: r.get("merkle_version")?,
+        file_count: r.get("file_count")?,
+        total_bytes: r.get("total_bytes")?,
+        created_at: r.get("created_at")?,
+        updated_at: r.get("updated_at")?,
+        script_hash: r.get("script_hash")?,
+        script_commit: r.get("script_commit")?,
+        extra: serde_json::from_str(&r.get::<_, String>("extra_json")?)?,
+        last_verified_at: r.get("last_verified_at")?,
+        last_verify_status: r.get("last_verify_status")?,
+        last_verify_mode: r.get("last_verify_mode")?,
+        busy_owner: r.get("busy_owner")?,
+        busy_since: r.get("busy_since")?,
+    })
+}
+fn missing(id: &str) -> BackendError {
+    BackendError::DatasetNotFound { id: id.into() }
+}
+fn updated(n: usize, id: &str) -> BackendResult<()> {
+    if n == 0 { Err(missing(id)) } else { Ok(()) }
+}
+fn unchanged(n: usize, id: String) -> BackendResult<()> {
+    if n == 1 {
         Ok(())
+    } else {
+        Err(BackendError::Changed { id })
+    }
+}
+fn path_text(path: &Path) -> BackendResult<&str> {
+    path.to_str()
+        .ok_or_else(|| BackendError::InvalidInput(format!("Non-UTF-8 registry path: {path:?}")))
+}
+
+impl SqliteBackend {
+    fn writable(&self) -> BackendResult<PooledConnection<SqliteConnectionManager>> {
+        if self.readonly {
+            return Err(BackendError::PermissionDenied {
+                message: format!("Read-only database {}", self.cfg.db_path.display()),
+            });
+        }
+        self.conn()
+    }
+    fn save(&self, m: &MetaData, files: Option<(&[FileRow], WriteMode)>) -> BackendResult<()> {
+        let id = m.id();
+        let mut conn = self.writable()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        // Recheck after hashing while holding the writer lock. Never clear a concurrent fence.
+        if let Some((_, mode)) = files {
+            let old = tx
+                .query_row(
+                    "SELECT coalesce(busy_status,'free') FROM datasets WHERE id=?",
+                    [&id],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()?;
+            if let Some(s) = old {
+                let status = s
+                    .parse()
+                    .map_err(|_| BackendError::InvalidInput(format!("Unknown busy status {s}")))?;
+                if status != DataSetBusyStatus::Free
+                    && !(matches!(mode, WriteMode::Update(_))
+                        && status == DataSetBusyStatus::Reading)
+                {
+                    return Err(BackendError::Busy { id, status });
+                }
+                if let WriteMode::Update(expected) = mode {
+                    let mut stmt = tx.prepare(&format!("{SELECT} WHERE d.id=?"))?;
+                    let mut rows = stmt.query([&id])?;
+                    let current = read_meta(rows.next()?.ok_or_else(|| missing(&id))?)?;
+                    if current.hash != expected.hash
+                        || current.path != expected.path
+                        || current.updated_at != expected.updated_at
+                        || current.extra != expected.extra
+                        || current.dependencies != expected.dependencies
+                        || current.script_path != expected.script_path
+                        || current.description_path != expected.description_path
+                        || current.owner != expected.owner
+                        || current.script_hash != expected.script_hash
+                        || current.script_commit != expected.script_commit
+                    {
+                        return Err(BackendError::Changed { id });
+                    }
+                }
+                if matches!(mode, WriteMode::Create) {
+                    return Err(BackendError::AlreadyExists { id });
+                }
+            } else if matches!(mode, WriteMode::Update(_)) {
+                return Err(missing(&id));
+            }
+        }
+        tx.execute("INSERT INTO datasets(id,name,tag,hash,path,description_path,script_path,owner,merkle_version,file_count,total_bytes,created_at,updated_at,script_hash,script_commit,extra_json,last_verified_at,last_verify_status,last_verify_mode,busy_status,busy_owner,busy_since)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET hash=excluded.hash,path=excluded.path,description_path=excluded.description_path,
+        script_path=excluded.script_path,owner=excluded.owner,merkle_version=excluded.merkle_version,file_count=excluded.file_count,
+        total_bytes=excluded.total_bytes,updated_at=excluded.updated_at,script_hash=excluded.script_hash,script_commit=excluded.script_commit,
+        extra_json=excluded.extra_json,last_verified_at=excluded.last_verified_at,last_verify_status=excluded.last_verify_status,last_verify_mode=excluded.last_verify_mode",
+        params![id,m.name,m.tag,m.hash,path_text(&m.path)?,path_text(&m.description_path)?,path_text(&m.script_path)?,m.owner,m.merkle_version,m.file_count,m.total_bytes,m.created_at,m.updated_at,m.script_hash,m.script_commit,serde_json::to_string(&m.extra)?,m.last_verified_at,m.last_verify_status,m.last_verify_mode,
+        (m.busy_status!=DataSetBusyStatus::Free).then(||m.busy_status.as_str()),m.busy_owner,m.busy_since])?;
+        tx.execute("DELETE FROM dataset_deps WHERE child_id=?", [&id])?;
+        for dep in &m.dependencies {
+            tx.execute(
+                "INSERT OR IGNORE INTO dataset_deps(child_id,parent_id) VALUES (?,?)",
+                [&id, dep],
+            )?;
+        }
+        if let Some((rows, mode)) = files {
+            // Preserve annotations written while an update was hashing, even
+            // if both commits fall within the same Unix timestamp second.
+            let mut annotations = std::collections::HashMap::new();
+            if matches!(mode, WriteMode::Update(_)) {
+                let mut stmt = tx.prepare("SELECT rel_path,entry_type,extra_json FROM files WHERE dataset_id=? AND extra_json IS NOT NULL")?;
+                let mut entries = stmt.query([&id])?;
+                while let Some(r) = entries.next()? {
+                    annotations.insert(
+                        r.get::<_, Vec<u8>>(0)?,
+                        (r.get::<_, u8>(1)?, r.get::<_, String>(2)?),
+                    );
+                }
+            }
+            tx.execute("DELETE FROM files WHERE dataset_id=?", [&id])?;
+            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json) VALUES (?,?,?,?,?,?,?)")?;
+            for row in rows {
+                let extra = if matches!(mode, WriteMode::Update(_)) {
+                    annotations
+                        .remove(row.rel_path.as_os_str().as_bytes())
+                        .filter(|(kind, _)| *kind == row.entry_type as u8)
+                        .map(|(_, json)| json)
+                } else if row.extra.is_empty() {
+                    None
+                } else {
+                    Some(serde_json::to_string(&row.extra)?)
+                };
+                stmt.execute(params![
+                    id,
+                    row.rel_path.as_os_str().as_bytes(),
+                    row.entry_type as u8,
+                    row.size,
+                    row.mtime_ns,
+                    row.content_hash.as_slice(),
+                    extra
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+impl DatasetBackend for SqliteBackend {
+    fn db_path(&self) -> BackendResult<&Path> {
+        Ok(&self.cfg.db_path)
+    }
+    fn mark_status(&self, id: &str, status: DataSetBusyStatus) -> BackendResult<()> {
+        let busy = status != DataSetBusyStatus::Free;
+        let owner = if busy {
+            Some(format!(
+                "{}@{}:{}",
+                crate::utils::get_username()?,
+                whoami::hostname().map_err(io::Error::other)?,
+                std::process::id()
+            ))
+        } else {
+            None
+        };
+        updated(
+            self.writable()?.execute(
+                "UPDATE datasets SET busy_status=?,busy_owner=?,busy_since=? WHERE id=?",
+                params![
+                    busy.then(|| status.as_str()),
+                    owner,
+                    busy.then(crate::utils::now),
+                    id
+                ],
+            )?,
+            id,
+        )
     }
     fn get_metadata(&self, id: &str) -> BackendResult<MetaData> {
-        let conn = self.conn()?;
-
-        let raw_data = conn
-        .query_row(
-            r#"
-            SELECT name, tag, hash, path, description_path, script_path, owner, dependencies_json, merkle_tree_path, busy_status
-            FROM datasets WHERE id = ?1
-            "#,
-            params![id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
-                    row.get::<_, String>(6)?,
-                    row.get::<_, String>(7)?, // dependencies_json
-                    row.get::<_, String>(8)?,
-                    row.get::<_, Option<String>>(9)?,
-                ))
-            },
-        )
-        .optional()
-        .map_err(BackendError::from)?;
-
-        let (
-            name,
-            tag,
-            hash,
-            path,
-            description_path,
-            script_path,
-            owner,
-            dependencies_json,
-            merkle_tree_path,
-            busy_status_str,
-        ) = raw_data.ok_or_else(|| {
-            capture_backtrace();
-            BackendError::DatasetNotFound { id: id.to_string() }
-        })?;
-
-        let busy_status = match busy_status_str {
-            Some(s) => s.parse::<DataSetBusyStatus>().unwrap_or_else(|_| {
-                log::error!(
-                    "Unknown busy status from database: {}, falling back to Free",
-                    s
-                );
-                DataSetBusyStatus::Free
-            }),
-            None => DataSetBusyStatus::Free,
-        };
-        let dependencies: Vec<String> = serde_json::from_str(&dependencies_json).map_err(|e| {
-            capture_backtrace();
-            BackendError::SerializationError {
-                message: e.to_string(),
-            }
-        })?;
-
-        Ok(MetaData {
-            name,
-            tag,
-            hash,
-            path: PathBuf::from(path),
-            description_path: PathBuf::from(description_path),
-            script_path: PathBuf::from(script_path),
-            owner,
-            dependencies,
-            merkle_tree_path: PathBuf::from(merkle_tree_path),
-            busy_status,
-        })
+        let c = self.conn()?;
+        let mut stmt = c.prepare(&format!("{SELECT} WHERE d.id=?"))?;
+        let mut rows = stmt.query([id])?;
+        read_meta(rows.next()?.ok_or_else(|| missing(id))?)
     }
-
-    fn save_metadata(&self, metadata: &MetaData) -> BackendResult<()> {
-        let mut conn = self.conn()?;
-
-        let busy_status_param = match metadata.busy_status {
-            DataSetBusyStatus::Free => None,
-            other => Some(other.as_str()),
-        };
-        let deps_json = serde_json::to_string(&metadata.dependencies).map_err(|e| {
-            capture_backtrace();
-            BackendError::SerializationError {
-                message: format!("serialize deps failed: {e}"),
-            }
-        })?;
-
-        // ACID: 用事务保证原子性；失败自动回滚
-        let tx = conn.transaction().map_err(|e| BackendError::PoolError {
-            message: format!("save metadata failed: {e}"),
-        })?;
-
-        tx.execute(
-            r#"
-            INSERT INTO datasets (
-                id, name, tag, hash, path, description_path, script_path, owner, dependencies_json, merkle_tree_path, busy_status
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-            ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name,
-                tag = excluded.tag,
-                hash = excluded.hash,
-                path = excluded.path,
-                description_path = excluded.description_path,
-                script_path = excluded.script_path,
-                owner = excluded.owner,
-                dependencies_json = excluded.dependencies_json,
-                merkle_tree_path = excluded.merkle_tree_path,
-                busy_status = excluded.busy_status
-            "#,
-            params![
-                metadata.id(),
-                metadata.name,
-                metadata.tag,
-                metadata.hash,
-                metadata.path.to_string_lossy(),
-                metadata.description_path.to_string_lossy(),
-                metadata.script_path.to_string_lossy(),
-                metadata.owner,
-                deps_json,
-                metadata.merkle_tree_path.to_string_lossy(),
-                busy_status_param,
-            ],
-        )?;
-
-        tx.commit()?;
-
-        Ok(())
-    }
-
-    /// 检查是否有任何数据集依赖了指定的 target_id
-    fn check_is_referenced(&self, target_id: &str) -> BackendResult<Vec<String>> {
-        let conn = self.conn()?;
-        // 在 JSON 数组中查找，构造带双引号的子串，防止短名字误匹配（如匹配 "id1" 不会命中 "id10"）
-        let pattern = format!("%\"{}\"%", target_id);
-
-        let mut stmt = conn
-            .prepare("SELECT name, tag FROM datasets WHERE dependencies_json LIKE ?1")
-            .map_err(|e| Error::other(e.to_string()))?;
-
-        let rows = stmt
-            .query_map([pattern], |row| {
-                let name: String = row.get(0)?;
-                let tag: String = row.get(1)?;
-                Ok(format!("{}@{}", name, tag))
-            })
-            .map_err(|e| Error::other(e.to_string()))?;
-
-        let mut parents = Vec::new();
-        for r in rows {
-            parents.push(r.map_err(|e| Error::other(e.to_string()))?);
-        }
-        Ok(parents)
-    }
-
     fn list_all_metadata(&self) -> BackendResult<Vec<MetaData>> {
-        let conn = self.conn()?;
-
-        // 准备查询语句，捞出表内的全部元数据字段
-        let mut stmt = conn
-            .prepare(
-                r#"
-                SELECT name, tag, hash, path, description_path, script_path, owner, dependencies_json, merkle_tree_path, busy_status
-                FROM datasets
-                "#,
-            )
-            .map_err(|e| io::Error::other(format!("prepare list_all_metadata statement failed: {e}")))?;
-
-        // 利用 query_map 进行流式行列映射
-        let metadata_iter = stmt
-            .query_map([], |row| {
-                let name: String = row.get(0)?;
-                let tag: String = row.get(1)?;
-                let hash: String = row.get(2)?;
-                let path: String = row.get(3)?;
-                let description_path: String = row.get(4)?;
-                let script_path: String = row.get(5)?;
-                let owner: String = row.get(6)?;
-                let dependencies_json: String = row.get(7)?;
-                let merkle_tree_path: String = row.get(8)?;
-                let busy_status_str: Option<String> = row.get(9)?;
-
-                // 反序列化 JSON 依赖树数组
-                let dependencies: Vec<String> =
-                    serde_json::from_str(&dependencies_json).map_err(|e| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            6,
-                            rusqlite::types::Type::Text,
-                            Box::new(e),
-                        )
-                    })?;
-
-                let busy_status = match busy_status_str {
-                    Some(s) => s.parse::<DataSetBusyStatus>().unwrap_or_else(|_| {
-                        log::error!(
-                            "Unknown busy status from database: {}, falling back to Free",
-                            s
-                        );
-                        DataSetBusyStatus::Free
-                    }),
-                    None => DataSetBusyStatus::Free,
-                };
-                Ok(MetaData {
-                    name,
-                    tag,
-                    hash,
-                    path: PathBuf::from(path),
-                    description_path: PathBuf::from(description_path),
-                    script_path: PathBuf::from(script_path),
-                    owner,
-                    dependencies,
-                    merkle_tree_path: PathBuf::from(merkle_tree_path),
-                    busy_status,
-                })
-            })
-            .map_err(|e| io::Error::other(format!("query_map all metadata failed: {e}")))?;
-
-        let mut all_metadata = Vec::new();
-        for meta_res in metadata_iter {
-            all_metadata.push(
-                meta_res
-                    .map_err(|e| io::Error::other(format!("parse row failed in list_all: {e}")))?,
-            );
+        let c = self.conn()?;
+        let mut stmt = c.prepare(SELECT)?;
+        let mut rows = stmt.query([])?;
+        let mut result = Vec::new();
+        while let Some(row) = rows.next()? {
+            result.push(read_meta(row)?);
         }
-
-        Ok(all_metadata)
+        Ok(result)
     }
-
-    fn delete_metadata(&self, id: &str) -> BackendResult<()> {
-        let mut conn = self.conn()?;
-
-        let tx = conn
-            .transaction()
-            .map_err(|e| io::Error::other(format!("begin delete transaction failed: {e}")))?;
-
-        //TODO: if rows_affected>1, fatual error happened in sqlite database db file
-        let rows_affected = tx
-            .execute("DELETE FROM datasets WHERE id = ?1", params![id])
-            .map_err(|e| io::Error::other(format!("execute delete statement failed: {e}")))?;
-
-        // 如果影响行数为 0，说明这个 id 本就不存在。
-        // 在工业级设计中，可以选择抛出 NotFound 错误，也可以静默当作 Ok(()) 成功。
-        // 这里推荐严格抛出 NotFound，给前端 CLI 或者业务层提供精准的反馈控制。
-        if rows_affected == 0 {
-            capture_backtrace();
-            return Err(BackendError::DatasetNotFound { id: id.to_string() });
+    fn save_metadata(&self, m: &MetaData) -> BackendResult<()> {
+        self.save(m, None)
+    }
+    fn write_dataset(&self, m: &MetaData, rows: &[FileRow], mode: WriteMode) -> BackendResult<()> {
+        self.save(m, Some((rows, mode)))
+    }
+    fn list_files(&self, id: &str) -> BackendResult<Vec<FileRow>> {
+        let c = self.conn()?;
+        let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json FROM files WHERE dataset_id=? ORDER BY rel_path")?;
+        let mut rows = stmt.query([id])?;
+        let mut files = Vec::new();
+        while let Some(r) = rows.next()? {
+            let entry_type = match r.get::<_, u8>(1)? {
+                0 => EntryType::File,
+                1 => EntryType::Dir,
+                2 => EntryType::Symlink,
+                _ => {
+                    return Err(BackendError::SerializationError {
+                        message: "Invalid entry type".into(),
+                    });
+                }
+            };
+            files.push(FileRow {
+                rel_path: std::ffi::OsString::from_vec(r.get(0)?).into(),
+                entry_type,
+                size: r.get(2)?,
+                mtime_ns: r.get(3)?,
+                content_hash: r.get(4)?,
+                extra: r
+                    .get::<_, Option<String>>(5)?
+                    .map(|s| serde_json::from_str(&s))
+                    .transpose()?
+                    .unwrap_or_default(),
+            });
         }
-
-        tx.commit()
-            .map_err(|e| io::Error::other(format!("commit delete transaction failed: {e}")))?;
-
+        Ok(files)
+    }
+    fn set_file_extra(&self, id: &str, changes: &[(PathBuf, Extra)]) -> BackendResult<()> {
+        let mut c = self.writable()?;
+        let tx = c.transaction()?;
+        {
+            let mut stmt =
+                tx.prepare("UPDATE files SET extra_json=? WHERE dataset_id=? AND rel_path=?")?;
+            for (path, extra) in changes {
+                if stmt.execute(params![
+                    serde_json::to_string(extra)?,
+                    id,
+                    path.as_os_str().as_bytes()
+                ])? == 0
+                {
+                    return Err(BackendError::InvalidInput(format!(
+                        "Unknown file in {id}: {path:?}"
+                    )));
+                }
+            }
+        }
+        updated(
+            tx.execute(
+                "UPDATE datasets SET updated_at=? WHERE id=?",
+                params![crate::utils::now(), id],
+            )?,
+            id,
+        )?;
+        tx.commit()?;
         Ok(())
+    }
+    fn set_extra(&self, id: &str, extra: Extra) -> BackendResult<()> {
+        let mut c = self.writable()?;
+        let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let prior = tx
+            .query_row("SELECT extra_json FROM datasets WHERE id=?", [id], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?
+            .ok_or_else(|| missing(id))?;
+        let mut merged: Extra = serde_json::from_str(&prior)?;
+        merged.extend(extra);
+        updated(
+            tx.execute(
+                "UPDATE datasets SET extra_json=?,updated_at=? WHERE id=?",
+                params![serde_json::to_string(&merged)?, crate::utils::now(), id],
+            )?,
+            id,
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+    fn unlock(&self, m: &MetaData) -> BackendResult<()> {
+        unchanged(
+            self.writable()?.execute(
+                "UPDATE datasets SET busy_status=NULL,busy_owner=NULL,busy_since=NULL
+             WHERE id=? AND coalesce(busy_status,'free')=? AND busy_owner IS ? AND busy_since IS ?",
+                params![m.id(), m.busy_status.as_str(), m.busy_owner, m.busy_since],
+            )?,
+            m.id(),
+        )
+    }
+    fn record_verify(&self, m: &MetaData, status: &str, mode: &str, at: i64) -> BackendResult<()> {
+        unchanged(
+            self.writable()?.execute(
+                "UPDATE datasets SET last_verified_at=?,last_verify_status=?,last_verify_mode=?
+             WHERE id=? AND hash=? AND path=? AND merkle_version=? AND updated_at IS ?
+             AND coalesce(busy_status,'free') IN ('free','reading')",
+                params![
+                    at,
+                    status,
+                    mode,
+                    m.id(),
+                    m.hash,
+                    path_text(&m.path)?,
+                    m.merkle_version,
+                    m.updated_at
+                ],
+            )?,
+            m.id(),
+        )
+    }
+    fn check_is_referenced(&self, id: &str) -> BackendResult<Vec<String>> {
+        let c = self.conn()?;
+        let mut stmt =
+            c.prepare("SELECT child_id FROM dataset_deps WHERE parent_id=? ORDER BY child_id")?;
+        Ok(stmt
+            .query_map([id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?)
+    }
+    fn delete_metadata(&self, id: &str) -> BackendResult<()> {
+        updated(
+            self.writable()?
+                .execute("DELETE FROM datasets WHERE id=?", [id])?,
+            id,
+        )
     }
 }

@@ -14,6 +14,11 @@ if [[ "${0}" != "./scripts/release.sh" && "${0}" != "scripts/release.sh" ]]; the
 fi
 
 DIST_DIR="dist_payload"
+VERSION=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' pyproject.toml)
+if [[ -z "$VERSION" || "$VERSION" != "$(sed -n 's/^version = "\([^"]*\)"$/\1/p' rust/Cargo.toml)" ]]; then
+  echo "ERROR: Python and Rust package versions must match."
+  exit 1
+fi
 rm -rf "$DIST_DIR" payload.tar.gz ./release/dsf_installer_manylinux_2_28_x86_64.sh
 mkdir -p "$DIST_DIR"
 
@@ -22,6 +27,7 @@ echo " [Step 1] Starting manylinux container and compile..."
 mkdir -p .cargo_cache/rustup .cargo_cache/cargo rust/target_container
 
 podman run --rm \
+  --env CARGO_NET_OFFLINE \
   -v "$(pwd)":/io:z \
   -v "$(pwd)/.cargo_cache/rustup:/root/.rustup:z" \
   -v "$(pwd)/.cargo_cache/cargo:/root/.cargo:z" \
@@ -30,6 +36,7 @@ podman run --rm \
     cd /io
    
     export CARGO_TARGET_DIR=\"/io/rust/target_container_release\"
+    export PATH=/root/.cargo/bin:/opt/python/cp311-cp311/bin:\$PATH
 
     if ! command -v cargo &>/dev/null; then
         echo '--> Installing Rust toolchain (First time only)...'
@@ -37,15 +44,18 @@ podman run --rm \
         source /root/.cargo/env
     fi
     
-    echo '--> Compling dsf binary...'
+    echo '--> Compiling dsf binary...'
     cd rust
-    cargo build --release --bin dsf
+    cargo build --locked --release --bin dsf
     cd ..
 
-    echo '--> Compling manylinux Wheel...'
-    /opt/python/cp311-cp311/bin/pip install --quiet maturin
+    echo '--> Compiling manylinux wheel...'
+    if ! command -v maturin &>/dev/null; then
+        /opt/python/cp311-cp311/bin/pip install --quiet maturin
+    fi
     
-    /opt/python/cp311-cp311/bin/maturin build \
+    maturin build \
+        --locked \
         --interpreter /opt/python/cp311-cp311/bin/python \
         --release \
         --strip \
@@ -53,9 +63,12 @@ podman run --rm \
 "
 
 echo "[Step 2] Collecting artifacts..."
-echo "[Step 2] Collecting artifacts..."
 cp "rust/target_container_release/release/dsf" "$DIST_DIR/"
-cp rust/target_container_release/wheels/*.whl "$DIST_DIR/"
+if [[ "$("$DIST_DIR/dsf" --version)" != "dsf $VERSION" ]]; then
+  echo "ERROR: Built CLI version does not match $VERSION."
+  exit 1
+fi
+cp "rust/target_container_release/wheels/dataspringflow-${VERSION}-cp39-abi3-manylinux_2_28_x86_64.whl" "$DIST_DIR/"
 cp README.md LICENSE "$DIST_DIR/" || true
 
 echo "[Step 3] Packing installer script..."
@@ -71,7 +84,7 @@ echo "[Step 4] Auditing artifacts for sensitive paths..."
 SENSITIVE_PATH="/home/flyingbucket"
 
 echo "--> Checking dsf binary..."
-if strings "./dist_payload/dsf" | grep -q "$SENSITIVE_PATH"; then
+if strings "./dist_payload/dsf" | grep -F "$SENSITIVE_PATH" >/dev/null; then
   echo "ERROR: Sensitive path found in binary!"
   strings "./dist_payload/dsf" | grep "$SENSITIVE_PATH" | head -n 5
   exit 1
@@ -83,7 +96,7 @@ for wheel in "./dist_payload/"*.whl; do
       echo "ERROR: Corrupt wheel file detected: $wheel"
       exit 1
     fi
-    if strings "$wheel" | grep -q "$SENSITIVE_PATH"; then
+    if unzip -p "$wheel" | strings | grep -F "$SENSITIVE_PATH" >/dev/null; then
       echo "ERROR: Sensitive path found in wheel: $wheel"
       strings "$wheel" | grep "$SENSITIVE_PATH" | head -n 5
       exit 1
@@ -92,7 +105,7 @@ for wheel in "./dist_payload/"*.whl; do
 done
 
 echo "--> Checking dsf_installer_manylinux_2_28_x86_64.sh..."
-if strings "./release/dsf_installer_manylinux_2_28_x86_64.sh" | grep -q "$SENSITIVE_PATH"; then
+if strings "./release/dsf_installer_manylinux_2_28_x86_64.sh" | grep -F "$SENSITIVE_PATH" >/dev/null; then
   echo "ERROR: Sensitive path found in installer script!"
   strings "./release/dsf_installer_manylinux_2_28_x86_64.sh" | grep "$SENSITIVE_PATH" | head -n 5
   exit 1

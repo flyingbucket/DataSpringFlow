@@ -3,7 +3,7 @@ use axum::{
     extract::{Query, State},
     http::{StatusCode, Uri, header},
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
 };
 use rust_embed::RustEmbed;
 use std::net::{IpAddr, SocketAddr};
@@ -50,6 +50,7 @@ pub async fn run_server(service: DSFService, host: IpAddr, port: u16) -> anyhow:
         // ==== 核心 API 路由（保持不变） ====
         .route("/api/metadata", get(list_all_metadata_handler))
         .route("/api/dependencies", get(dependency_graph_handler))
+        .route("/api/verify", post(verify_handler))
         .route("/api/meta", get(query_meta_handler))
         .route("/api/referrers", get(check_referenced_handler))
         // 静态资源路由
@@ -155,6 +156,7 @@ async fn referrers_ui_handler(
 ) -> impl IntoResponse {
     match service.check_is_referenced(&query.id) {
         Ok(rows) => ReferrersView {
+            warning: rows.warning,
             referrers: rows
                 .into_iter()
                 .map(|row| ReferrerDto {
@@ -208,7 +210,7 @@ async fn dependency_graph_handler(
         query.root_id
     );
     let start_instant = std::time::Instant::now();
-    match service.query_dependency_graph(&query.root_id) {
+    match service.query_dependency_graph(&query.root_id, None) {
         Ok(dataset_graph) => {
             let db_elapsed = start_instant.elapsed();
 
@@ -285,6 +287,7 @@ async fn check_referenced_handler(
 ) -> impl IntoResponse {
     match service.check_is_referenced(&query.id) {
         Ok(scoped_ids) => {
+            let limited=scoped_ids.warning.is_some();
             let referrers: Vec<ReferrerDto> = scoped_ids
                 .into_iter()
                 .map(|s_id| {
@@ -295,12 +298,57 @@ async fn check_referenced_handler(
                 })
                 .collect();
 
-            (StatusCode::OK, Json(referrers)).into_response()
+            let scope=if limited{"limited"}else{"configured"};
+            ([("x-dsf-reference-scope",scope)],Json(referrers)).into_response()
         }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": format!("Failed to check references for '{}': {e}", query.id) })),
         )
             .into_response(),
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct VerifyQuery {
+    id: String,
+    mode: Option<dsf_core::merkle::VerifyMode>,
+}
+
+async fn verify_handler(
+    Query(query): Query<VerifyQuery>,
+    State(service): State<Arc<DSFService>>,
+    headers: axum::http::HeaderMap,
+) -> impl IntoResponse {
+    if headers
+        .get("sec-fetch-site")
+        .is_some_and(|site| site != "same-origin" && site != "none")
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mode = query.mode.unwrap_or(dsf_core::merkle::VerifyMode::Quick);
+    match tokio::task::spawn_blocking(move || {
+        service.verify_deep_with(
+            &query.id,
+            true,
+            None,
+            dsf_core::merkle::HashOptions {
+                mode,
+                ..Default::default()
+            },
+        )
+    })
+    .await
+    {
+        Ok(Ok(result)) => Json(result).into_response(),
+        Ok(Err(e)) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error":e.to_string()})),
+        )
+            .into_response(),
+        Err(e) => {
+            log::error!("Verification task failed: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }

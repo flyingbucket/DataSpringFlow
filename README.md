@@ -34,13 +34,24 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ---
 
+## 从 v0.2.1 升级前必读
+
+**首次打开可写注册中心会自动升级数据库。新版无法核对旧哈希。** 这里的打开包括启动工作台和创建 Python 的 `DSFService` 实例。
+
+1. 若需要证明现有数据未发生变化，先用旧版做一次完整校验。停止其他写入和服务，用 SQLite 备份功能备份每个库，同时保留配置、说明文件和旧快照。使用 WAL 时，只复制运行中的主数据库文件可能丢失已提交的数据。
+2. 安装新版后运行 `dsf migrate` 查看私有库升级前后的版本。全局库由有写权限的人先运行 `dsf migrate --global`。迁移在同一个事务中完成，失败时回滚。只读旧库会给出升级提示，高于支持版本的库会被拒绝。
+3. 原登记的路径、依赖、所有者和说明路径保持不变。旧登记标记为 Merkle v1，历史时间等未知字段为空。遇到 `NeedsRehash`，按上游到下游的顺序对每个旧登记执行一次 `dsf update name@tag`，全局库加 `--global`。**这一步以当前磁盘内容建立新基线**，无法用来判断升级前是否发生过损坏。
+4. 用 `dsf query name@tag --level deep` 复核。新版不再读取或自动删除 `~/.local/share/dataspringflow/merkle/*.merkle.bin`，确认不需要回退后可手动清理。若需回退，停止新版进程，恢复备份的数据库、配置及旧快照，配套使用旧程序。回退前另存升级后的新增登记。
+
+**脚本兼容性**。名称和标签各允许 1–128 个 ASCII 字母、数字、点、下划线或连字符，不能以点开头。`migrate` 会列出不符合规则的旧 ID，保留原值。请在升级前核对这些 ID 并为它们规划合法的新登记。重复注册默认报错，显式 `--overwrite` 或 `overwrite=True` 才能替换空闲登记。只更新内容基线用 `update`。
+
 ## 安装方式
 
 ### 系统要求
 
 - Python: `>=3.9`
 - Linux/Unix 系统（依赖 XDG 目录规范）
-- acl权限控制工具（setfalc,getfacl）
+- 启用读者组或审计时需要 Linux ACL 工具（`setfacl`、`getfacl`）
 
 *若从源码安装则另需rust工具链*
 
@@ -57,20 +68,16 @@ chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
 
 #### 以管理员身份全局安装
 
-脚本自动创建DSFadmin用户组并初始化全局公有注册中心`/var/lib/dataspringflow/dsf.db`
+脚本默认创建或复用 DSFadmin 用户组。可以向脚本传入下文的组参数。全局注册中心位于 `/var/lib/dataspringflow/dsf.db`
 
 ```bash
 sudo ./dsf_installer_manylinux_2_28_x86_64.sh
 
 ```
 
-cli工具将被安装到`/usr/bin/dsf`,python包wheel被放在`/var/lib/dataspringflow/py/dataspringflow*.whl`
+cli工具将被安装到`/usr/local/bin/dsf`,python包wheel被放在`/var/lib/dataspringflow/py/dataspringflow*.whl`
 
-全局安装后任何用户就可通过dsf命令初始化个人私有注册中心，此时用户会自动加入全局的多中心系统，可以读取全局注册中心的数据项，其个人注册的数据项对管理员可见。
-
-```bash
-dsf init
-```
+全局安装后，普通用户运行 `dsf init` 初始化私有注册中心并连接全局库。能否访问全局登记、管理员能否查看私有登记，取决于下文的读者组和审计组配置。
 
 #### 以普通用户身份安装
 
@@ -82,8 +89,7 @@ dsf init
 
 cli工具将被安装到`~/.local/bin/dsf`,python包wheel被放在`~/.local/share/dataspringflow/py/dataspringflow*.whl`
 
-此时由于不存在全局公有注册中心，所有私人数据项均有当前用户自行管理，不存在DSFadmin管理员，其他普通用户对您的数据也不可见。如果后续全局安装了本系统，早先个人安装的用户可重新运行`dsf init`加入全局管理系统，原先的私人数据不会改变，加入后用户可读全局私有注册中心，
-管理员可读此用户的私有中心数据项。
+仅安装私有库时，用户自行管理登记。若之后安装全局库，可重新运行 `dsf init` 添加全局配置，已有登记保留。
 
 在任何python虚拟环境中可不联网使用pip从本地的wheel安装此python操作接口包。
 
@@ -114,21 +120,33 @@ cargo build --release # 生成dsf cli工具
 
 ---
 
-## 权限模型说明
+## 注册中心权限
 
-### 权限模型
+DSF 使用 Linux 组、文件权限和 ACL。注册中心保存完整文件清单，开放注册中心可能暴露文件名、哈希和路径。访问数据文件本身仍需单独的系统权限。
 
-本项目由于没有使用复杂的数据库如postgrep、mysql，而是使用了轻量化的嵌入式数据库sqlite,在数据库层面没有原生的用户模型和权限模型，故本项目沿用了linux用户和用户组权限模型，
-并结合acl机制实现了读写权限的控制。
+| 配置 | 作用 | 默认行为 |
+| --- | --- | --- |
+| `groups.admin` | 写入全局库 | `DSFadmin` |
+| `groups.reader` | 读取全局库，包括说明文件和清单 | 空值允许本机所有用户读取 |
+| `groups.auditor` | 允许跨用户查询私有登记的引用关系 | 新安装显式设为 `null`，旧配置缺少该键时沿用管理组 |
 
-### 普通用户
+```bash
+# 全局安装示例，限制读者且关闭审计
+sudo dsf init --global --admin-group dsf-maintainers --reader-group research --no-audit
+# 可选，明确启用独立的审计组
+sudo dsf init --global --auditor-group dsf-auditors
+# 修改 /etc/dataspringflow/config.yaml 后重新应用权限
+sudo dsf init --global --reapply-permissions
+# 普通用户连接全局库并应用当前审计策略
+dsf init
+dsf referrers raw_images@v1
+```
 
-普通用户对个人的私有注册中心有完全的读写权限，对全局注册中心有只读权限，对其他用户没有任何读写权限。
-
-### DSFadmin用户组
-
-此用户组内用户对其个人的私有注册中心以及全局数据文件夹`/var/lib/dataspringflow/`有读写权限，可以向全局公共注册中心注册公共数据的元数据;
-对普通用户的私有注册中心有只读权限，可以查看系统内个用户都注册了那些数据集,从而计算出全局公共数据集是否被普通用户的私有数据依赖。
+- 已有组会直接复用。`dsf grant alice --role admin` 的角色默认是 `admin`，还可选 `reader` 或 `auditor`。只有 DSF 创建并记录在 `groups.managed` 的读者组和审计组才允许通过该命令修改成员。新组权限通常需重新登录才生效。
+- 未限制读者时，目录和文件权限分别为 `2775` 和 `0664`。指定读者组后改为 `2770` 和 `0660`，设置读者 ACL 及默认继承规则。重设权限会重建全局数据目录下的 ACL，自定义规则应先备份。全局配置仍为 `0644`。无权读取全局库时会提示并继续使用私有库。
+- 启用审计后，每位用户运行 `dsf init` 时会看到待应用的规则。审计组获得家目录相关路径的穿越权限和 DSF 数据目录的读取权限。共享只读访问使用 SQLite DELETE 日志模式，避免只读用户需要创建 WAL 附属文件。
+- 关闭审计时，`dsf init` 不修改家目录 ACL。**关闭配置不会自动移除既有授权**。原用户可运行 `dsf revoke-audit`，或用 `dsf revoke-audit --group 旧审计组名` 指定之前使用的组。切换审计组时先撤销旧组授权。
+- `referrers` 查询全局 ID 时，若未启用审计或调用者没有审计权限，结果仅包括全局库和调用者的私有库，并注明“未包含其他用户的私有登记”。跨用户审计只检查标准的 `~/.local/share/dataspringflow/dsf.db` 路径，无法发现其他用户自定义的存储位置。删除全局登记前请核对检查范围。
 
 ## 用户接口使用说明
 
@@ -139,7 +157,7 @@ cargo build --release # 生成dsf cli工具
 增删改查及标记数据状态的方法均封装在`DSFService`类中，调用其初始化方法即可自动加载用户配置并实例化相应的服务。
 
 ```python
-from pydsf import DSFService, BackendAddr, DatasetStatus
+from pydsf import DSFService, BackendAddr, DatasetStatus, BusyStatus
 
 # 创建服务实例（自动加载配置）
 svc = DSFService()
@@ -157,6 +175,8 @@ svc.register(
     owner_nickname="myteam",      # 可选：所有者昵称
     description_path=None,         # 可选：描述文件路径
     dependencies=[],               # 可选：依赖列表
+    extra={"source": "camera", "batch": 3},
+    jobs=2,
     target_backend=BackendAddr.private(),  # 可选：指定后端
 )
 
@@ -198,11 +218,34 @@ print(f"Dataset Status: {res_deep.status}")
 print(f"Dependency Statuses: {res_deep.dep_status}")
 ```
 
+#### 增量校验和文件清单
+
+```python
+dataset = "train_split@v1"
+def progress(event):
+    print(event["completed_files"], event["total_files"],
+          event["completed_bytes"], event["total_bytes"], event["bytes_read"])
+
+result = svc.verify_self(dataset, mode="quick", jobs=2, show_diff=True, progress=progress)
+print(result.mode, result.diff)
+print(svc.query_dependency_graph(dataset))  # 只读登记，可传 verify="full" 触发校验
+svc.set_extra(dataset, {"split": "train"})
+files = [r for r in svc.list_files(dataset) if r.entry_type == "file"]
+if files:
+    print(files[0].rel_path, files[0].content_hash)
+    svc.set_file_extra(dataset, [{"path": str(files[0].rel_path), "extra": {"rows": 42}}])
+print(svc.compare("raw_images@v1", dataset)["only_b"])
+```
+
+`register`、`update_merkle`、`verify_self` 和 `verify_deep` 都支持 `jobs` 和 `progress`。回调按数据集报告进度，`completed_bytes` 包括复用的字节，`bytes_read` 仅计入实际读取。仅 `register` 使用 `deps_check` 控制上游校验强度，其余三个方法用 `mode` 选择校验模式。
+
 #### 引用检查与删除
 
 ```python
 # 检查是否被其他数据集引用
-referrers = svc.check_is_referenced("raw_images@v1")
+referrers, warning = svc.reference_report("raw_images@v1")
+if warning:
+    print(warning)
 print(f"Referenced by: {referrers}")
 
 # 删除元数据（不删除实际数据）
@@ -214,19 +257,18 @@ svc.delete_metadata("train_split@v1", force=False)  # force=True 强制删除
 ```python
 all_metas = svc.list_all_metadata()
 for scoped_meta in all_metas:
-    backend, meta = scoped_meta
+    backend, meta = scoped_meta.backend, scoped_meta.metadata
     print(f"[{backend}] {meta.id()} -> {meta.path}")
 ```
 
 #### 状态标记
 
 ```python
-# 标记数据集为创建中状态
-svc.mark_status(
-    id="new_dataset@v1",
-    status=DatasetStatus.BusyCreating,
-    target_backend=BackendAddr.private()
-)
+# 写入前标记，确认写入完成后再释放并更新基线
+svc.mark_status("raw_images@v1", BusyStatus.Modifying)
+# ... 写入文件 ...
+svc.mark_status("raw_images@v1", BusyStatus.Free)
+svc.update_merkle("raw_images@v1")
 ```
 
 ---
@@ -254,17 +296,16 @@ dsf show-config
 #### 授予管理员权限
 
 ```bash
-# 授予指定用户 DSFadmin 权限,<username>参数为空则默认使用$USER环境变量，即当前用户
-dsf grant <username>
+dsf grant alice --role admin
 ```
 
 #### 查询数据集状态
 
 ```bash
-# 查询元数据
-dsf query mnist@v1
+# 只查询元数据，不扫描数据目录
+dsf query mnist@v1 --level meta-only
 
-# 自我校验
+# 默认完整校验自身
 dsf query mnist@v1 --level self-only
 
 # 深度校验（包含依赖）
@@ -286,6 +327,17 @@ dsf register \
     --owner-nickname dev_team
 ```
 
+`--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身始终完整读取。
+
+| 模式 | 如何检查上游 |
+| --- | --- |
+| `full`（默认） | 深度读取并校验全部内容 |
+| `quick` | 深度校验，允许复用未变化文件的哈希 |
+| `recorded` | 只接受直接依赖已保存的健康结果，从未校验时拒绝 |
+| `none` | 只做依赖结构检查 |
+
+登记时间 `created_at` 仅首次写入。覆盖和更新会写 `updated_at`。登记时计算脚本文件的 BLAKE3，脚本路径为目录时留空。`--script-commit` 由调用者指定。`--extra-file` 接受 JSON 对象，重复的 `--extra key=value` 以字符串覆盖同名键。
+
 #### 更新哈希
 
 ```bash
@@ -295,6 +347,38 @@ dsf update mnist@v1
 # 更新全局注册表中的数据集
 dsf update mnist@v1 --global
 ```
+
+#### 快速校验、差异和占用状态
+
+```bash
+dsf query mnist@v1 --quick --jobs 2 --show-diff --json
+dsf query mnist@v1 --level deep --show-diff
+dsf update mnist@v1 --quick
+dsf unlock mnist@v1
+```
+
+- `query` 也可写成 `verify`。校验和更新默认使用 Full。Quick 只复用路径、类型、大小和纳秒修改时间均一致，且修改时间至少早于当前时间 2 秒的普通文件。未来时间和近期修改都会触发重读。**若内容改变但大小和修改时间被保留，Quick 可能仍报告 Healthy，Full 会检测到变化**。重要归档请定期完整校验。
+- `update` 会替换基线，正常完成后记录 Healthy 及实际运行模式。旧登记第一次更新始终用 Full。校验会保存时间、模式和结果，占用短路不写入。只读用户校验全局数据时可获取结果，但无法保存，日志会提示。
+- `--show-diff` 在自身内容不一致时列出新增、删除、类型变化以及修改前后的文件大小。每类显示总数和前 50 条，`--json` 返回完整报告。读取失败会报错并指明路径。
+- `hash.max_parallel_files` 在 YAML 中配置，默认取可用 CPU 数与 8 的较小值。`--jobs N` 临时覆盖。每个并发读取的文件最多使用 16 MiB 缓冲区，扫描和清单另需与条目数成比例的内存。终端进度条及非终端每 30 秒的进度行写到标准错误。
+- 元数据展示占用者 `用户@主机:进程号`、开始时间及持续时间。确认任务已经结束后可用 `unlock` 手动解除，`--yes` 跳过确认。占用不会自动超时。
+
+#### 扩展字段、导出与内容比对
+
+```bash
+dsf set-extra mnist@v1 region=us source=lab
+printf '%s\n' '{"path":"train.bin","extra":{"rows":420}}' > files.jsonl
+dsf set-file-extra mnist@v1 --from files.jsonl
+dsf export mnist@v1 --format csv -o files.csv
+dsf export mnist@v1 --format jsonl -o files-export.jsonl
+dsf compare mnist@v1 mnist_reorganized@v1 --json
+```
+
+`set-extra` 合并数据集键值，`set-file-extra` 按相对路径替换各行的扩展对象，任一路径不存在则整批回滚。两者都不重新计算哈希。使用 `--global` 指向全局登记。
+
+`export` 只读取已登记的普通文件。CSV 以 `# ` 加 JSON 元信息开头，JSONL 首行是 `_meta` 对象。元信息含 ID、根哈希、规则版本和导出时间。之后的文件记录包含路径、类型、字节数、UTC 修改时间、内容哈希及 `extra.*` 列。未指定 `-o` 时写入标准输出。
+
+`compare` 只读两边的已登记清单，按普通文件内容分组，支持跨私有库和全局库。同 ID 优先私有库。`shared` 给出对应路径，`only_a` 和 `only_b` 列出单侧内容，`duplicates_a` 和 `duplicates_b` 列出重复路径组。存在单侧内容时返回非零退出码。改名、空目录和重复份数不影响内容集合是否相等。
 
 #### 删除数据集
 
@@ -343,12 +427,14 @@ dsf serve --host 127.0.0.1 --port 3000
 #### 工作台 `/workspace?id=name@tag`
 
 - 在侧栏搜索并选择数据集，查看元数据、文件路径、哈希、直接上游和下游引用。
-- 工作台的分层拓扑图会调用既有校验接口，显示当前数据集和上游的校验结果。点击节点进入对应工作台，点击 **View in graph** 在全局力图中定位当前数据集。
+- 工作台打开时 `GET /api/dependencies?root_id=name@tag` 只读注册中心，展示上次校验的状态、时间及模式。点击 **Verify** 才会调用 `POST /api/verify?id=name@tag&mode=quick` 校验当前数据集及上游。可改选 Full，当前数据集发生变化时可查看差异。服务以启动者权限读取数据，建议仅对可信用户开放。
+- 点击节点进入对应工作台，点击 **View in graph** 在全局力图中定位当前数据集。
+
 - 默认使用深色主题，右上角可切换明暗并保存偏好。页面由 Askama 渲染，HTMX 局部加载详情，样式和脚本随 Rust 二进制打包，无需 Node.js 或外部 CDN。
 
 ##### 数据集描述
 
-工作台的 **Dataset description** 面板会读取注册时指定的 `description_path`。未指定时，DSF 会生成一个 Markdown 模板，实际位置可在 **Metadata → Description path** 查看。编辑文件后刷新工作台或重新选择数据集即可看到最新内容，无需重新注册。自定义路径推荐使用绝对路径，相对路径按启动 `dsf serve` 的工作目录解析。
+工作台的 **Dataset description** 面板会读取注册时指定的 `description_path`。未指定时，DSF 会在目标数据库同级的 `descriptions/` 下生成 Markdown 模板，实际位置可在 **Metadata → Description path** 查看。编辑文件后刷新工作台或重新选择数据集即可看到最新内容，无需重新注册。自定义路径推荐使用绝对路径，相对路径按启动 `dsf serve` 的工作目录解析。
 
 - 支持 UTF-8 编码的 `.md`、`.markdown`、`.mdown` 和 `.txt` 文件，按 Markdown 渲染标题、列表、引用、表格、代码块和链接。源文件上限为 512 KiB。空模板、文件缺失或读取失败时，面板会显示提示。
 - 可写入 `![样本分布](images/distribution.png)` 等相对图片路径。本地图片须位于描述文件所在目录或其子目录，支持 PNG、JPEG、GIF 和 WebP，最多尝试 64 张，合计最多 4 MiB。不跟随描述文件本身或相对图片路径中的符号链接。
@@ -371,10 +457,16 @@ dsf serve --host 127.0.0.1 --port 3000
 - **全局后端**：系统级共享后端，位于 `/var/lib/dataspringflow`
 - **StackBackend**：将多个后端组合成虚拟单后端视图
 
-### 权限模型
+远程后端暂未实现，调用会返回 `Unsupported`，Python 对应 `NotImplementedError`。
 
-- 普通用户：对自己的私有后端有完整权限，对全局后端只有读权限
-- DSFadmin 组成员：对本机全局后端有读写权限，对远程全局后端只有读权限
+### 存储结构和 Merkle v2 规范
+
+数据库版本由 `PRAGMA user_version` 记录。v1 是旧的登记表，v2 引入 `files`，v3 增加时间、脚本和扩展字段，v4 保存校验结果，v5 把依赖移到带反向索引的 `dataset_deps`，v6 记录占用者和开始时间。登记、依赖和文件行在一个事务中提交。删除登记会级联删除它的文件和直接依赖行。时间字段使用 UTC Unix 秒，文件修改时间使用纳秒。
+
+- 普通文件哈希为所有文件字节的 BLAKE3。符号链接跟随目标，取目标文件或子树的哈希。链接循环和无法读取的路径都会报错。
+- 目录输入以字节串 `dsf-merkle-v2\0` 开头，末尾是一个零字节。对每个直接子节点按原始名称字节升序，依次追加 1 字节类型（文件 0、目录 1、符号链接 2）、8 字节小端无符号名称长度、名称原始字节和 32 字节子哈希，再对整个输入计算 BLAKE3。空目录只包含前缀。
+- `files` 保存目录根之下的所有条目及原始相对路径字节，单文件根用 `.` 表示。`file_count` 和 `total_bytes` 只统计普通文件。非 UTF-8 路径在文本报告中按原始字节显示为 `%XX`。
+- 规范样例为一个仅含文件 `a` 的目录，文件内容为三个字节 `abc`，无换行。文件哈希为 `6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85`，目录根哈希为 `e969128b11bd23b7408f7694eda0f006fdabcfa4f665b022f18c581e7f157960`。
 
 ### 状态枚举
 

@@ -37,14 +37,13 @@ if [ "$IS_SUDO" -eq 1 ]; then
 
   echo "--> 2. Executing global service initialization (sudo dsf init --global)..."
   # Invoke your Rust CLI to establish global directories and internal database
-  dsf init --global
+  "$BIN_DEST" init --global "$@"
 
   echo "--> 3. Deploying and sharing global Python Wheel packages..."
   mkdir -p "$PY_DIR"
   cp ${TMP_DIR}/*.whl "$PY_DIR/"
 
-  echo "--> 4. Configuring read permissions for global data directory and shared packages..."
-  chmod -R 755 "$DATA_DIR"
+  # Preserve the registry's setgid bit, reader restrictions and inherited ACLs.
 
   echo ""
   echo "========================================="
@@ -82,7 +81,7 @@ else
   echo "--> 3. Deploying private Python Wheel packages..."
   mkdir -p "$PY_DIR"
   cp ${TMP_DIR}/*.whl "$PY_DIR/"
-  chmod -R 700 "$DATA_DIR" # Keep personal data isolated and private
+  # dsf init handles private permissions and any explicitly enabled audit ACL.
 
   echo ""
   echo "========================================="

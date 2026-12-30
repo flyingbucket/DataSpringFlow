@@ -90,7 +90,7 @@ mod tests {
                 hash: "private-hash".into(),
                 description_path: Default::default(),
                 script_path: Default::default(),
-                merkle_tree_path: Default::default(),
+                ..Default::default()
             },
         )
     }

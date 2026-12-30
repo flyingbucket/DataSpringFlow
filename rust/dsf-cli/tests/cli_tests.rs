@@ -74,25 +74,112 @@ fn show_config_should_not_crash() {
 }
 
 #[test]
-fn init_global_in_container_environment() {
-    // 因为你在 Podman 容器中运行测试，默认通常已经是 root 或者是拥有对应权限的超级用户。
-    // 我们在此断言它能正常拉起初始化逻辑，而不会因为在普通宿主机中缺少 sudo 被直接拦截。
-    let out = dsf().args(["init", "--global"]).output();
+fn init_global_parser_does_not_require_root() {
+    dsf()
+        .args(["init", "--global", "--help"])
+        .assert()
+        .success();
+}
 
-    if let Ok(output) = out {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-
-        // 如果容器里没装 sudo，会提示命令未找到；如果装了或者直接执行，我们验证它没有发生核心逻辑 panic
-        if stderr.contains("sudo: command not found") {
-            eprintln!("Container missing 'sudo' package, skip deep execution check.");
-        } else {
-            // 如果容器环境就绪，我们可以直接验证它是否成功进入或执行了系统初始化配置
-            assert!(
-                output.status.success()
-                    || stderr.contains("privileges")
-                    || stdout.contains("Global Setup")
-            );
-        }
+#[test]
+fn archive_commands_round_trip_and_compare_offline() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir(&data).unwrap();
+    fs::write(data.join("a"), b"abc").unwrap();
+    let config = root.path().join("dataspringflow");
+    fs::create_dir(&config).unwrap();
+    let db = root.path().join("dsf.db");
+    fs::write(
+        config.join("config.yaml"),
+        format!(
+            "backend: {{private_sqlite_cfg: {{db_path: {}}}, global_repos: []}}",
+            db.display()
+        ),
+    )
+    .unwrap();
+    let cli = || {
+        let mut cmd = dsf();
+        cmd.env("XDG_CONFIG_HOME", root.path());
+        cmd
+    };
+    cli()
+        .arg("migrate")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("v0 -> v6"));
+    let register = |name: &str| {
+        cli()
+            .args(["register", "--name", name, "--tag", "v1", "--path"])
+            .arg(&data)
+            .arg("--script-path")
+            .arg(root.path())
+            .args(["--jobs", "1", "--extra", "origin=demo"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains("(3 read)"));
+    };
+    register("first");
+    let manifest = root.path().join("files.jsonl");
+    fs::write(
+        &manifest,
+        r#"{"path":"a","extra":{"rows":12,"part":"a,b"}}"#,
+    )
+    .unwrap();
+    cli()
+        .args(["set-file-extra", "first@v1", "--from"])
+        .arg(&manifest)
+        .assert()
+        .success();
+    fs::rename(data.join("a"), data.join("b")).unwrap();
+    register("second");
+    let result = cli()
+        .args(["query", "first@v1", "--show-diff", "--json"])
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let diff = serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap();
+    assert_eq!(diff["diff"]["removed"][0], "a");
+    assert_eq!(diff["diff"]["added"][0], "b");
+    fs::write(data.join("b"), "xyz").unwrap();
+    cli().args(["update", "second@v1"]).assert().success();
+    if !dsf_core::utils::is_root() {
+        fs::set_permissions(&db, fs::Permissions::from_mode(0o444)).unwrap();
+        cli()
+            .args(["update", "first@v1"])
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("Permission denied"));
+        fs::set_permissions(&db, fs::Permissions::from_mode(0o600)).unwrap();
     }
+    fs::remove_dir_all(data).unwrap();
+    cli()
+        .args(["compare", "first@v1", "second@v1", "--json"])
+        .assert()
+        .failure()
+        .stdout(predicate::str::contains("\"only_a\":[{"))
+        .stdout(predicate::str::contains("\"only_b\":[{"));
+    cli()
+        .args(["export", "first@v1"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"a,b\""))
+        .stdout(predicate::str::contains(
+            "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85",
+        ));
+    let result = cli()
+        .args(["export", "first@v1", "--format", "jsonl"])
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let lines: Vec<serde_json::Value> = String::from_utf8(result.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0]["_meta"]["merkle_version"], 2);
+    assert_eq!(lines[1]["extra.rows"], 12);
 }

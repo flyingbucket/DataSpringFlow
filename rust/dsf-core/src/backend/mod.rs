@@ -1,10 +1,11 @@
 use crate::config::AppConfig;
-use crate::core::{DataSetBusyStatus, MetaData, MetaDataError};
+use crate::core::{DataSetBusyStatus, MetaData};
 use crate::dag::DatasetGraphError;
 
 use std::io;
 use thiserror::Error;
 
+pub mod migrations;
 mod sqlite_backend;
 pub use sqlite_backend::{SqliteBackend, SqliteConfig};
 
@@ -13,11 +14,43 @@ pub use remote_backend::{RemoteBackend, RemoteConfig};
 
 mod router;
 pub use router::{
-    BackendAddr, GlobalBackend, GlobalBackendAddr, ScopedId, ScopedMetaData, StackedBackend,
-    StackedBackendConfig,
+    BackendAddr, GlobalBackend, GlobalBackendAddr, ReferenceReport, ScopedId, ScopedMetaData,
+    StackedBackend, StackedBackendConfig,
 };
 
+use crate::merkle::{Extra, FileRow};
+use std::path::Path;
+#[derive(Clone, Copy)]
+pub enum WriteMode<'a> {
+    Create,
+    Overwrite,
+    Update(&'a MetaData),
+}
 pub trait DatasetBackend {
+    fn db_path(&self) -> BackendResult<&Path> {
+        Err(unsupported())
+    }
+    fn save_dataset(&self, meta: &MetaData, rows: &[FileRow]) -> BackendResult<()> {
+        self.write_dataset(meta, rows, WriteMode::Overwrite)
+    }
+    fn write_dataset(&self, _: &MetaData, _: &[FileRow], _: WriteMode) -> BackendResult<()> {
+        Err(unsupported())
+    }
+    fn list_files(&self, _: &str) -> BackendResult<Vec<FileRow>> {
+        Err(unsupported())
+    }
+    fn set_file_extra(&self, _: &str, _: &[(std::path::PathBuf, Extra)]) -> BackendResult<()> {
+        Err(unsupported())
+    }
+    fn set_extra(&self, _: &str, _: Extra) -> BackendResult<()> {
+        Err(unsupported())
+    }
+    fn unlock(&self, _: &MetaData) -> BackendResult<()> {
+        Err(unsupported())
+    }
+    fn record_verify(&self, _: &MetaData, _: &str, _: &str, _: i64) -> BackendResult<()> {
+        Err(unsupported())
+    }
     /// Retrieves the corresponding metadata by the dataset ID.
     fn get_metadata(&self, id: &str) -> BackendResult<MetaData>;
 
@@ -32,15 +65,35 @@ pub trait DatasetBackend {
     /// Lists all available dataset metadata from the backend.
     fn list_all_metadata(&self) -> BackendResult<Vec<MetaData>>;
     /// Deletes the metadata associated with the specified dataset ID.
-    /// note: this mucntion only deletes the metadata and detach this dataset from backend regisitration,
-    /// real data on disk will be safe
+    /// The registered files on disk are left untouched.
     fn delete_metadata(&self, id: &str) -> BackendResult<()>;
 }
 pub type DynBackend = Box<dyn DatasetBackend + Send + Sync>;
 pub type BackendRef<'a> = &'a (dyn DatasetBackend + Send + Sync);
 
 #[derive(Error, Debug)]
-pub enum BackendError {
+pub enum DsfError {
+    #[error("Registration or activity changed during operation on {id}. Retry with fresh metadata")]
+    Changed { id: String },
+    #[error("NeedsRehash: run dsf update {id} (add --global for the global registry)")]
+    NeedsRehash { id: String },
+    #[error("Dataset {id} is currently in busy status: {status}")]
+    Busy {
+        id: String,
+        status: DataSetBusyStatus,
+    },
+    #[error("{0}")]
+    InvalidInput(String),
+    #[error(transparent)]
+    Graph(#[from] DatasetGraphError),
+    #[error("Invalid JSON: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error(
+        "Read-only schema v{version} is outdated. Ask the administrator to run dsf migrate --global"
+    )]
+    SchemaOutdated { version: usize },
+    #[error("Unsupported database schema v{version}. Upgrade dsf first")]
+    SchemaTooNew { version: usize },
     // 核心业务与状态错误
     #[error("Dataset not found: {id}")]
     DatasetNotFound { id: String },
@@ -89,58 +142,30 @@ pub enum BackendError {
     },
 }
 
-impl BackendError {
-    pub fn to_io_error(self) -> io::Error {
-        match self {
-            BackendError::Io { source } => source,
-            other => {
-                let kind = match &other {
-                    BackendError::DatasetNotFound { .. } => io::ErrorKind::NotFound,
-                    BackendError::BackendNotFound => io::ErrorKind::NotFound,
-                    BackendError::AlreadyExists { .. } => io::ErrorKind::AlreadyExists,
-                    BackendError::PermissionDenied { .. } => io::ErrorKind::PermissionDenied,
-                    _ => io::ErrorKind::Other,
-                };
-                io::Error::new(kind, other)
-            }
-        }
+pub use DsfError as BackendError;
+pub fn unsupported() -> DsfError {
+    DsfError::Unsupported {
+        message: "Remote backend is not supported".into(),
     }
-
-    pub fn to_metadata_error(self) -> MetaDataError {
+}
+impl DsfError {
+    pub fn kind(&self) -> io::ErrorKind {
+        use io::ErrorKind::*;
         match self {
-            BackendError::MetaData { source } => source,
-            other => {
-                let io_err = other.to_io_error();
-                MetaDataError::Io(io_err)
-            }
-        }
-    }
-
-    pub fn to_dag_error(self) -> DatasetGraphError {
-        match self {
-            BackendError::DatasetNotFound { id } => {
-                DatasetGraphError::DatasetNotFound { node_id: id }
-            }
-
-            BackendError::MetaData { source } => {
-                if let crate::core::MetaDataError::Io(io_err) = source {
-                    DatasetGraphError::Io(io_err)
-                } else {
-                    let io_err =
-                        std::io::Error::new(std::io::ErrorKind::InvalidData, source.to_string());
-                    DatasetGraphError::Io(io_err)
-                }
-            }
-
-            BackendError::Io { source } => DatasetGraphError::Io(source),
-            other => {
-                let io_err = other.to_io_error();
-                DatasetGraphError::Io(io_err)
-            }
+            Self::Io { source } => source.kind(),
+            Self::DatasetNotFound { .. } | Self::BackendNotFound => NotFound,
+            Self::AlreadyExists { .. } => AlreadyExists,
+            Self::Busy { .. } => ResourceBusy,
+            Self::PermissionDenied { .. } => PermissionDenied,
+            Self::InvalidInput(_)
+            | Self::InvalidConfig { .. }
+            | Self::Json(_)
+            | Self::MetaData { .. } => InvalidInput,
+            Self::Unsupported { .. } => Unsupported,
+            _ => Other,
         }
     }
 }
-
 pub type BackendResult<T> = Result<T, BackendError>;
 
 pub fn capture_backtrace() {
@@ -202,7 +227,25 @@ pub fn capture_backtrace() {
     }
 }
 
+pub fn effective_config() -> BackendResult<AppConfig> {
+    let mut cfg = AppConfig::load()?;
+    if cfg.mode == crate::config::InstallMode::Global {
+        let user = directories::ProjectDirs::from("io", "flyingbucket", "dataspringflow")
+            .ok_or_else(|| DsfError::InvalidConfig {
+                message: "No user data directory".into(),
+            })?;
+        cfg.backend = StackedBackendConfig::new(
+            SqliteConfig::new(user.data_dir().join("dsf.db")),
+            vec![GlobalBackendAddr::Sqlite {
+                config_path: AppConfig::get_local_global_path()?,
+            }],
+        );
+    }
+    Ok(cfg)
+}
 pub fn build_backend_auto() -> BackendResult<StackedBackend> {
-    let cfg = AppConfig::load()?;
-    StackedBackend::new(cfg.backend)
+    let cfg = effective_config()?;
+    let mut stack = StackedBackend::new(cfg.backend)?;
+    stack.jobs = cfg.hash.max_parallel_files;
+    Ok(stack)
 }

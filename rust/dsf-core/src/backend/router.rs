@@ -1,7 +1,7 @@
 use crate::backend::{BackendError, BackendRef, BackendResult};
 use crate::backend::{DatasetBackend, RemoteBackend, SqliteBackend, SqliteConfig};
 use crate::config::AppConfig;
-use crate::core::{DataSetBusyStatus, MetaData, MetaDataError};
+use crate::core::{DataSetBusyStatus, MetaData};
 use crate::utils::get_username;
 
 use serde::{Deserialize, Serialize};
@@ -16,46 +16,15 @@ pub enum GlobalBackend {
     Remote(RemoteBackend),
 }
 
-impl DatasetBackend for GlobalBackend {
-    fn get_metadata(&self, id: &str) -> BackendResult<MetaData> {
+impl std::ops::Deref for GlobalBackend {
+    type Target = dyn DatasetBackend + Send + Sync;
+    fn deref(&self) -> &Self::Target {
         match self {
-            GlobalBackend::Sqlite(be) => be.get_metadata(id),
-            GlobalBackend::Remote(be) => be.get_metadata(id),
-        }
-    }
-
-    fn mark_status(&self, id: &str, status: DataSetBusyStatus) -> BackendResult<()> {
-        match self {
-            GlobalBackend::Sqlite(be) => be.mark_status(id, status),
-            GlobalBackend::Remote(be) => be.mark_status(id, status),
-        }
-    }
-    fn save_metadata(&self, metadata: &MetaData) -> BackendResult<()> {
-        match self {
-            GlobalBackend::Sqlite(be) => be.save_metadata(metadata),
-            GlobalBackend::Remote(be) => be.save_metadata(metadata),
-        }
-    }
-    fn check_is_referenced(&self, target_id: &str) -> BackendResult<Vec<String>> {
-        match self {
-            GlobalBackend::Sqlite(be) => be.check_is_referenced(target_id),
-            GlobalBackend::Remote(be) => be.check_is_referenced(target_id),
-        }
-    }
-    fn list_all_metadata(&self) -> BackendResult<Vec<MetaData>> {
-        match self {
-            GlobalBackend::Sqlite(be) => be.list_all_metadata(),
-            GlobalBackend::Remote(be) => be.list_all_metadata(),
-        }
-    }
-    fn delete_metadata(&self, id: &str) -> BackendResult<()> {
-        match self {
-            GlobalBackend::Sqlite(be) => be.delete_metadata(id),
-            GlobalBackend::Remote(be) => be.delete_metadata(id),
+            Self::Sqlite(be) => be,
+            Self::Remote(be) => be,
         }
     }
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum GlobalBackendAddr {
@@ -106,7 +75,7 @@ impl GlobalBackendAddr {
             GlobalBackendAddr::Sqlite { config_path } => {
                 let content = fs::read_to_string(config_path).map_err(|e| {
                     io::Error::new(
-                        io::ErrorKind::NotFound,
+                        e.kind(),
                         format!(
                             "Failed to read global backend config at {}: {}",
                             config_path.display(),
@@ -157,6 +126,17 @@ impl StackedBackendConfig {
 
 pub struct ScopedMetaData(pub BackendAddr, pub MetaData);
 pub struct ScopedId(pub BackendAddr, pub String);
+pub struct ReferenceReport {
+    pub references: Vec<ScopedId>,
+    pub warning: Option<&'static str>,
+}
+impl IntoIterator for ReferenceReport {
+    type Item = ScopedId;
+    type IntoIter = std::vec::IntoIter<ScopedId>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.references.into_iter()
+    }
+}
 
 impl fmt::Display for ScopedId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -168,7 +148,8 @@ type LocalGlobalComb = (GlobalBackendAddr, SqliteBackend);
 type RemoteGlobalComb = (GlobalBackendAddr, GlobalBackend);
 
 pub struct StackedBackend {
-    cfg: StackedBackendConfig,
+    pub jobs: usize,
+    pub global_denied: bool,
     pub private_be: SqliteBackend,
     pub local_global_be: Option<LocalGlobalComb>,
     pub reachable_remote_be: Vec<RemoteGlobalComb>,
@@ -176,99 +157,58 @@ pub struct StackedBackend {
 
 impl StackedBackend {
     pub fn new(cfg: StackedBackendConfig) -> BackendResult<Self> {
-        let (local_global_be, reachable_remote_be) =
-            StackedBackend::resolve_all_global_idiomatic(&cfg)?;
-        let private_be = SqliteBackend::new(cfg.private_sqlite_cfg.clone())?;
-        Ok(Self {
-            cfg,
-            private_be,
-            local_global_be,
-            reachable_remote_be,
-        })
-    }
-
-    fn resolve_all_global_idiomatic(
-        cfg: &StackedBackendConfig,
-    ) -> BackendResult<(Option<LocalGlobalComb>, Vec<RemoteGlobalComb>)> {
-        let (sqlite, remotes) = cfg.global_repos.iter().fold(
-            (None, Vec::new()),
-            |(mut sqlite_acc, mut remotes_acc), g| {
-                match g.resolve_to_backend() {
-                    Ok(be) => match be {
-                        GlobalBackend::Sqlite(bac) => {
-                            if sqlite_acc.is_none() {
-                                sqlite_acc = Some((g.clone(), bac));
-                            }
-                        }
-                        GlobalBackend::Remote(bac) => {
-                            if bac.reachable() {
-                                remotes_acc.push((g.clone(), GlobalBackend::Remote(bac)));
-                            }
-                        }
-                    },
-                    Err(e) => {
-                        log::warn!("Skipping broken backend: {e}");
-                    }
+        // Protect the private registry even on first use with only global config.
+        use std::os::unix::fs::DirBuilderExt;
+        if let Some(parent) = cfg.private_sqlite_cfg.db_path.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.try_exists()?
+        {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(parent)?;
+        }
+        let mut local_global_be = None;
+        let mut global_denied = false;
+        for addr in &cfg.global_repos {
+            match addr.resolve_to_backend() {
+                Ok(GlobalBackend::Sqlite(db)) if local_global_be.is_none() => {
+                    local_global_be = Some((addr.clone(), db))
                 }
-                (sqlite_acc, remotes_acc)
-            },
-        );
-
-        Ok((sqlite, remotes))
-    }
-
-    pub fn get_backend_by_addr<'a>(
-        &'a self,
-        target_backend: Option<&BackendAddr>,
-    ) -> BackendResult<BackendRef<'a>> {
-        match target_backend {
-            // 无指定，或指定为私有层
-            None | Some(BackendAddr::Private { .. }) => Ok(&self.private_be as BackendRef<'a>),
-
-            // 指定为 Global，且内部地址为 Sqlite 变体
-            Some(BackendAddr::Global {
-                addr: GlobalBackendAddr::Sqlite { .. },
-            }) => self
-                .local_global_be
-                .as_ref()
-                .map(|be| &be.1 as BackendRef<'a>)
-                .ok_or_else(|| BackendError::Unsupported {
-                    message: "Local global sqlite backend is not configured".to_string(),
-                }),
-
-            // 指定为 Global，且内部地址为 Remote 变体
-            Some(BackendAddr::Global {
-                addr: GlobalBackendAddr::Remote { server_url },
-            }) => {
-                // 在预筛过的远程可达列表中，根据 server_url 匹配对应的已解析后端
-                let found_backend = self
-                    .reachable_remote_be
-                    .iter()
-                    .find(|(global_addr, _)| {
-                        if let GlobalBackendAddr::Remote {
-                            server_url: cur_url,
-                        } = global_addr
-                        {
-                            cur_url == server_url
-                        } else {
-                            false
-                        }
-                    })
-                    .map(|(_, be)| be);
-
-                match found_backend {
-                    Some(GlobalBackend::Remote(_remote_be)) => Err(BackendError::Unsupported {
-                        message: "Remote backend is currently unimplemented".to_string(),
-                    }),
-                    // 因为这里已经是 Remote 变体的分支，按理说搜出来的后端不应该是 Sqlite
-                    Some(GlobalBackend::Sqlite(_)) => Err(BackendError::BackendNotFound),
-                    None => Err(BackendError::BackendNotFound),
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                    global_denied = true;
+                    log::warn!("无权读取全局注册中心，仅使用私有登记。{e}");
                 }
+                Err(e) => return Err(e),
             }
         }
+        Ok(Self {
+            private_be: SqliteBackend::new(cfg.private_sqlite_cfg)?,
+            jobs: crate::merkle::default_jobs(),
+            global_denied,
+            local_global_be,
+            reachable_remote_be: Vec::new(),
+        })
     }
-
-    /// Mark MetaData status to ensure disk data and backend metadata consistency
+    pub fn get_backend_by_addr(
+        &self,
+        target: Option<&BackendAddr>,
+    ) -> BackendResult<BackendRef<'_>> {
+        match target {
+            None | Some(BackendAddr::Private { .. }) => Ok(&self.private_be),
+            Some(BackendAddr::Global {
+                addr: GlobalBackendAddr::Remote { .. },
+            }) => Err(super::unsupported()),
+            Some(BackendAddr::Global { .. }) => match &self.local_global_be {
+                Some((_, be)) => Ok(be),
+                None if self.global_denied => Err(BackendError::PermissionDenied {
+                    message: "无权读取全局注册中心".into(),
+                }),
+                None => Err(BackendError::BackendNotFound),
+            },
+        }
+    }
     pub fn mark_status(
         &self,
         id: &str,
@@ -327,7 +267,7 @@ impl StackedBackend {
         for (global_addr, backend) in &self.reachable_remote_be {
             let res = match backend {
                 GlobalBackend::Sqlite(sqlite_be) => sqlite_be.get_metadata(id),
-                GlobalBackend::Remote(_) => continue, // TODO: 暂不支持远程读取
+                GlobalBackend::Remote(_) => return Err(super::unsupported()),
             };
 
             match res {
@@ -347,7 +287,6 @@ impl StackedBackend {
         if !all_meta.is_empty() {
             return Ok(all_meta);
         }
-        log::error!("Dataset metadata not found in any stacked backend: {}", id);
         Err(BackendError::DatasetNotFound { id: id.to_string() })
     }
 
@@ -371,161 +310,144 @@ impl StackedBackend {
     /// To build a dataset that
     /// depends on remote datasets, mirror them to local server first and build your new dataset
     /// based on local mirrors.
-    pub fn check_is_referenced(&self, target_id: &str) -> Result<Vec<ScopedId>, MetaDataError> {
-        let mut references = Vec::new();
-
-        // 查询私有后端是否有依赖该 target_id 的派生数据集
-        let private_be = SqliteBackend::new(self.cfg.private_sqlite_cfg.clone())
-            .map_err(|e| e.to_metadata_error())?;
+    pub fn check_is_referenced(&self, id: &str) -> BackendResult<ReferenceReport> {
+        let mut refs = Vec::new();
         let username = get_username()?;
-        if let Ok(refs) = private_be.check_is_referenced(target_id) {
-            for id in refs {
-                references.push(ScopedId(
-                    BackendAddr::Private {
-                        username: username.clone(),
-                    },
-                    id,
-                ));
+        for child in self.private_be.check_is_referenced(id)? {
+            refs.push(ScopedId(
+                BackendAddr::Private {
+                    username: username.clone(),
+                },
+                child,
+            ));
+        }
+        if let Some((addr, db)) = &self.local_global_be {
+            for child in db.check_is_referenced(id)? {
+                refs.push(ScopedId(BackendAddr::Global { addr: addr.clone() }, child));
             }
         }
-        // 本地全局公有后端
-        if let Some((global_addr, sqlite_be)) = &self.local_global_be
-            && let Ok(refs) = sqlite_be.check_is_referenced(target_id)
-        {
-            for id in refs {
-                references.push(ScopedId(
-                    BackendAddr::Global {
-                        addr: global_addr.clone(),
-                    },
-                    id,
-                ));
-            }
-        }
-        // 依次查询当前服务器配置的所有公有后端
-        for (global_addr, backend) in &self.reachable_remote_be {
-            if let GlobalBackend::Sqlite(sqlite_be) = backend
-                && let Ok(refs) = sqlite_be.check_is_referenced(target_id)
-            {
-                for id in refs {
-                    references.push(ScopedId(
-                        BackendAddr::Global {
-                            addr: global_addr.clone(),
-                        },
-                        id,
-                    ));
+        let mut warning = None;
+        if let Some((GlobalBackendAddr::Sqlite { config_path }, db)) = &self.local_global_be {
+            match db.get_metadata(id) {
+                Ok(_) => {
+                    let groups = AppConfig::read(config_path)?.global_groups();
+                    warning = Some("未包含其他用户的私有登记");
+                    if let Some(group) = groups.auditor {
+                        let members = std::process::Command::new("id").arg("-Gn").output()?;
+                        if crate::utils::is_root()
+                            || (members.status.success()
+                                && String::from_utf8_lossy(&members.stdout)
+                                    .split_whitespace()
+                                    .any(|name| name == group))
+                        {
+                            let passwd = std::process::Command::new("getent")
+                                .arg("passwd")
+                                .output()?;
+                            if passwd.status.success() {
+                                warning = audit_references(
+                                    &String::from_utf8_lossy(&passwd.stdout),
+                                    &username,
+                                    id,
+                                    &mut refs,
+                                )?;
+                            }
+                        }
+                    }
                 }
-            }
-        }
-
-        Ok(references)
-    }
-
-    /// Lists all available dataset metadata from the backend.
-    pub fn list_all_metadata(&self) -> BackendResult<Vec<ScopedMetaData>> {
-        let mut unique_metas = Vec::new();
-
-        let private_be = SqliteBackend::new(self.cfg.private_sqlite_cfg.clone())?;
-        if let Ok(metas) = private_be.list_all_metadata() {
-            for meta in metas {
-                let owner = meta.owner.clone();
-                unique_metas.push(ScopedMetaData(
-                    BackendAddr::Private { username: owner },
-                    meta,
-                ));
-            }
-        }
-
-        // 本地全局公有后端
-        if let Some((global_addr, sqlite_be)) = &self.local_global_be
-            && let Ok(metas) = sqlite_be.list_all_metadata()
-        {
-            for meta in metas {
-                unique_metas.push(ScopedMetaData(
-                    BackendAddr::Global {
-                        addr: global_addr.clone(),
-                    },
-                    meta,
-                ));
-            }
-        }
-
-        for (global_addr, backend) in &self.reachable_remote_be {
-            if let GlobalBackend::Sqlite(sqlite_be) = backend
-                && let Ok(metas) = sqlite_be.list_all_metadata()
-            {
-                for meta in metas {
-                    unique_metas.push(ScopedMetaData(
-                        BackendAddr::Global {
-                            addr: global_addr.clone(),
-                        },
-                        meta,
-                    ));
-                }
-            }
-        }
-
-        Ok(unique_metas)
-    }
-
-    /// Deletes the metadata associated with the specified dataset ID.
-    /// note: this mucntion only deletes the metadata and detach this dataset from backend regisitration,
-    /// real data on disk will be safe
-    pub fn delete_metadata(&self, id: &str) -> BackendResult<()> {
-        // 从私有可写层擦除
-        let private_be = SqliteBackend::new(self.cfg.private_sqlite_cfg.clone())?;
-        match private_be.delete_metadata(id) {
-            Ok(_) => return Ok(()),
-
-            Err(BackendError::DatasetNotFound { .. }) => {
-                // 当前私有空间不存在该数据，放行至全局空间探测
-            }
-            Err(e) => return Err(e),
-        }
-
-        // 本地全局公有后端
-        if let Some((_, sqlite_be)) = &self.local_global_be {
-            match sqlite_be.delete_metadata(id) {
-                Ok(_) => return Ok(()),
                 Err(BackendError::DatasetNotFound { .. }) => {}
-                Err(e) => return Err(e), // 如果没有写权限，这里抛出 PermissionDenied
-            }
-        }
-        // 从所有global后端中找到本地global sqlite后端并尝试删除
-        for (_, backend) in &self.reachable_remote_be {
-            let GlobalBackend::Sqlite(backend) = backend else {
-                continue;
-            };
-            let res = backend.delete_metadata(id);
-            match res {
-                Ok(_) => return Ok(()),
-                Err(BackendError::DatasetNotFound { .. }) => continue,
-                // 如果普通用户尝试删除全局数据，这里会直接将 SQLite Driver 抛出的 io::ErrorKind::PermissionDenied 透传回前端
                 Err(e) => return Err(e),
             }
         }
-
-        // 若经历整个 Stack 都未能命中删除id
-        log::error!(
-            "Cannot delete dataset: id '{}' not found in any level of StackBackend",
-            id
-        );
-        Err(BackendError::DatasetNotFound { id: id.to_string() })
+        Ok(ReferenceReport {
+            references: refs,
+            warning,
+        })
     }
-
-    /// 专为本地 DAG 构建提供：在当前服务器的本地后端中定位数据集归属。
-    /// 优先级：私有库 (private_be) > 本地全局库 (local_global_be)。
-    /// 找到后立即短路返回对应单体数据库的 BackendRef 句柄
-    pub fn resolve_local_backend<'a>(&'a self, id: &str) -> BackendResult<BackendRef<'a>> {
-        if self.private_be.get_metadata(id).is_ok() {
-            return Ok(&self.private_be as BackendRef<'a>);
+    pub fn list_all_metadata(&self) -> BackendResult<Vec<ScopedMetaData>> {
+        let mut rows = Vec::new();
+        for meta in self.private_be.list_all_metadata()? {
+            rows.push(ScopedMetaData(
+                BackendAddr::Private {
+                    username: meta.owner.clone(),
+                },
+                meta,
+            ));
         }
+        if let Some((addr, db)) = &self.local_global_be {
+            for meta in db.list_all_metadata()? {
+                rows.push(ScopedMetaData(
+                    BackendAddr::Global { addr: addr.clone() },
+                    meta,
+                ));
+            }
+        }
+        Ok(rows)
+    }
+    pub fn delete_metadata(&self, id: &str) -> BackendResult<()> {
+        self.resolve_local_backend(id)?.delete_metadata(id)
+    }
+    pub fn resolve_local_backend(&self, id: &str) -> BackendResult<BackendRef<'_>> {
+        match self.private_be.get_metadata(id) {
+            Ok(_) => Ok(&self.private_be),
+            Err(BackendError::DatasetNotFound { .. }) if self.local_global_be.is_some() => {
+                let db = &self.local_global_be.as_ref().unwrap().1;
+                db.get_metadata(id)?;
+                Ok(db)
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
 
-        if let Some((_, sqlite_be)) = &self.local_global_be
-            && sqlite_be.get_metadata(id).is_ok()
+// Audit the standard user registries only. Never create or migrate another user's database.
+fn audit_references(
+    passwd: &str,
+    current: &str,
+    id: &str,
+    refs: &mut Vec<ScopedId>,
+) -> BackendResult<Option<&'static str>> {
+    let mut warning = None;
+    let mut visited = std::collections::HashSet::new();
+    for line in passwd.lines() {
+        let fields: Vec<_> = line.split(':').collect();
+        if fields.len() < 7
+            || fields[0] == current
+            || !fields[5].starts_with('/')
+            || !visited.insert(fields[5])
         {
-            return Ok(sqlite_be as BackendRef<'a>);
+            continue;
         }
-        log::error!("Dataset not found");
-        Err(BackendError::DatasetNotFound { id: id.to_string() })
+        let path = PathBuf::from(fields[5]).join(".local/share/dataspringflow/dsf.db");
+        match path.try_exists() {
+            Ok(false) => continue,
+            Err(_) => {
+                warning = Some("部分私有登记不可访问");
+                continue;
+            }
+            Ok(true) => {}
+        }
+        if path.is_symlink() || !path.is_file() {
+            warning = Some("部分私有登记不可访问");
+            continue;
+        }
+        match SqliteBackend::open_readonly(SqliteConfig::new(path).pool_size(1))
+            .and_then(|db| db.check_is_referenced(id))
+        {
+            Ok(children) => {
+                for child in children {
+                    refs.push(ScopedId(
+                        BackendAddr::Private {
+                            username: fields[0].to_owned(),
+                        },
+                        child,
+                    ));
+                }
+            }
+            Err(e) => {
+                log::warn!("Could not audit {}: {e}", fields[0]);
+                warning = Some("部分私有登记不可访问");
+            }
+        }
     }
+    Ok(warning)
 }

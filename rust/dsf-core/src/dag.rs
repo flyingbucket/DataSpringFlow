@@ -1,5 +1,8 @@
-use crate::backend::StackedBackend;
 use crate::core::{DSFDataSet, DataSetVerifyRes};
+use crate::{
+    backend::{BackendRef, BackendResult, StackedBackend},
+    merkle::HashOptions,
+};
 use std::collections::{HashMap, HashSet};
 use std::io;
 
@@ -50,113 +53,52 @@ impl DatasetGraph {
             adj_list: HashMap::new(),
         }
     }
-    /// build reachable subgraph starting from root_id, return in Adjacency List form
-    pub fn from_root(root_id: &str, backend: &StackedBackend) -> Result<Self, DatasetGraphError> {
-        let mut graph = Self::new();
-        let mut to_visit = vec![root_id.to_string()];
-        let mut visited = HashSet::new();
-
-        while let Some(curr_id) = to_visit.pop() {
-            if !visited.insert(curr_id.clone()) {
-                continue;
-            }
-
-            let target_be = backend
-                .resolve_local_backend(&curr_id)
-                .map_err(|e| e.to_dag_error())?;
-
-            let dataset = DSFDataSet::load_from_id(&curr_id, target_be).map_err(|e| {
-                if e.kind() == io::ErrorKind::NotFound {
-                    DatasetGraphError::DatasetNotFound {
-                        node_id: curr_id.clone(),
-                    }
-                } else {
-                    DatasetGraphError::Io(e)
-                }
-            })?;
-
-            let deps = dataset.metadata.dependencies.clone();
-
-            for dep_id in &deps {
-                if !visited.contains(dep_id) {
-                    to_visit.push(dep_id.clone());
-                }
-            }
-
-            graph.adj_list.insert(curr_id.clone(), deps);
-            graph.datasets.insert(curr_id, dataset);
-        }
-
-        Ok(graph)
+    pub fn from_root(root_id: &str, backend: &StackedBackend) -> BackendResult<Self> {
+        Self::build(root_id, backend, None, None)
     }
-
-    /// Build a temporary graph for "new dataset registration" scenario.
-    /// Root node is virtual/new (name@tag), with dependencies provided by caller.
-    /// All dependency nodes must exist in local backends (private or local_global).
     pub fn from_root_with_deps(
         name: &str,
         tag: &str,
         dependencies: &[String],
         backend: &StackedBackend,
-    ) -> Result<Self, DatasetGraphError> {
-        if name.contains('@') || tag.contains('@') {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "name/tag must not contain '@'",
-            )
-            .into());
-        }
-
-        let root_id = format!("{}@{}", name, tag);
+    ) -> BackendResult<Self> {
+        crate::utils::validate_name_tag(name, tag)?;
+        Self::build(&format!("{name}@{tag}"), backend, None, Some(dependencies))
+    }
+    pub(crate) fn build(
+        root: &str,
+        backend: &StackedBackend,
+        target: Option<BackendRef>,
+        virtual_deps: Option<&[String]>,
+    ) -> BackendResult<Self> {
         let mut graph = Self::new();
-
-        // 1) Insert virtual root adjacency first
-        graph
-            .adj_list
-            .insert(root_id.clone(), dependencies.to_vec());
-        // 2) Traverse all reachable deps from root across local backends
-        let mut to_visit: Vec<String> = dependencies.to_vec();
-        let mut visited: HashSet<String> = HashSet::new();
-        visited.insert(root_id.clone());
-
-        while let Some(curr_id) = to_visit.pop() {
-            if !visited.insert(curr_id.clone()) {
+        let mut todo = vec![root.to_owned()];
+        while let Some(id) = todo.pop() {
+            if graph.adj_list.contains_key(&id) {
                 continue;
             }
-
-            // 内部派发：定位依赖项存在于 private 还是 local_global
-            let target_be = backend
-                .resolve_local_backend(&curr_id)
-                .map_err(|e| e.to_dag_error())?;
-
-            // 实体加载：保持单库后端句柄调用
-            let dataset = DSFDataSet::load_from_id(&curr_id, target_be).map_err(|e| {
-                if e.kind() == io::ErrorKind::NotFound {
-                    DatasetGraphError::DatasetNotFound {
-                        node_id: curr_id.clone(),
-                    }
+            let deps = if id == root
+                && let Some(deps) = virtual_deps
+            {
+                deps.to_vec()
+            } else {
+                let source = if id == root
+                    && let Some(be) = target
+                {
+                    be
                 } else {
-                    DatasetGraphError::Io(e)
-                }
-            })?;
-
-            let deps = dataset.metadata.dependencies.clone();
-
-            // record node + edges
-            graph.adj_list.insert(curr_id.clone(), deps.clone());
-            graph.datasets.insert(curr_id.clone(), dataset);
-
-            // continue DFS/BFS
-            for dep_id in deps {
-                if !visited.contains(&dep_id) {
-                    to_visit.push(dep_id);
-                }
-            }
+                    backend.resolve_local_backend(&id)?
+                };
+                let ds = DSFDataSet::load_from_id(&id, source)?;
+                let deps = ds.metadata.dependencies.clone();
+                graph.datasets.insert(id.clone(), ds);
+                deps
+            };
+            todo.extend(deps.iter().cloned());
+            graph.adj_list.insert(id, deps);
         }
-
         Ok(graph)
     }
-    /// detect cycle in dependencies
     pub fn check_cycle(&self) -> Result<(), DatasetGraphError> {
         let mut color = HashMap::new();
         for node in self.adj_list.keys() {
@@ -196,7 +138,10 @@ impl DatasetGraph {
         &mut self,
         root_id: &str,
         show_diff: bool,
-    ) -> Result<DataSetVerifyRes, DatasetGraphError> {
+        backend: &StackedBackend,
+        target: Option<BackendRef>,
+        opts: HashOptions<'_>,
+    ) -> BackendResult<DataSetVerifyRes> {
         // cycle check
         self.check_cycle()?;
 
@@ -238,16 +183,23 @@ impl DatasetGraph {
                 }
             })?;
 
-            let res = dataset.verify_single(show_diff, &dep_statuses)?;
+            let be = if node_id == root_id
+                && let Some(target) = target
+            {
+                target
+            } else {
+                backend.resolve_local_backend(&node_id)?
+            };
+            let res = dataset.verify_single(show_diff, &dep_statuses, Some(be), opts)?;
 
             results_cache.insert(node_id, res);
         }
 
-        results_cache
+        Ok(results_cache
             .remove(root_id)
             .ok_or_else(|| DatasetGraphError::RootResultNotFound {
                 root_id: root_id.to_string(),
-            })
+            })?)
     }
 
     fn dfs_topo(&self, node: &str, visited: &mut HashSet<String>, order: &mut Vec<String>) {

@@ -1,12 +1,9 @@
 use crate::core::MetaDataError;
 use crate::merkle::HashRes;
 
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use anyhow::{Result, bail};
-use directories::ProjectDirs;
+use crate::backend::{BackendResult, DsfError};
 use whoami;
 
 pub fn hashres_to_hex(bytes: HashRes) -> String {
@@ -21,39 +18,41 @@ pub fn hashres_to_hex(bytes: HashRes) -> String {
     out
 }
 
-pub(crate) fn validate_name_tag(name: &str, tag: &str) -> Result<()> {
-    if name.is_empty() || tag.is_empty() {
-        bail!("name/tag should not be empty");
-    }
-    if name.contains('@') || tag.contains('@') {
-        bail!("name/tag should not contain '@'");
+pub(crate) fn validate_name_tag(name: &str, tag: &str) -> BackendResult<()> {
+    for part in [name, tag] {
+        if !(1..=128).contains(&part.len())
+            || part.starts_with('.')
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        {
+            return Err(DsfError::InvalidInput(format!(
+                "Invalid name/tag {part:?}: expected 1-128 ASCII letters, digits, dots, underscores or hyphens, no leading dot"
+            )));
+        }
     }
     Ok(())
 }
-
-pub(crate) fn build_default_merkle_path(name: &str, tag: &str) -> Result<PathBuf> {
-    let merkle_dir = ProjectDirs::from("io", "flyingbucket", "dataspringflow")
-        .map(|proj| proj.data_dir().join("merkle"))
-        .unwrap_or_else(||{
-            log::warn!("Failed to find OS standard project dir. Using current working dir as a backup. Check your environment varible $HOME.");
-            PathBuf::from("./data/merkle")
-        });
-    fs::create_dir_all(&merkle_dir)?;
-    Ok(merkle_dir.join(format!("{}@{}.merkle.bin", name, tag)))
-}
-
-pub fn validate_dataset_id(id: &str) -> Result<()> {
+pub fn validate_dataset_id(id: &str) -> BackendResult<()> {
     let parts: Vec<&str> = id.split('@').collect();
     if parts.len() != 2 || parts[0].is_empty() || parts[1].is_empty() {
-        bail!("Illegal id: {}，must be in form name@tag", id);
+        return Err(DsfError::InvalidInput(format!(
+            "Illegal id {id}, expected name@tag"
+        )));
     }
-    Ok(())
+    validate_name_tag(parts[0], parts[1])
 }
 
-pub fn ensure_exists(p: &Path, arg_name: &str) -> Result<()> {
-    if !p.exists() {
-        bail!("{} path doesn't exist: {}", arg_name, p.display());
-    }
+pub fn ensure_exists(p: &Path, arg_name: &str) -> BackendResult<()> {
+    std::fs::metadata(p).map_err(|e| {
+        std::io::Error::new(
+            e.kind(),
+            format!(
+                "{arg_name} path doesn't exist or is inaccessible: {}: {e}",
+                p.display()
+            ),
+        )
+    })?;
     Ok(())
 }
 
@@ -67,6 +66,21 @@ pub fn get_username() -> Result<String, MetaDataError> {
         .map_err(|e| MetaDataError::OwnerResolveFailed(format!("OS username unavailable: {e}")))
 }
 
-pub(crate) fn to_io_invalid_input(e: anyhow::Error) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, e.to_string())
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+pub fn display_path(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    match path.to_str() {
+        Some(s) => s.into(),
+        None => path
+            .as_os_str()
+            .as_bytes()
+            .iter()
+            .map(|b| format!("%{b:02X}"))
+            .collect(),
+    }
 }

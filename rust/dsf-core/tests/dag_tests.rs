@@ -59,6 +59,7 @@ mod tests {
                 owner_nickname: Some("DSFAdmin".to_string()),
                 dependencies: deps.iter().map(|s| s.to_string()).collect(),
                 force_heal: true, // 开启强制自愈，确保批量注册时不会因为依赖状态阻断
+                ..Default::default()
             };
 
             self.service.register(opts, None).unwrap_or_else(|e| {
@@ -169,7 +170,8 @@ mod tests {
         sandbox.register_mock("A", "v1", &["B@v1"]);
 
         let mut graph = DatasetGraph::from_root("A@v1", sandbox.backend()).unwrap();
-        let verify_res = graph.verify_subgraph("A@v1", false);
+        let verify_res =
+            graph.verify_subgraph("A@v1", false, sandbox.backend(), None, Default::default());
 
         assert!(
             verify_res.is_ok(),

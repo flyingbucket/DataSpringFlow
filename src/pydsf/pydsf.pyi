@@ -1,6 +1,7 @@
 from __future__ import annotations
 from enum import Enum
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Callable, Literal
 
 class DatasetStatus:
     """Represents the overall health or verification status of a dataset.
@@ -64,6 +65,8 @@ class DataSetVerifyRes:
 
     status: DatasetStatus
     dep_status: list[DatasetStatus]
+    mode: str
+    diff: Optional[dict[str, Any]]
 
     def __init__(self, status: DatasetStatus, dep_status: list[DatasetStatus]) -> None:
         """Initializes a verification result object.
@@ -83,6 +86,14 @@ class DataSetVerifyRes:
 
     def __repr__(self) -> str: ...
 
+class FileRow:
+    rel_path: Path
+    entry_type: str
+    size: int
+    mtime_ns: int
+    content_hash: str
+    extra: dict[str, Any]
+
 class MetaData:
     """Metadata snapshot representing a registered dataset in DataSpringFlow.
 
@@ -95,7 +106,6 @@ class MetaData:
         script_path: String path to the processing or generation script.
         owner: The username or nickname of the dataset owner (formatted as "user$nick").
         dependencies: List of formatted dataset IDs ("name@tag") that this depends on.
-        merkle_tree_path: String path to the serialized Merkle tree file.
 
     Example:
         ```python
@@ -114,7 +124,20 @@ class MetaData:
     script_path: str
     owner: str
     dependencies: list[str]
-    merkle_tree_path: str
+    extra: dict[str, Any]
+    busy_status: BusyStatus
+    merkle_version: int
+    file_count: Optional[int]
+    total_bytes: Optional[int]
+    created_at: Optional[int]
+    updated_at: Optional[int]
+    script_hash: Optional[str]
+    script_commit: Optional[str]
+    last_verified_at: Optional[int]
+    last_verify_status: Optional[str]
+    last_verify_mode: Optional[str]
+    busy_owner: Optional[str]
+    busy_since: Optional[int]
 
     def id(self) -> str:
         """Returns the formatted dataset identifier.
@@ -335,6 +358,12 @@ class DSFService:
         description_path: Optional[str] = None,
         target_backend: Optional[BackendAddr] = None,
         force_heal: bool = False,
+        overwrite: bool = False,
+        deps_check: Literal["none", "recorded", "quick", "full"] = "full",
+        script_commit: Optional[str] = None,
+        extra: Optional[dict[str, Any]] = None,
+        jobs: Optional[int] = None,
+        progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> None:
         """Registers a new dataset into the DataSpringFlow ecosystem.
 
@@ -350,7 +379,13 @@ class DSFService:
             dependencies: Optional list of required parent IDs ("name@tag").
             description_path: Optional markdown description path.
             target_backend: Optional backend destination for saving.
-            force_heal: If True, forces healing existing broken dependency records.
+            force_heal: Refresh changed direct dependencies and recheck their upstreams.
+            overwrite: Explicitly replace an existing idle registration.
+            deps_check: Choose structural, recorded, quick or full dependency checks.
+            script_commit: Caller-supplied commit of the processing script.
+            extra: JSON-compatible metadata stored with the registration.
+            jobs: Maximum number of parallel file readers.
+            progress: Optional callback receiving file and byte counts.
 
         Raises:
             RuntimeError: If dataset registration or initialization fails.
@@ -367,11 +402,13 @@ class DSFService:
         ...
 
     def update_merkle(
-        self, id: str, target_backend: Optional[BackendAddr] = None
+        self, id: str, target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> None:
         """Recalculates and seals the Merkle tree hash for a registered dataset.
 
-        Essential step before releasing a `BusyStatus.Modifying` concurrency fence.
+        Run after releasing a `BusyStatus.Modifying` concurrency fence.
         It commits the new disk state to storage so subsequent verifications return `Healthy`.
 
         Args:
@@ -385,8 +422,8 @@ class DSFService:
             ```python
              service.mark_status("corpus@v1", BusyStatus.Modifying)
              # Alter disk files...
-             service.update_merkle("corpus@v1")
              service.mark_status("corpus@v1", BusyStatus.Free)
+             service.update_merkle("corpus@v1")
 
             ```
         """
@@ -421,10 +458,9 @@ class DSFService:
         ...
 
     def verify_deep(
-        self,
-        id: str,
-        show_diff: bool = False,
-        target_backend: Optional[BackendAddr] = None,
+        self, id: str, show_diff: bool = False, target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> DataSetVerifyRes:
         """Performs deep topological verification of target and its dependency DAG.
 
@@ -433,7 +469,7 @@ class DSFService:
 
         Args:
             id: The dataset identifier to verify.
-            show_diff: If True, logs file-level diffs when corruption is detected.
+            show_diff: If True, returns file-level diffs when corruption is detected.
             target_backend: Optional specific backend to run verification against.
 
         Returns:
@@ -453,10 +489,9 @@ class DSFService:
         ...
 
     def verify_self(
-        self,
-        id: str,
-        show_diff: bool = False,
-        target_backend: Optional[BackendAddr] = None,
+        self, id: str, show_diff: bool = False, target_backend: Optional[BackendAddr] = None,
+        mode: Literal["full", "quick"] = "full", jobs: Optional[int] = None,
+        progress: Optional[Callable[[dict[str, int]], None]] = None,
     ) -> DataSetVerifyRes:
         """Performs verification strictly on target dataset, ignoring upstream states.
 
@@ -465,7 +500,7 @@ class DSFService:
 
         Args:
             id: The dataset identifier to verify.
-            show_diff: If True, logs file-level diffs when corruption is detected.
+            show_diff: If True, returns file-level diffs when corruption is detected.
             target_backend: Optional specific backend to run verification against.
 
         Returns:
@@ -540,9 +575,17 @@ class DSFService:
             ```python
              service.mark_status("data@v1", BusyStatus.Modifying)
              # Perform disk modifications...
-             service.update_merkle("data@v1")
              service.mark_status("data@v1", BusyStatus.Free)
+             service.update_merkle("data@v1")
 
             ```
         """
         ...
+
+    def list_files(self, id: str, target_backend: Optional[BackendAddr] = None) -> list[FileRow]: ...
+    def set_extra(self, id: str, extra: dict[str, Any], target_backend: Optional[BackendAddr] = None) -> None: ...
+    def set_file_extra(self, id: str, changes: list[dict[str, Any]], target_backend: Optional[BackendAddr] = None) -> None: ...
+    def query_dependency_graph(self, id: str, verify: Optional[Literal["quick", "full"]] = None) -> dict[str, Any]: ...
+    def compare(self, a: str, b: str) -> dict[str, Any]: ...
+    def unlock(self, id: str, target_backend: Optional[BackendAddr] = None) -> None: ...
+    def reference_report(self, target_id: str) -> tuple[list[ScopedId], Optional[str]]: ...

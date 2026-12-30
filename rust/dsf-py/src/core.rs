@@ -37,7 +37,7 @@ impl From<PyDataSetStatus> for DataSetStatus {
 
 /// Python binding for DataSetBusyStatus
 #[pyclass(name = "BusyStatus", eq, eq_int, from_py_object)]
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum PyDataSetBusyStatus {
     Free,
     Reading,
@@ -138,13 +138,25 @@ pub struct PyDataSetVerifyRes {
     pub status: PyDataSetStatus,
     #[pyo3(get)]
     pub dep_status: Vec<PyDataSetStatus>,
+    #[pyo3(get)]
+    pub mode: String,
+    diff: Option<dsf_core::core::DiffReport>,
 }
 
 #[pymethods]
 impl PyDataSetVerifyRes {
     #[new]
     pub fn new(status: PyDataSetStatus, dep_status: Vec<PyDataSetStatus>) -> Self {
-        Self { status, dep_status }
+        Self {
+            status,
+            dep_status,
+            mode: "full".into(),
+            diff: None,
+        }
+    }
+    #[getter]
+    fn diff(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_object(py, &self.diff)
     }
 
     fn __repr__(&self) -> String {
@@ -156,6 +168,8 @@ impl From<DataSetVerifyRes> for PyDataSetVerifyRes {
     fn from(res: DataSetVerifyRes) -> Self {
         PyDataSetVerifyRes {
             status: res.status.into(),
+            mode: res.mode.as_str().into(),
+            diff: res.diff,
             dep_status: res.dep_status.into_iter().map(Into::into).collect(),
         }
     }
@@ -182,11 +196,40 @@ pub struct PyMetaData {
     #[pyo3(get)]
     pub dependencies: Vec<String>,
     #[pyo3(get)]
-    pub merkle_tree_path: String,
+    pub busy_status: PyDataSetBusyStatus,
+    extra: dsf_core::merkle::Extra,
+    #[pyo3(get)]
+    pub merkle_version: u32,
+    #[pyo3(get)]
+    pub file_count: Option<u64>,
+    #[pyo3(get)]
+    pub total_bytes: Option<u64>,
+    #[pyo3(get)]
+    pub created_at: Option<i64>,
+    #[pyo3(get)]
+    pub updated_at: Option<i64>,
+    #[pyo3(get)]
+    pub script_hash: Option<String>,
+    #[pyo3(get)]
+    pub script_commit: Option<String>,
+    #[pyo3(get)]
+    pub last_verified_at: Option<i64>,
+    #[pyo3(get)]
+    pub last_verify_status: Option<String>,
+    #[pyo3(get)]
+    pub last_verify_mode: Option<String>,
+    #[pyo3(get)]
+    pub busy_owner: Option<String>,
+    #[pyo3(get)]
+    pub busy_since: Option<i64>,
 }
 
 #[pymethods]
 impl PyMetaData {
+    #[getter]
+    fn extra(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_object(py, &self.extra)
+    }
     /// Returns the formatted dataset ID (e.g., "name@tag")
     pub fn id(&self) -> String {
         format!("{}@{}", self.name, self.tag)
@@ -219,7 +262,20 @@ impl From<MetaData> for PyMetaData {
             script_path: meta.script_path.to_string_lossy().to_string(),
             owner: meta.owner,
             dependencies: meta.dependencies,
-            merkle_tree_path: meta.merkle_tree_path.to_string_lossy().to_string(),
+            extra: meta.extra,
+            busy_status: meta.busy_status.into(),
+            merkle_version: meta.merkle_version,
+            file_count: meta.file_count,
+            total_bytes: meta.total_bytes,
+            created_at: meta.created_at,
+            updated_at: meta.updated_at,
+            script_hash: meta.script_hash,
+            script_commit: meta.script_commit,
+            last_verified_at: meta.last_verified_at,
+            last_verify_status: meta.last_verify_status,
+            last_verify_mode: meta.last_verify_mode,
+            busy_owner: meta.busy_owner,
+            busy_since: meta.busy_since,
         }
     }
 }
@@ -266,5 +322,44 @@ impl PyDSFDataSet {
 impl From<DSFDataSet> for PyDSFDataSet {
     fn from(ds: DSFDataSet) -> Self {
         PyDSFDataSet { inner: ds }
+    }
+}
+
+pub fn json_object(py: Python<'_>, value: &impl Serialize) -> PyResult<Py<PyAny>> {
+    let text = serde_json::to_string(value).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    Ok(py.import("json")?.call_method1("loads", (text,))?.unbind())
+}
+#[pyclass(name = "FileRow")]
+pub struct PyFileRow(pub dsf_core::merkle::FileRow);
+#[pymethods]
+impl PyFileRow {
+    #[getter]
+    fn rel_path(&self) -> std::path::PathBuf {
+        self.0.rel_path.clone()
+    }
+    #[getter]
+    fn entry_type(&self) -> &'static str {
+        use dsf_core::merkle::EntryType::*;
+        match self.0.entry_type {
+            File => "file",
+            Dir => "dir",
+            Symlink => "symlink",
+        }
+    }
+    #[getter]
+    fn size(&self) -> u64 {
+        self.0.size
+    }
+    #[getter]
+    fn mtime_ns(&self) -> i64 {
+        self.0.mtime_ns
+    }
+    #[getter]
+    fn content_hash(&self) -> String {
+        dsf_core::utils::hashres_to_hex(self.0.content_hash)
+    }
+    #[getter]
+    fn extra(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_object(py, &self.0.extra)
     }
 }
