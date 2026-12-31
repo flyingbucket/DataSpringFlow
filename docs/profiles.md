@@ -60,11 +60,11 @@ dsf describe --regenerate raw.demo@v1
 {"id":"lab.sample/2","schema":{"dataset":{"required":["source"]}}}
 ```
 
-视图文件使用 `dsf view export` 输出的格式。`--scope` 可以统一指定来源。批量导入全局视图默认使用 `global` 范围。
+视图文件使用 `dsf view export` 输出的格式。批量导入全局视图时，查询的范围一律改为 `global`。
 
 ```bash
 dsf profile add --from ./profiles --global
-dsf view create --from ./views --global --scope global
+dsf view create --from ./views --global
 ```
 
 按文件名顺序输出 JSONL，每行有 `file` 和 `outcome`。新建为 `created`，相同内容为 `skipped`，失败为 `failed` 并附带 `reason`。遇错继续，存在失败项时最终退出码为 1。视图内容不同时可传 `--overwrite`，规范不支持覆盖。

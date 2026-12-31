@@ -83,7 +83,7 @@ class FileListTests(unittest.TestCase):
         for message, files in cases.items():
             with self.assertRaisesRegex(Exception, message):
                 self.register(files=files)
-            self.assertEqual(self.svc.find(["name = data"]), [])
+            self.assertEqual(self.svc.list_all_metadata(), [])
         wrong = [dict(r, sha256=sha(b"ABC")) if r["path"] == "a.bin" else r for r in self.listing()]
         with self.assertRaisesRegex(Exception, "differs from the file list"):
             self.register(files=wrong, measure=True)

@@ -381,37 +381,3 @@ impl PyFileRow {
         json_object(py, &self.0.extra)
     }
 }
-
-#[pyclass(name = "FileHit")]
-pub struct PyFileHit(pub dsf_core::service::FileHit);
-#[pymethods]
-impl PyFileHit {
-    #[getter]
-    fn dataset_id(&self) -> &str {
-        &self.0.dataset_id
-    }
-    #[getter]
-    fn path(&self) -> std::path::PathBuf {
-        self.0.path.clone()
-    }
-    #[getter]
-    fn rel_path(&self) -> std::path::PathBuf {
-        self.0.rel_path.clone()
-    }
-    #[getter]
-    fn size(&self) -> u64 {
-        self.0.size
-    }
-    #[getter]
-    fn content_hash(&self) -> &str {
-        &self.0.content_hash
-    }
-    #[getter]
-    fn sha256(&self) -> Option<&str> {
-        self.0.sha256.as_deref()
-    }
-    #[getter]
-    fn extra(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_object(py, &self.0.extra)
-    }
-}

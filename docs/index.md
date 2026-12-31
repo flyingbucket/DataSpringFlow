@@ -8,7 +8,7 @@ hide:
 
 # DataSpringFlow 用户手册
 
-v0.5.0 新增[条件与文件查询](filters.md)和[附加字段规范](profiles.md)，支持批量导入视图与规范，还可根据元数据自动生成说明。
+v0.5.2 用链式[查询算子](query.md)取代了字符串条件，[视图](views.md)保存的是一条查询。v0.5.0 新增[附加字段规范](profiles.md)，支持批量导入视图与规范，还可根据元数据自动生成说明。
 
 你可以从[视图卡片](views.md#web-views)直接查找数据集，用 [`dsf venv-install`](start.md#venv-install) 安装 Python 包。
 

@@ -55,6 +55,8 @@ pub async fn run_server(
         .route("/views", get(|| async { crate::grouping::Page }))
         .route("/api/views", get(crate::grouping::list))
         .route("/api/view", get(crate::grouping::show))
+        .route("/api/view/files", get(crate::grouping::files))
+        .route("/api/view/result", get(crate::grouping::result))
         .route("/graph", get(graph_ui_handler))
         .route("/workspace", get(workspace_ui_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))

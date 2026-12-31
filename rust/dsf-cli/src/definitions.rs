@@ -2,22 +2,29 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{fs, path::Path};
 
-pub fn read(path: &Path) -> Result<Value> {
-    let file = fs::File::open(path)?;
-    Ok(
-        if path
-            .extension()
-            .and_then(|s| s.to_str())
-            .is_some_and(|s| s.eq_ignore_ascii_case("json"))
-        {
-            serde_json::from_reader(file)?
-        } else {
-            serde_yaml::from_reader(file)?
-        },
-    )
+/// Read a JSON or YAML file. Keys keep the order they have in the file, which
+/// a query plan relies on for its columns and grouping levels.
+pub fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let mut text = fs::read_to_string(path)?;
+    if !path
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s.eq_ignore_ascii_case("json"))
+    {
+        text = serde_json::to_string(&serde_yaml::from_str::<serde_yaml::Value>(&text)?)?;
+    }
+    Ok(serde_json::from_str(&text)?)
+}
+/// YAML with the keys in the order the value serializes them.
+pub fn yaml(value: &impl serde::Serialize) -> Result<String> {
+    let ordered: serde_yaml::Value = serde_yaml::from_str(&serde_json::to_string(value)?)?;
+    Ok(serde_yaml::to_string(&ordered)?)
 }
 
-pub fn import(dir: &Path, mut save: impl FnMut(Value) -> Result<bool>) -> Result<()> {
+pub fn import<T: serde::de::DeserializeOwned>(
+    dir: &Path,
+    mut save: impl FnMut(T) -> Result<bool>,
+) -> Result<()> {
     let mut paths = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;

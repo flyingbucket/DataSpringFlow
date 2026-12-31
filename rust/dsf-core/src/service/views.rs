@@ -5,13 +5,12 @@ use crate::{
         BackendAddr, BackendRef, BackendResult as Result, DatasetBackend, GlobalBackendAddr,
     },
     config::AppConfig,
-    core::MetaData,
+    query::{FilePage, Plan, Session, Table},
     view::{self, Coverage, Definition, Group, SavedView, Scope, Selection},
 };
-use std::collections::BTreeMap;
 
 fn global_only(def: &Definition) -> Result<()> {
-    if def.scope != Scope::Global {
+    if def.plan.scope != Scope::Global {
         return Err(DsfError::InvalidInput(
             "global views require scope global".into(),
         ));
@@ -40,13 +39,17 @@ impl DSFService {
         }
         Ok(db)
     }
-    fn view_rows(&self, scope: Scope) -> Result<Vec<MetaData>> {
-        let mut rows = BTreeMap::new();
+    /// A read-only snapshot of the registries in this scope. Private
+    /// registrations hide global ones with the same ID.
+    fn session(&self, scope: Scope) -> Result<Session> {
+        let mut registries = Vec::new();
+        if scope != Scope::Global {
+            let db = &self.backend.private_be;
+            registries.push((db.db_path()?, "private"));
+        }
         if scope != Scope::Private {
             if let Some((_, db)) = &self.backend.local_global_be {
-                for row in db.view_metadata()? {
-                    rows.insert(row.id(), row);
-                }
+                registries.push((db.db_path()?, "global"));
             } else if scope == Scope::Global {
                 return Err(if self.backend.global_denied {
                     DsfError::PermissionDenied {
@@ -57,12 +60,12 @@ impl DSFService {
                 });
             }
         }
-        if scope != Scope::Global {
-            for row in self.backend.private_be.view_metadata()? {
-                rows.insert(row.id(), row);
-            }
-        }
-        Ok(rows.into_values().collect())
+        Session::open(&registries, self.backend.private_be.busy_timeout())
+    }
+    /// Run a query. Rows come back in no particular order.
+    pub fn collect(&self, plan: &Plan) -> Result<Table> {
+        plan.verify()?;
+        self.session(plan.scope)?.collect(plan)
     }
     pub fn view_import(
         &self,
@@ -90,15 +93,8 @@ impl DSFService {
         if matches!(target, Some(BackendAddr::Global { .. })) {
             global_only(def)?
         }
-        let plan = def.compile()?;
-        let (_, report) = plan.evaluate(
-            self.view_rows(def.scope)?,
-            def,
-            Selection {
-                depth: Some(0),
-                ..Default::default()
-            },
-        )?;
+        def.validate()?;
+        let report = self.session(def.plan.scope)?.coverage(&def.plan)?;
         db.save_view(def, overwrite)?;
         Ok(report)
     }
@@ -145,10 +141,21 @@ impl DSFService {
         Err(view::missing(name))
     }
     pub fn view_show(&self, name: &str, global: bool, sel: Selection<'_>) -> Result<Group> {
-        self.group(&self.view_definition(name, global)?, sel)
+        let plan = self.view_definition(name, global)?.plan;
+        self.session(plan.scope)?
+            .panel(&plan, sel.at, sel.depth, sel.members)
     }
-    pub fn group(&self, def: &Definition, sel: Selection<'_>) -> Result<Group> {
-        let plan = def.compile()?;
-        Ok(plan.evaluate(self.view_rows(def.scope)?, def, sel)?.0)
+    /// A page of the files selected by a view, optionally below a group path.
+    pub fn view_files(
+        &self,
+        name: &str,
+        global: bool,
+        at: &[String],
+        search: &str,
+        (offset, limit): (u64, u64),
+    ) -> Result<FilePage> {
+        let plan = self.view_definition(name, global)?.plan;
+        self.session(plan.scope)?
+            .files(&plan, at, search, offset, limit)
     }
 }

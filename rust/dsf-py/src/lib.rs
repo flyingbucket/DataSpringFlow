@@ -18,7 +18,6 @@ fn pydsf(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyDataSetVerifyRes>()?;
     m.add_class::<PyMetaData>()?;
     m.add_class::<core::PyFileRow>()?;
-    m.add_class::<core::PyFileHit>()?;
     m.add_class::<PyDSFDataSet>()?;
 
     // Register router classes
@@ -31,6 +30,7 @@ fn pydsf(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         "DsfVersionWarning",
         _py.get_type::<service::DsfVersionWarning>(),
     )?;
+    m.add("CheckError", _py.get_type::<service::CheckError>())?;
     m.add_class::<PyDSFService>()?;
 
     Ok(())

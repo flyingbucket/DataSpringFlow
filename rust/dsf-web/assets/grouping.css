@@ -84,3 +84,12 @@
     .view-collection .toolbar .search { order:initial }
     .view-collection h2 { font-size:18px }
 }
+
+.view-table { overflow-x:auto; border:1px solid var(--line); border-radius:8px }
+.view-table table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums }
+.view-table th,.view-table td { padding:8px 12px; text-align:left; white-space:nowrap; max-width:520px; overflow:hidden; text-overflow:ellipsis }
+.view-table th { color:var(--muted); font-weight:500; background:var(--raised) }
+.view-table td { border-top:1px solid var(--line) }
+.view-steps { margin-top:30px }
+.view-steps ol { display:grid; gap:6px; margin:0 0 22px; padding-left:22px; font:13px/1.5 ui-monospace,"SFMono-Regular",Consolas,monospace; color:var(--mint); overflow-wrap:anywhere }
+.view-steps .hint { margin-bottom:12px }

@@ -4,55 +4,107 @@ import json
 import sqlite3
 from pathlib import Path
 
+from datetime import date, datetime, timedelta, timezone
+
 from test_views import RegistryCase
 
-from pydsf import FileHit
+from pydsf import CheckError, col, count, date_trunc, lit, to_timestamp
+from pydsf import query as q
 
 
 class Queries(RegistryCase):
+    def ids(self, *conditions):
+        rows = self.s.datasets().filter(*conditions).select("id").check().collect()
+        return sorted(r["id"] for r in rows)
+
     def test_filter(self):
         self.register(
             "second", {"start": "2026-05-01", "end": "2026-06-30", "n": [7, 10]}
         )
-        conditions = ["extra.start >= 2026-05-01", "extra.n > 9"]
+        start = to_timestamp("extra.start")
         self.assertEqual(
-            [r.metadata.id() for r in self.s.find(where=conditions)], ["second@v1"]
+            self.ids(start >= date(2026, 5, 1), col("extra.n").contains(10)),
+            ["second@v1"],
         )
-        self.assertFalse(self.s.find(conditions, prefix="first"))
-        overlap = "overlaps(extra.start, extra.end, 2026-04-01, 2026-05-01)"
-        rows = json.loads(
-            self.cli(
-                "list",
-                "--where",
-                overlap,
-                "--where",
-                'extra.query.schema in (x, "b")',
-                "--json",
-            )
-        )
-        self.assertEqual([m["extra"] for m in rows], [self.data])
-        self.assertEqual(self.s.group(["tag"], where=[overlap])["dataset_count"], 1)
-        self.assertEqual(len(self.s.find(["extra.n <= 7"])), 1)
-        self.assertFalse(self.s.find(["extra.n < 7"]))
-        self.assertEqual(self.s.find(["extra.start <= 0"]), [])
-        with self.assertRaisesRegex(ValueError, "databento.*extra.vendor"):
-            self.s.find(["extra.vendor < 9"])
-        with self.assertRaisesRegex(ValueError, "column.*extra.n"):
-            self.s.find(["extra.n in (7,)"])
+        self.assertEqual(self.ids(col("extra.query.schema").contains("b")), ["first@v1"])
         self.assertEqual(
-            json.loads(self.cli("list", "--where", "extra.typo = 0", "--json")), []
+            self.ids(col("name").starts_with("fir") | col("extra.n").is_null()),
+            ["first@v1"],
         )
-        self.assertIn("这个键在 0 个数据集上有值", self.stderr)
-        self.assertIn("extra.typo", self.stderr)
+        self.assertEqual(self.ids(~(col("extra.site") == "north")), [])
+        self.assertEqual(self.ids(col("extra.site").is_in({"north", 3})), ["first@v1"])
+        # A key nobody has set is a missing value, not a mistake.
+        self.assertEqual(self.ids(col("extra.typo") == 0), [])
+        rows = json.loads(self.cli("list", "--prefix", "sec", "--json"))
+        self.assertEqual([m["id"] for m in rows], ["second@v1"])
+        with self.assertRaisesRegex(ValueError, "cannot compare text with number"):
+            self.ids(col("name") < 9)
+        with self.assertRaisesRegex(ValueError, "available: id"):
+            self.s.datasets().select("id").filter(col("name") == "first").collect()
+
+    def test_python_values_become_constants(self):
+        """Arguments are evaluated by Python; what reaches the query is the result."""
+        day = date(2026, 4, 30)
+        east = timezone(timedelta(hours=8))
+        prefix = "fir"
+        cases = [
+            (to_timestamp("extra.end") > day + timedelta(days=1), []),
+            (to_timestamp("extra.end") >= day + timedelta(days=1), ["first@v1"]),
+            # Midnight on 1 May in UTC+8 is still 30 April in UTC.
+            (to_timestamp("extra.end") > datetime(2026, 5, 1, tzinfo=east), ["first@v1"]),
+            (col("name") == prefix + "st", ["first@v1"]),
+            (col("total_bytes") == 6 // 2, ["first@v1"]),
+            (col("total_bytes") == 3.0, ["first@v1"]),
+            (col("total_bytes") < 2.5, []),
+            (col("total_bytes").is_in(range(5)), ["first@v1"]),
+            (col("total_bytes").is_in(x for x in (3, 4)), ["first@v1"]),
+            (lit(True) & (col("name") == "first"), ["first@v1"]),
+            (col("name") == "' OR 1=1 --", []),
+        ]
+        for condition, expected in cases:
+            self.assertEqual(self.ids(condition), expected, condition)
+        # 2**53 + 1 is kept exactly.
+        self.s.set_extra("first@v1", {"big": 2**53 + 1})
+        self.assertEqual(self.ids(col("extra.big") == 2**53 + 1), ["first@v1"])
+        self.assertEqual(self.ids(col("extra.big") == 2**53), [])
+        name = col("name")
+        mistakes = [
+            (TypeError, "is_null", lambda: name == None),  # noqa: E711
+            (TypeError, "list", lambda: name == ["first"]),
+            (TypeError, "Decimal", lambda: name == __import__("decimal").Decimal(1)),
+            (TypeError, "function", lambda: name == (lambda row: row)),
+            (TypeError, "function", lambda: self.s.datasets().filter(lambda row: True)),
+            (ValueError, "时区", lambda: name == datetime(2026, 5, 1)),
+            (ValueError, "NaN", lambda: name == float("nan")),
+            (ValueError, "64", lambda: name == 2**63),
+            (TypeError, "&", lambda: (name == "a") and (name == "b")),
+            (TypeError, "&", lambda: not (name == "a")),
+            (TypeError, "&", lambda: 1 < col("total_bytes") < 5),
+            (TypeError, "is_in", lambda: name.is_in("first")),
+            (ValueError, "year", lambda: date_trunc("week", "created_at")),
+            (TypeError, "聚合", lambda: self.s.datasets().agg(n=name)),
+            (TypeError, "命名", lambda: self.s.datasets().select(name == "a")),
+        ]
+        for kind, message, make in mistakes:
+            with self.assertRaisesRegex(kind, message):
+                make()
+        # A failing Python expression fails before any query exists.
+        with self.assertRaises(ZeroDivisionError):
+            self.s.datasets().filter(col("total_bytes") > 1 / 0)
+        self.assertEqual(
+            self.s.datasets().filter(name == "first").plan()["steps"],
+            [{"filter": {"eq": [{"col": "name"}, {"lit": "first"}]}}],
+        )
+        self.assertTrue(issubclass(CheckError, Exception))
 
     def test_files(self):
-        self.cli("files", code=2)
-        self.assertIn("--where", self.stderr)
-        self.assertIn("--all", self.stderr)
         self.file.write_bytes(b"abc")
-        (single,) = self.s.find_files(["name = first"])
-        self.assertIsInstance(single, FileHit)
-        self.assertEqual(single.path, self.file)
+        files = self.s.files()
+        (single,) = files.filter(col("dataset.name") == "first").collect()
+        self.assertEqual(
+            (single["path"], single["size"], single["entry_type"], single["dataset.id"]),
+            (str(self.file), 3, "file", "first@v1"),
+        )
         folder = self.root / "data"
         folder.mkdir()
         (folder / "a").write_bytes(b"abc")
@@ -60,7 +112,7 @@ class Queries(RegistryCase):
         (folder / "link").symlink_to(folder / "a")
         self.s.register("multi", "v1", str(folder), str(self.root), sha256=True)
         key = "multi@v1"
-        before = self.s.find(["name = multi"])[0].metadata
+        before = self.s.query_meta(key)[0].metadata
         self.s.set_file_extra(
             key, [{"path": "a", "extra": {"n": 10, "nested": {"a": 1}}}]
         )
@@ -71,43 +123,46 @@ class Queries(RegistryCase):
             )
         )
         self.cli("set-file-extra", key, "--from", manifest, "--merge")
-        filters = [
-            "date >= 2026-10-01",
-            "size in (3, 4)",
-            "overlaps(size,n,9,11)",
-            "sha256 exists",
-        ]
-        (hit,) = self.s.find_files(["name = multi"], filters)
+        multi = files.filter(col("dataset.name") == "multi")
+        matching = multi.filter(
+            to_timestamp("extra.date") >= date(2026, 10, 1),
+            col("size").is_in([3, 4]),
+            col("extra.n") > 9,
+            ~col("sha256").is_null(),
+        ).select("path", "rel_path", "sha256", "extra", id=col("dataset.id"))
+        (hit,) = matching.check().collect()
         self.assertEqual(
-            (hit.path, hit.rel_path, hit.dataset_id), (folder / "a", Path("a"), key)
+            (hit["path"], hit["rel_path"], hit["id"]), (str(folder / "a"), "a", key)
         )
-        self.assertTrue(hit.path.is_file())
-        self.assertEqual(hit.extra["nested"], {"b": 2})
-        self.assertEqual(len(hit.sha256), 64)
-        self.assertEqual(len(self.s.find_files([])), 3)
-        rows = json.loads(
-            self.cli(
-                "files",
-                "--where",
-                "name = multi",
-                "--file-where",
-                "date = 2026-10-05",
-                "--json",
-            )
+        self.assertEqual(hit["extra"]["nested"], {"b": 2})
+        self.assertEqual(len(hit["sha256"]), 64)
+        regular = files.filter(col("entry_type") == "file")
+        self.assertEqual(
+            regular.agg(n=count(), bytes=q.sum("size")).check().collect(),
+            [{"n": 3, "bytes": 8}],
         )
-        self.assertEqual([r["path"] for r in rows], [str(hit.path)])
+        kinds = files.group_by("entry_type").agg(n=count()).check().collect()
+        self.assertEqual(
+            sorted(kinds, key=str),
+            [{"entry_type": "file", "n": 3}, {"entry_type": "symlink", "n": 1}],
+        )
+        days = multi.group_by(day=date_trunc("day", "extra.date")).agg(files=count())
+        self.assertEqual(
+            sorted(days.check().collect(), key=str),
+            [{"day": "2026-10-05", "files": 1}, {"day": None, "files": 2}],
+        )
         with self.assertRaises(ValueError):
             self.s.set_file_extra(
                 key,
                 [{"path": "a", "extra": {"n": 0}}, {"path": "bad", "extra": {}}],
                 merge=True,
             )
-        self.assertEqual(
-            self.s.find_files(["name = multi"], filters)[0].extra, hit.extra
-        )
+        self.assertEqual(matching.collect(), [hit])
         self.cli("set-file-extra", key, "--from", manifest)
-        self.assertNotIn("n", self.s.find_files(["name = multi"])[0].extra)
-        after = self.s.find(["name = multi"])[0].metadata
+        self.assertEqual(matching.collect(), [])
+        (replaced,) = multi.filter(col("rel_path") == "a").select("extra").collect()
+        self.assertNotIn("n", replaced["extra"])
+        after = self.s.query_meta(key)[0].metadata
         self.assertEqual(
             (before.hash, before.last_verify_status),
             (after.hash, after.last_verify_status),
@@ -164,7 +219,7 @@ class Profiles(RegistryCase):
                 self.s.register(
                     "checked", "v1", str(self.file), str(self.root), extra=extra
                 )
-            self.assertFalse(self.s.find(["name = checked"]))
+            self.assertFalse(self.s.datasets().filter(col("name") == "checked").collect())
             # No description is left behind for the refused registration.
             self.assertFalse(list((self.root / "descriptions").glob("checked@*")))
         self.s.register(
@@ -173,7 +228,7 @@ class Profiles(RegistryCase):
         key = "checked@v1"
         with self.assertRaisesRegex(ValueError, "level"):
             self.s.set_extra(key, {"level": "c"})
-        self.assertEqual(self.s.find(["name = checked"])[0].metadata.extra, self.valid)
+        self.assertEqual(self.s.query_meta(key)[0].metadata.extra, self.valid)
         self.s.set_file_extra(key, [{"path": ".", "extra": {"num": 2, "other": 1}}])
         with self.assertRaisesRegex(ValueError, "num"):
             self.s.set_file_extra(key, [{"path": ".", "extra": {"num": 0}}], merge=True)
@@ -260,14 +315,13 @@ class Profiles(RegistryCase):
         self.assertEqual(
             json.loads(self.cli("profile", "check", "--global", "--json")), []
         )
-        self.assertEqual(
-            len(json.loads(self.cli("files", "--all", "--global", "--json"))), 1
-        )
-        self.assertEqual(len(self.s.find_files([], scope="global")), 1)
-        self.assertEqual(len(self.s.find_files([], scope="private")), 1)
+        self.assertEqual(len(self.s.files("global").collect()), 1)
+        self.assertEqual(len(self.s.files("private").collect()), 1)
+        with self.assertRaisesRegex(ValueError, "scope"):
+            self.s.files("everything")
 
     def test_v9_backup(self):
-        self.s.view_create("grouped", ["tag"])
+        self.s.view_create("grouped", self.s.datasets().group_by("tag").agg(n=count()))
         with sqlite3.connect(self.private) as db:
             db.executescript(
                 "ALTER TABLE files DROP COLUMN digest_source;"
@@ -314,18 +368,18 @@ class Profiles(RegistryCase):
         views = self.root / "views"
         views.mkdir()
         a = views / "a.yaml"
-        a.write_text("name: by-tag\ngroup_by: [tag]\n")
+        a.write_text("name: by-tag\nplan:\n  source: datasets\n  steps:\n  - group_by:\n      keys: {tag: {col: tag}}\n      agg: {n: count}\n")
         (views / "b.json").write_text(
-            json.dumps({"name": "by-name", "group_by": ["name"]})
+            json.dumps({"name": "by-name", "plan": self.s.datasets().group_by("name").agg(n=count()).plan()})
         )
         (views / "ignored.txt").write_text("unrelated")
-        create = ("view", "create", "--from", views, "--scope", "private")
+        create = ("view", "create", "--from", views)
         self.assertEqual(outcomes(*create), ["created", "created"])
         self.assertEqual(outcomes(*create), ["skipped", "skipped"])
-        a.write_text("name: by-tag\ngroup_by: [owner]\n")
+        a.write_text("name: by-tag\nplan:\n  source: datasets\n  steps:\n  - group_by:\n      keys: {owner: {col: owner}}\n      agg: {n: count}\n")
         self.assertEqual(outcomes(*create, code=1), ["failed", "skipped"])
         self.assertEqual(outcomes(*create, "--overwrite"), ["created", "skipped"])
-        self.assertEqual(self.s.view_list()[1]["group_by"], ["owner"])
+        self.assertEqual(self.s.view_list()[1]["keys"], ["owner"])
         self.assertEqual(
             outcomes("view", "create", "--from", views, "--global"),
             ["created", "created"],

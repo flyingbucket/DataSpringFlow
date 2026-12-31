@@ -9,25 +9,16 @@ use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
 pub enum ViewCommand {
-    /// Save a grouping rule, or import a definition exported as YAML
+    /// Save the view defined in a YAML or JSON file: name, description and plan
     Create {
-        #[arg(required_unless_present_any = ["file","from"])]
-        name: Option<String>,
-        #[arg(long,conflicts_with_all=["name","group_by","filters","description","scope"])]
+        #[arg(long, required_unless_present = "from", conflicts_with = "from")]
         file: Option<PathBuf>,
         /// Import each JSON or YAML view in a directory
-        #[arg(long,conflicts_with_all=["file","name","group_by","filters","description"])]
+        #[arg(long)]
         from: Option<PathBuf>,
-        #[arg(long, required_unless_present_any = ["file","from"])]
-        group_by: Vec<String>,
-        #[arg(long = "where")]
-        filters: Vec<String>,
-        #[arg(long)]
-        scope: Option<Scope>,
-        #[arg(long)]
-        description: Option<String>,
         #[arg(long)]
         overwrite: bool,
+        /// Save in the global registry. With --from, also read global datasets only
         #[arg(long)]
         global: bool,
     },
@@ -52,6 +43,16 @@ pub enum ViewCommand {
         #[arg(long)]
         global: bool,
     },
+    /// List the files a view selects, optionally below a group path
+    Files {
+        name: String,
+        #[arg(long)]
+        at: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        global: bool,
+    },
     /// Export a portable YAML definition
     Export {
         name: String,
@@ -69,39 +70,23 @@ pub enum ViewCommand {
 pub fn run(service: &DSFService, command: ViewCommand) -> Result<()> {
     match command {
         ViewCommand::Create {
-            name,
             file,
             from,
-            group_by,
-            filters,
-            scope,
-            description,
             overwrite,
             global,
         } => {
+            let target = get_target_addr(global);
             if let Some(dir) = from {
-                let target = get_target_addr(global);
-                return crate::definitions::import(&dir, |doc| {
-                    let mut def: Definition = serde_json::from_value(doc)?;
-                    if let Some(scope) = scope.or(global.then_some(Scope::Global)) {
-                        def.scope = scope;
+                return crate::definitions::import(&dir, |mut def: Definition| {
+                    if global {
+                        def.plan.scope = Scope::Global;
                     }
                     Ok(service.view_import(&def, overwrite, target.as_ref())?)
                 });
             }
-            let def = if let Some(file) = file {
-                serde_yaml::from_reader(std::fs::File::open(file)?)?
-            } else {
-                Definition::new(
-                    name.context("missing name")?,
-                    group_by,
-                    filters,
-                    scope.unwrap_or(if global { Scope::Global } else { Scope::All }),
-                    description,
-                )
-            };
-            let coverage =
-                service.view_create(&def, overwrite, get_target_addr(global).as_ref())?;
+            let file = file.context("missing --file")?;
+            let def: Definition = crate::definitions::read(&file)?;
+            let coverage = service.view_create(&def, overwrite, target.as_ref())?;
             println!("{}: {} datasets", def.name, coverage.dataset_count);
             for (k, n) in coverage.missing {
                 println!("{k}: {n} missing");
@@ -117,7 +102,7 @@ pub fn run(service: &DSFService, command: ViewCommand) -> Result<()> {
                         "{}\t{}\t{}\t{}",
                         v.source,
                         v.definition.name,
-                        v.definition.group_by.join(" / "),
+                        v.keys.join(" / "),
                         v.definition.description.unwrap_or_default()
                     );
                 }
@@ -139,45 +124,50 @@ pub fn run(service: &DSFService, command: ViewCommand) -> Result<()> {
                     at: &at,
                     members,
                     depth: depth.or(if json { None } else { Some(1) }),
-                    prefix: None,
                 },
             )?;
             print_group(&result, json)?;
         }
+        ViewCommand::Files {
+            name,
+            at,
+            json,
+            global,
+        } => {
+            let at = path(at.as_deref());
+            // Pages keep memory bounded on views that select very many files.
+            let (mut offset, size) = (0, 100_000);
+            if json {
+                print!("[");
+            }
+            loop {
+                let page = service.view_files(&name, global, &at, "", (offset, size))?;
+                for (i, f) in page.files.iter().enumerate() {
+                    if json {
+                        let comma = if offset + i as u64 == 0 { "" } else { "," };
+                        print!("{comma}{}", serde_json::to_string(f)?);
+                    } else {
+                        println!("{}", f.path);
+                    }
+                }
+                offset += page.files.len() as u64;
+                if page.files.is_empty() || offset >= page.total {
+                    break;
+                }
+            }
+            if json {
+                println!("]");
+            }
+        }
         ViewCommand::Export { name, global } => print!(
             "{}",
-            serde_yaml::to_string(&service.view_definition(&name, global)?)?
+            crate::definitions::yaml(&service.view_definition(&name, global)?)?
         ),
         ViewCommand::Delete { name, global } => {
             service.view_delete(&name, get_target_addr(global).as_ref())?
         }
     }
     Ok(())
-}
-pub fn temporary(
-    service: &DSFService,
-    group_by: Vec<String>,
-    filters: Vec<String>,
-    global: bool,
-    prefix: Option<&str>,
-    json: bool,
-) -> Result<()> {
-    let def = Definition::new(
-        "preview".into(),
-        group_by,
-        filters,
-        if global { Scope::Global } else { Scope::All },
-        None,
-    );
-    let group = service.group(
-        &def,
-        Selection {
-            prefix,
-            depth: if json { None } else { Some(1) },
-            ..Default::default()
-        },
-    )?;
-    print_group(&group, json)
 }
 fn print_group(g: &Group, json: bool) -> Result<()> {
     fn show(g: &Group, label: &str, indent: usize) {

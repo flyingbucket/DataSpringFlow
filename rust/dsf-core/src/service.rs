@@ -17,11 +17,9 @@ use std::{
 };
 
 mod description;
-mod find;
 mod profiles;
 mod promote;
 mod views;
-pub use find::FileHit;
 pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
 
 fn initial_description(id: &str) -> String {
@@ -172,6 +170,19 @@ pub struct RegistryEntry {
     pub last_verified_at: Option<i64>,
     pub last_verify_status: Option<String>,
 }
+impl From<MetaData> for RegistryEntry {
+    fn from(m: MetaData) -> Self {
+        Self {
+            id: m.id(),
+            path: m.path,
+            file_count: m.file_count,
+            total_bytes: m.total_bytes,
+            last_verified_at: m.last_verified_at,
+            last_verify_status: m.last_verify_status,
+            extra: m.extra,
+        }
+    }
+}
 impl DSFService {
     pub fn jobs(&self) -> usize {
         self.backend.jobs
@@ -187,11 +198,15 @@ impl DSFService {
             crate::view::Scope::Private
         };
         self.backend.get_backend_by_addr(target)?;
-        Ok(self
-            .find(&[], scope, prefix)?
+        let mut rows: Vec<_> = self
+            .backend
+            .list_scoped(scope)?
             .into_iter()
             .map(|m| RegistryEntry::from(m.1))
-            .collect())
+            .filter(|m| prefix.is_none_or(|p| m.id.starts_with(p)))
+            .collect();
+        rows.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(rows)
     }
     pub fn relocate(
         &self,

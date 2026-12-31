@@ -118,6 +118,9 @@ pub enum DsfError {
     },
     #[error("{0}")]
     InvalidInput(String),
+    /// A `check` step found that SQL and the in-memory evaluation disagree.
+    #[error("{message}")]
+    CheckFailed { message: String },
     #[error(transparent)]
     Graph(#[from] DatasetGraphError),
     #[error("Invalid JSON: {0}")]

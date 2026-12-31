@@ -63,13 +63,14 @@ pub fn run(svc: &DSFService, command: ProfileCommand) -> Result<()> {
             global,
         } => {
             if let Some(dir) = from {
-                return crate::definitions::import(&dir, |doc| {
+                return crate::definitions::import(&dir, |doc: serde_json::Value| {
                     let (id, schema) = crate::definitions::profile(doc)?;
                     Ok(svc.profile_add(&id, &schema, get_target_addr(global).as_ref())?)
                 });
             }
             let id = id.context("missing profile ID")?;
-            let schema = crate::definitions::read(&schema.context("missing schema path")?)?;
+            let schema: serde_json::Value =
+                crate::definitions::read(&schema.context("missing schema path")?)?;
             let created = svc.profile_add(&id, &schema, get_target_addr(global).as_ref())?;
             println!("{} {id}", if created { "created" } else { "skipped" });
         }

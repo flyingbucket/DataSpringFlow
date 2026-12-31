@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from pydsf import DSFService
+from pydsf import DSFService, col, count, date_range
+from pydsf import query as q
 
 CLI = Path(
     os.environ.get(
@@ -46,14 +47,9 @@ class RegistryCase(unittest.TestCase):
         with patch.dict(os.environ, self.env):
             self.s = DSFService()
         self.file = self.root / "payload"
-        self.keys = [
-            "extra.dataset",
-            "extra.query.schema",
-            "months(extra.start, extra.end)",
-        ]
         self.data = {
-            "vendor": "databento",
-            "dataset": "XNYS",
+            "source": "lab",
+            "site": "north",
             "query": {"schema": ["a", "a", "b"]},
             "start": "2026-02-28",
             "end": "2026-05-01",
@@ -78,6 +74,25 @@ class RegistryCase(unittest.TestCase):
         self.s.register(name, "v1", str(self.file), str(self.root), extra=extra)
         self.file.unlink()
 
+    def by_month(self, *conditions):
+        """One row per dataset, schema and month it covers."""
+        rows = self.s.datasets()
+        if conditions:
+            rows = rows.filter(*conditions)
+        return (
+            rows.with_columns(schema=col("extra.query.schema"))
+            .explode("schema")
+            .with_columns(month=date_range("extra.start", "extra.end", "month"))
+            .explode("month")
+        )
+
+    def series(self, *conditions):
+        return (
+            self.by_month(*conditions)
+            .group_by(site=col("extra.site"), schema=col("schema"), month=col("month"))
+            .agg(n=count(), bytes=q.sum("total_bytes"))
+        )
+
     def cli(self, *args, code=0):
         if not CLI.is_file():
             self.skipTest("build the CLI or set DSF_TEST_CLI")
@@ -96,15 +111,16 @@ class RegistryCase(unittest.TestCase):
 
 class Views(RegistryCase):
     def test_dynamic_members_and_counts(self):
-        self.register("ignored", {"vendor": "unrelated"})
-        self.register("no_schema", {"vendor": "databento", "dataset": "XNYS"})
-        rule = ["extra.vendor = databento", "tag ^= v", "extra.dataset exists"]
-        report = self.s.view_create("series", self.keys, where=rule)
-        self.assertEqual(report["missing"]["extra.query.schema"], 1)
-        self.assertEqual(report["dataset_count"], 2)
-        self.assertEqual(
-            self.s.view_show("series", depth=3), self.s.group(self.keys, where=rule)
+        self.register("ignored", {"source": "unrelated"})
+        self.register("no_schema", {"source": "lab", "site": "north"})
+        rule = (
+            col("extra.source") == "lab",
+            col("tag").starts_with("v"),
+            ~col("extra.site").is_null(),
         )
+        report = self.s.view_create("series", self.series(*rule), description="lab")
+        self.assertEqual(report["missing"], {"site": 0, "schema": 1, "month": 1})
+        self.assertEqual(report["dataset_count"], 2)
         self.register("second", dict(self.data, start="2026-04-01"))
         tree = self.s.view_show("series", depth=3, members=True)
         self.assertEqual(
@@ -112,55 +128,95 @@ class Views(RegistryCase):
         )
         self.assertTrue(tree["never_verified"])
         self.assertEqual(tree["statuses"]["unverified"], 3)
-        market = tree["groups"]["XNYS"]
-        self.assertEqual(market["dataset_count"], 3)
-        self.assertEqual(set(market["groups"]), {"a", "b", "(未设置)"})
-        months = market["groups"]["a"]["groups"]
+        site = tree["groups"]["north"]
+        self.assertEqual(site["dataset_count"], 3)
+        self.assertEqual(set(site["groups"]), {"a", "b", "(未设置)"})
+        months = site["groups"]["a"]["groups"]
         self.assertEqual(list(months), ["2026-02", "2026-03", "2026-04"])
-        self.assertEqual(
-            months["2026-04"],
-            self.s.view_show("series", at="XNYS/a/2026-04", members=True),
+        april = self.s.view_show("series", at="north/a/2026-04", members=True)
+        self.assertEqual(months["2026-04"], april)
+        self.assertEqual(april["members"], ["first@v1", "second@v1"])
+        # The panel counts a dataset once per group. The query adds every row:
+        # schema "a" is listed twice on each dataset.
+        self.assertEqual((april["dataset_count"], april["total_bytes"]), (2, 6))
+        result = {
+            (r["schema"], r["month"]): (r["n"], r["bytes"])
+            for r in self.s.view("series").check().collect()
+        }
+        self.assertEqual(result["a", "2026-04"], (4, 12))
+        self.assertEqual(result[None, None], (1, 3))
+        once = (
+            self.by_month(*rule)
+            .select("id", "schema", "month", "total_bytes")
+            .unique()
+            .check()
+            .group_by("schema", "month")
+            .agg(n=count(), bytes=q.sum("total_bytes"))
+            .filter(col("month") == "2026-04", col("schema") == "a")
         )
-        self.assertEqual(months["2026-04"]["members"], ["first@v1", "second@v1"])
+        self.assertEqual(
+            once.check().collect(),
+            [{"schema": "a", "month": "2026-04", "n": 2, "bytes": 6}],
+        )
+        files = self.s.view_files("series", at="north/a/2026-04")
+        self.assertEqual(files["total"], 2)
+        self.assertEqual(
+            [f["dataset_id"] for f in files["files"]], ["first@v1", "second@v1"]
+        )
+        (saved,) = self.s.view_list()
+        self.assertEqual(saved["keys"], ["site", "schema", "month"])
+        self.assertEqual(saved["description"], "lab")
+        self.assertNotIn("check", str(saved["plan"]))
         with self.assertRaises(FileExistsError):
-            self.s.view_create("series", ["tag"])
-        with self.assertRaisesRegex(ValueError, "column"):
-            self.s.view_create("series", ["unknown(tag)"], overwrite=True)
+            self.s.view_create("series", self.s.datasets())
+        with self.assertRaisesRegex(ValueError, "unknown column"):
+            self.s.view_create(
+                "series", self.s.datasets().filter(col("nope") == 1), overwrite=True
+            )
         self.s.view_delete("series")
         self.assertEqual(self.s.view_list(), [])
 
     def test_cli_roundtrip(self):
-        flags = [
-            "--group-by",
-            "segment(name, 1)",
-            "--group-by",
-            "status",
-            "--where",
-            "extra.other missing",
-        ]
-        expected = self.cli("list", *flags, "--json")
-        self.assertEqual(self.s.view_list(), [])
-        self.cli("view", "create", "mine", *flags)
+        # The levels are deliberately not in alphabetical order.
+        query = (
+            self.s.datasets()
+            .filter(col("extra.other").is_null())
+            .group_by(status=col("status"), name=col("name"))
+            .agg(n=count(), bytes=q.sum("total_bytes"))
+        )
+        first = self.root / "view.json"
+        first.write_text(json.dumps({"name": "mine", "plan": query.plan()}))
+        created = self.cli("view", "create", "--file", first)
+        self.assertEqual(created.splitlines()[0], "mine: 1 datasets")
+        expected = self.cli("view", "show", "mine", "--json")
         path = self.root / "view.yaml"
         path.write_text(self.cli("view", "export", "mine"))
         self.cli("view", "delete", "mine")
         self.cli("view", "create", "--file", path)
         self.assertEqual(self.cli("view", "show", "mine", "--json"), expected)
-        self.assertEqual(self.s.view_list()[0]["source"], "private")
+        (saved,) = self.s.view_list()
+        self.assertEqual((saved["source"], saved["keys"]), ("private", ["status", "name"]))
+        self.assertEqual(saved["plan"], query.plan())
         self.assertEqual(
             json.loads(
                 self.cli(
-                    "view",
-                    "show",
-                    "mine",
-                    "--json",
-                    "--at",
-                    "first/unverified",
-                    "--members",
+                    "view", "show", "mine", "--json", "--at", "unverified/first", "--members"
                 )
             )["members"],
             ["first@v1"],
         )
+        rows = [{"status": "unverified", "name": "first", "n": 1, "bytes": 3}]
+        self.assertEqual(query.collect(), rows)
+        self.assertEqual(json.loads(self.cli("collect", "--view", "mine", "--json")), rows)
+        plan = self.root / "plan.yaml"
+        plan.write_text("source: files\nsteps:\n- select: {size: {col: size}, id: {col: dataset.id}}\n- check\n")
+        self.assertEqual(self.cli("collect", plan), "size\tid\n3\tfirst@v1\n")
+        self.assertEqual(
+            json.loads(self.cli("view", "files", "mine", "--json"))[0]["path"], str(self.file)
+        )
+        plan.write_text("source: datasets\nsteps:\n- filter: {col: nope}\n")
+        self.cli("collect", plan, code=1)
+        self.assertIn('step 1 (filter): unknown column "nope"', self.stderr)
 
     def test_global_scope_and_shadowing(self):
         self.file.write_bytes(b"123456")
@@ -178,19 +234,41 @@ class Views(RegistryCase):
                 self.root,
             )
         self.file.unlink()
-        make = ("view", "create", "owners", "--group-by", "owner", "--global")
-        self.cli(*make, "--scope", "all", code=1)
-        self.cli(*make, "--scope", "private", code=1)
+        owners = self.s.datasets().group_by("owner").agg(n=count())
+
+        def make(scope, code=0):
+            path = self.root / "owners.json"
+            path.write_text(
+                json.dumps({"name": "owners", "plan": dict(owners.plan(), scope=scope)})
+            )
+            self.cli("view", "create", "--file", path, "--global", code=code)
+
+        make("all", code=1)
+        make("private", code=1)
         self.admin("dsf-unassigned-group")
-        self.cli(*make, "--scope", "global", code=1)
+        make("global", code=1)
         self.admin(grp.getgrgid(os.getegid()).gr_name)
-        self.cli(*make, "--scope", "global")
-        self.s.view_create("owners", ["tag"])
+        make("global")
+        self.s.view_create("owners", self.s.datasets().group_by("tag").agg(n=count()))
         self.assertEqual(
             [v["source"] for v in self.s.view_list()], ["private", "global"]
         )
+        # The private registration of first hides the global one.
         self.assertEqual(self.s.view_show("owners")["total_bytes"], 9)
-        self.assertEqual(self.s.group(["tag"], scope="global")["total_bytes"], 12)
+        total = q.sum("total_bytes")
+        self.assertEqual(self.s.datasets().agg(b=total).check().collect(), [{"b": 9}])
+        self.assertEqual(
+            self.s.datasets("global").agg(b=total).check().collect(), [{"b": 12}]
+        )
+        self.assertEqual(
+            sorted(
+                (r["registry"], r["id"])
+                for r in self.s.files()
+                .select(registry=col("dataset.registry"), id=col("dataset.id"))
+                .collect()
+            ),
+            [("global", "shared@v1"), ("private", "first@v1")],
+        )
         self.admin("dsf-unassigned-group")
         self.cli("view", "delete", "owners", "--global", code=1)
         self.s.view_delete("owners")
@@ -244,9 +322,13 @@ class Views(RegistryCase):
                     script_path, owner, merkle_version, file_count, total_bytes, extra_json
                 FROM datasets CROSS JOIN seq WHERE id='first@v1'
             """)
-        self.s.view_create("monthly", self.keys)
+        self.s.view_create("monthly", self.series())
         start = time.perf_counter()
         tree = self.s.view_show("monthly", depth=3)
         elapsed = time.perf_counter() - start
         self.assertEqual(tree["dataset_count"], 15000)
         self.assertLess(elapsed, 1.0)
+        start = time.perf_counter()
+        rows = self.s.view("monthly").collect()
+        self.assertEqual(sum(r["n"] for r in rows), 15000 * 9)
+        self.assertLess(time.perf_counter() - start, 1.0)

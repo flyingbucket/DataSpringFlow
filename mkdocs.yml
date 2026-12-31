@@ -1,6 +1,6 @@
 site_name: DataSpringFlow
 site_url: https://flyingbucket.github.io/DataSpringFlow/
-site_description: DataSpringFlow v0.5.1使用指南、元数据结构与 Python API 参考
+site_description: DataSpringFlow v0.5.2使用指南、元数据结构与 Python API 参考
 repo_url: https://github.com/flyingbucket/DataSpringFlow
 repo_name: flyingbucket/DataSpringFlow
 edit_uri: ""
@@ -81,8 +81,8 @@ nav:
   - 使用指南:
       - 安装与快速开始: start.md
       - 登记、版本与依赖: registry.md
-      - 筛选登记和文件: filters.md
-      - 聚合视图: views.md
+      - 查询算子: query.md
+      - 视图: views.md
       - 附加字段规范与说明模板: profiles.md
       - 程序自更新: self-update.md
       - 校验与故障排查: verification.md
@@ -93,6 +93,7 @@ nav:
   - Python API:
       - API 索引: api.md
       - 登记与查询: reference/registry.md
+      - 查询算子: reference/query.md
       - 校验与基线: reference/verify.md
       - 文件与扩展字段: reference/files.md
       - 依赖与引用: reference/graph.md

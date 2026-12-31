@@ -10,6 +10,9 @@ use std::io;
 fn error(e: DsfError) -> PyErr {
     use io::ErrorKind::*;
     let text = e.to_string();
+    if matches!(e, DsfError::CheckFailed { .. }) {
+        return CheckError::new_err(text);
+    }
     match e.kind() {
         NotFound => PyFileNotFoundError::new_err(text),
         AlreadyExists => PyFileExistsError::new_err(text),
@@ -19,6 +22,11 @@ fn error(e: DsfError) -> PyErr {
         _ if matches!(e, DsfError::Io { .. }) => PyIOError::new_err(text),
         _ => PyRuntimeError::new_err(text),
     }
+}
+fn query(service: Bound<'_, PyDSFService>, source: &str, scope: &str) -> PyResult<Py<PyAny>> {
+    scope.parse::<dsf_core::view::Scope>().map_err(error)?;
+    let class = service.py().import("pydsf.query")?.getattr("Query")?;
+    Ok(class.call1((service, source, scope))?.unbind())
 }
 fn parse<T: serde::de::DeserializeOwned>(value: &Bound<'_, PyAny>) -> PyResult<T> {
     let text: String = value
@@ -64,6 +72,8 @@ use super::core::{PyDataSetBusyStatus, PyDataSetVerifyRes};
 use super::router::{PyBackendAddr, PyScopedId, PyScopedMetaData, ToPyVec};
 use dsf_core::backend::{VersionCheck, build_configured, effective_config, global_version};
 pyo3::create_exception!(pydsf, DsfVersionWarning, PyUserWarning);
+pyo3::create_exception!(pydsf, CheckError, PyException);
+use dsf_core::query::Plan;
 use dsf_core::service::{DSFService, RegisterOptions};
 use dsf_core::view::{Definition, Selection, path};
 
@@ -98,26 +108,38 @@ impl PyDSFService {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature=(name,group_by,r#where=None,scope="all",description=None,overwrite=false,target_backend=None))]
+    /// Run a query plan and return its rows as dictionaries.
+    fn collect(&self, py: Python<'_>, plan: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let plan: Plan = parse(plan)?;
+        let table = py.detach(|| self.inner.collect(&plan)).map_err(error)?;
+        json_object(py, &table)
+    }
+    /// Start a query over registrations.
+    #[pyo3(signature=(scope="all"))]
+    fn datasets(slf: Bound<'_, Self>, scope: &str) -> PyResult<Py<PyAny>> {
+        query(slf, "datasets", scope)
+    }
+    /// Start a query over registered files.
+    #[pyo3(signature=(scope="all"))]
+    fn files(slf: Bound<'_, Self>, scope: &str) -> PyResult<Py<PyAny>> {
+        query(slf, "files", scope)
+    }
+    #[pyo3(signature=(name,plan,description=None,overwrite=false,target_backend=None))]
     fn view_create(
         &self,
         py: Python<'_>,
         name: String,
-        group_by: Vec<String>,
-        r#where: Option<Vec<String>>,
-        scope: &str,
+        plan: &Bound<'_, PyAny>,
         description: Option<String>,
         overwrite: bool,
         target_backend: Option<PyBackendAddr>,
     ) -> PyResult<Py<PyAny>> {
-        let def = Definition::new(
-            name,
-            group_by,
-            r#where.unwrap_or_default(),
-            scope.parse().map_err(error)?,
-            description,
-        );
+        // A query built in Python carries its plan.
+        let plan = match plan.getattr("plan") {
+            Ok(method) if method.is_callable() => method.call0()?,
+            _ => plan.clone(),
+        };
+        let def = Definition::new(name, parse(&plan)?, description);
         let report = py
             .detach(|| {
                 self.inner
@@ -125,6 +147,19 @@ impl PyDSFService {
             })
             .map_err(error)?;
         json_object(py, &report)
+    }
+    /// The query of a saved view, to run it or to continue it.
+    fn view(slf: Bound<'_, Self>, name: &str) -> PyResult<Py<PyAny>> {
+        let py = slf.py();
+        let plan = slf
+            .borrow()
+            .inner
+            .view_definition(name, false)
+            .map_err(error)?
+            .plan;
+        let class = py.import("pydsf.query")?.getattr("Query")?;
+        let query = class.call_method1("_from_plan", (slf, json_object(py, &plan)?))?;
+        Ok(query.unbind())
     }
     #[pyo3(signature=(target_backend=None))]
     fn view_list(
@@ -159,7 +194,6 @@ impl PyDSFService {
                         at: &at,
                         depth: Some(depth),
                         members,
-                        prefix: None,
                     },
                 )
             })
@@ -172,25 +206,25 @@ impl PyDSFService {
             .view_delete(name, target_backend.as_ref().map(|a| &a.inner))
             .map_err(error)
     }
-    #[pyo3(signature=(group_by,r#where=None,scope="all"))]
-    fn group(
+    /// One page of the files a view selects, optionally below a group path.
+    #[pyo3(signature=(name,at=None,search="",offset=0,limit=1000))]
+    fn view_files(
         &self,
         py: Python<'_>,
-        group_by: Vec<String>,
-        r#where: Option<Vec<String>>,
-        scope: &str,
+        name: &str,
+        at: Option<&str>,
+        search: &str,
+        offset: u64,
+        limit: u64,
     ) -> PyResult<Py<PyAny>> {
-        let def = Definition::new(
-            "preview".into(),
-            group_by,
-            r#where.unwrap_or_default(),
-            scope.parse().map_err(error)?,
-            None,
-        );
-        let tree = py
-            .detach(|| self.inner.group(&def, Selection::default()))
+        let at = path(at);
+        let page = py
+            .detach(|| {
+                self.inner
+                    .view_files(name, false, &at, search, (offset, limit))
+            })
             .map_err(error)?;
-        json_object(py, &tree)
+        json_object(py, &page)
     }
 
     /// Query metadata for a specific dataset ID (e.g., "imagenet@v1.0")
@@ -357,34 +391,6 @@ impl PyDSFService {
             )
         })
         .map(Into::into)
-    }
-    #[pyo3(signature=(r#where,scope="all",prefix=None))]
-    fn find(
-        &self,
-        r#where: Vec<String>,
-        scope: &str,
-        prefix: Option<&str>,
-    ) -> PyResult<Vec<PyScopedMetaData>> {
-        Ok(self
-            .inner
-            .find(&r#where, scope.parse().map_err(error)?, prefix)
-            .map_err(error)?
-            .to_py_vec())
-    }
-    #[pyo3(signature=(r#where,file_where=Vec::new(),scope="all"))]
-    fn find_files(
-        &self,
-        r#where: Vec<String>,
-        file_where: Vec<String>,
-        scope: &str,
-    ) -> PyResult<Vec<super::core::PyFileHit>> {
-        Ok(self
-            .inner
-            .find_files(&r#where, &file_where, scope.parse().map_err(error)?)
-            .map_err(error)?
-            .into_iter()
-            .map(super::core::PyFileHit)
-            .collect())
     }
     /// List all metadata registered on this machine
     pub fn list_all_metadata(&self) -> PyResult<Vec<PyScopedMetaData>> {

@@ -1,6 +1,8 @@
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Callable, Literal, Optional, Union
+
+from .query import Query
 
 class DsfVersionWarning(UserWarning):
     """本机全局安装与当前 pydsf 版本不一致。"""
@@ -80,29 +82,11 @@ class DataSetVerifyRes:
     ) -> None: ...
     def __repr__(self) -> str: ...
 
-class FileHit:
-    """一次文件查询命中的普通文件。路径和摘要来自登记快照。
+class CheckError(Exception):
+    """`check()` 发现 SQL 的结果与内存实现不一致。
 
-    Attributes
-    ----------
-    dataset_id : str
-        所属登记的 ID。
-    path, rel_path : Path
-        绝对路径和登记内的相对路径。单文件的相对路径为 `.`。
-    size : int
-        文件字节数。
-    content_hash, sha256 : str, optional
-        BLAKE3 十六进制摘要始终存在。未计算 SHA-256 时 sha256 为 None。
-    extra : dict
-        文件附加字段。"""
-
-    dataset_id: str
-    path: Path
-    rel_path: Path
-    size: int
-    content_hash: str
-    sha256: str | None
-    extra: dict[str, Any]
+    消息里有出错的步骤、两边的行数、只在一边出现的几行，以及当时执行的 SQL。
+    出现这个异常说明 dsf 的查询编译有缺陷，请连同消息一起报告。"""
 
 class FileRow:
     """清单中的一行。通过 `svc.list_files` 获取。
@@ -413,80 +397,122 @@ class DSFService:
 
         11 是登记时普通文件的字节总数。读取此字段不会扫描目录。"""
 
-    def group(
-        self, group_by: list[str], where: Optional[list[str]] = None,
-        scope: Literal["all", "private", "global"] = "all",
-    ) -> dict[str, Any]:
-        """按元数据临时分组，不保存规则。
+    def datasets(self, scope: Literal["all", "private", "global"] = "all") -> Query:
+        """开始一条查询，每行是一条登记。
 
         Parameters
         ----------
-        group_by : list[str]
-            按层级排列的表达式。数组元素或跨月区间可以进入多个分组。
-        where : list[str], optional
-            筛选条件，多个条件同时满足时才纳入。
-        scope : str, optional
-            默认合并两个注册中心，同名登记私有优先。
+        scope : {"all", "private", "global"}, optional
+            默认合并两个库；同一个 ID 在两个库都有时只保留私有库的那条。
 
         Returns
         -------
-        dict
-            完整分组树。每层的 dataset_count 和 total_bytes 按成员去重。
+        Query
+            尚未执行的查询。接上算子后调用 `collect()`。
 
         Examples
         --------
-        >>> tree = svc.group(["tag"], where=["extra.source = lab"])
-        >>> tree["groups"]["v1"]["total_bytes"]
-        11
+        >>> from pydsf import col
+        >>> svc.datasets().filter(col("extra.batch") >= 5).select("id").collect()
+        [{'id': 'raw@v1'}]
 
-        只有原始登记的来源为 lab，因此结果为 11 字节。"""
+        只有 raw 写了批次号。clean 没有这个键，条件不成立。"""
+
+    def files(self, scope: Literal["all", "private", "global"] = "all") -> Query:
+        """开始一条查询，每行是一个登记过的文件或符号链接。
+
+        所属登记的列写作 `dataset.名称`。路径和摘要来自登记时的清单，不检查文件是否仍在线。
+
+        Parameters
+        ----------
+        scope : {"all", "private", "global"}, optional
+            与 `datasets` 相同。
+
+        Examples
+        --------
+        >>> from pydsf import col
+        >>> svc.files().filter(col("dataset.name") == "raw").select("rel_path", "size").collect()
+        [{'rel_path': 'day.csv', 'size': 11}]
+        """
+
+    def collect(self, plan: dict[str, Any]) -> list[dict[str, Any]]:
+        """执行一条写成字典的查询。通常不直接调用，而是用 `Query.collect()`。
+
+        Parameters
+        ----------
+        plan : dict
+            `Query.plan()` 返回的结构，也是 `dsf collect` 读取的文件内容。
+
+        Raises
+        ------
+        ValueError
+            列不存在、类型不能比较，或查询的结构无效。消息指出是第几步。
+        CheckError
+            查询里有 `check` 步骤，并且两种实现的结果不一致。
+
+        Examples
+        --------
+        >>> svc.collect({"source": "datasets", "steps": [{"group_by": {"agg": {"n": "count"}}}]})
+        [{'n': 2}]
+        """
 
     def view_create(
-        self, name: str, group_by: list[str], where: Optional[list[str]] = None,
-        scope: Literal["all", "private", "global"] = "all", description: Optional[str] = None,
+        self, name: str, plan: Union[Query, dict[str, Any]], description: Optional[str] = None,
         overwrite: bool = False, target_backend: Optional[BackendAddr] = None,
     ) -> dict[str, Any]:
-        """校验表达式并保存视图，返回覆盖情况。
+        """把一条查询保存为视图，返回它当前选中的数据。
 
         Parameters
         ----------
         name : str
             视图名，与数据集名称规则相同。
-        group_by, where : list[str]
-            分组键和可选的筛选条件。
-        scope : str, optional
-            数据来源。全局定义必须显式指定 global。
+        plan : Query or dict
+            要保存的查询。其中的 `check` 步骤不保存。第一个 `group_by` 的键是浏览时的分组层级。
         description : str, optional
             可读说明。
         overwrite : bool, optional
             同名时是否改写定义。
         target_backend : BackendAddr, optional
-            定义保存位置，默认私有库。全局库需要管理组权限。
+            定义保存位置，默认私有库。保存到全局库需要管理组权限，并且查询的范围必须是 global。
 
         Returns
         -------
         dict
-            dataset_count 表示纳入的登记数，missing 按分组键列出缺值数。
+            dataset_count 是选中的登记数，missing 按分组键列出没有值的登记数。
+
+        Raises
+        ------
+        ValueError
+            查询有错。此时不保存。
+        FileExistsError
+            已有同名视图，且没有传 overwrite。
 
         Examples
         --------
-        >>> svc.view_create("sources", ["extra.source"])["missing"]
-        {'extra.source': 1}
+        >>> from pydsf import col, count
+        >>> by_source = svc.datasets().group_by(source=col("extra.source")).agg(n=count())
+        >>> svc.view_create("sources", by_source)["missing"]
+        {'source': 1}
 
         派生登记没有来源键，查看时归入未设置组。"""
 
     def view_list(self, target_backend: Optional[BackendAddr] = None) -> list[dict[str, Any]]:
         """列出可见视图和来源。省略目标时保留两个库的同名定义。
 
+        每项有 name、description、plan、分组键 keys、每一步的可读写法 steps、owner 和 source。
+
         Examples
         --------
-        >>> _ = svc.view_create("tags", ["tag"])
-        >>> [(v["name"], v["source"]) for v in svc.view_list()]
-        [('tags', 'private')]
+        >>> from pydsf import count
+        >>> _ = svc.view_create("tags", svc.datasets().group_by("tag").agg(n=count()))
+        >>> [(v["name"], v["source"], v["keys"]) for v in svc.view_list()]
+        [('tags', 'private', ['tag'])]
         """
 
     def view_show(self, name: str, at: Optional[str] = None, depth: int = 1, members: bool = False) -> dict[str, Any]:
-        """按当前元数据展开视图。重名时私有优先。
+        """按当前元数据统计视图选中的数据。重名时私有优先。
+
+        每一组的数据集数、文件数和字节数按登记去重，与查询里的聚合无关。
 
         Parameters
         ----------
@@ -501,9 +527,55 @@ class DSFService:
 
         Examples
         --------
-        >>> _ = svc.view_create("tags", ["tag"])
+        >>> from pydsf import count
+        >>> _ = svc.view_create("tags", svc.datasets().group_by("tag").agg(n=count()))
         >>> svc.view_show("tags", at="v1", members=True)["members"]
         ['clean@v1', 'raw@v1']
+        """
+
+    def view_files(
+        self, name: str, at: Optional[str] = None, search: str = "", offset: int = 0, limit: int = 1000,
+    ) -> dict[str, Any]:
+        """分页列出视图选中的文件，按数据集 ID 和相对路径排序。
+
+        从 `datasets()` 开始的视图列出成员登记的全部文件，从 `files()` 开始的视图只列出查询选中的文件。
+
+        Parameters
+        ----------
+        name : str
+            已保存的视图名。
+        at : str, optional
+            以斜杠分隔的组路径，只列这一组的文件。
+        search : str, optional
+            只保留“数据集 ID/相对路径”里含有这段文字的文件，不分大小写。
+        offset, limit : int, optional
+            跳过的文件数和本页最多返回的文件数。
+
+        Returns
+        -------
+        dict
+            total 是符合条件的文件总数。files 的每项有 dataset_id、registry、rel_path、path、size、sha256 和 extra。
+
+        Examples
+        --------
+        >>> from pydsf import count
+        >>> _ = svc.view_create("tags", svc.datasets().group_by("tag").agg(n=count()))
+        >>> page = svc.view_files("tags", at="v1")
+        >>> page["total"], [f["rel_path"] for f in page["files"]]
+        (2, ['train.csv', 'day.csv'])
+        """
+
+    def view(self, name: str) -> Query:
+        """取回视图保存的查询，可以执行，也可以接着写算子。重名时私有优先。
+
+        Examples
+        --------
+        >>> from pydsf import col, count
+        >>> _ = svc.view_create("tags", svc.datasets().group_by("tag").agg(n=count()))
+        >>> svc.view("tags").collect()
+        [{'tag': 'v1', 'n': 2}]
+        >>> svc.view("tags").filter(col("n") > 5).collect()
+        []
         """
 
     def view_delete(self, name: str, target_backend: Optional[BackendAddr] = None) -> None:
@@ -511,7 +583,8 @@ class DSFService:
 
         Examples
         --------
-        >>> _ = svc.view_create("tags", ["tag"])
+        >>> from pydsf import count
+        >>> _ = svc.view_create("tags", svc.datasets().group_by("tag").agg(n=count()))
         >>> svc.view_delete("tags")
         >>> svc.view_list()
         []
@@ -879,76 +952,6 @@ class DSFService:
         (11, 0)
 
         样例的修改时间已固定在过去，Quick 复用了 11 字节对应的哈希。实际读取量为 0。"""
-
-    def find(
-        self,
-        where: list[str],
-        scope: Literal["all", "private", "global"] = "all",
-        prefix: str | None = None,
-    ) -> list[ScopedMetaData]:
-        """按多个条件筛选登记，无需分组。
-
-        Parameters
-        ----------
-        where : list[str]
-            同时满足的条件，空列表选中全部登记。
-        scope : {"all", "private", "global"}, optional
-            默认保留两库中的每条登记，包括同名 ID。
-        prefix : str, optional
-            ID 前缀。
-
-        Returns
-        -------
-        list[ScopedMetaData]
-            按 ID 排序的登记及来源。
-
-        Raises
-        ------
-        ValueError
-            条件语法、比较类型或范围无效。
-
-        Examples
-        --------
-        >>> rows = svc.find(["extra.batch >= 5", "extra.source in (lab, field)"], prefix="ra")
-        >>> [r.metadata.id() for r in rows]
-        ['raw@v1']
-
-        raw 的批次号为 7，来源为 lab，同时满足两个条件。"""
-
-    def find_files(
-        self,
-        where: list[str],
-        file_where: list[str] = [],
-        scope: Literal["all", "private", "global"] = "all",
-    ) -> list[FileHit]:
-        """先筛选登记，再读取匹配登记的普通文件清单。
-
-        Parameters
-        ----------
-        where : list[str]
-            数据集条件，显式传空列表会扫描所选库的全部清单。
-        file_where : list[str], optional
-            文件条件，可直接引用文件附加键，mtime 使用 Unix 秒。
-        scope : {"all", "private", "global"}, optional
-            默认查询两库。
-
-        Returns
-        -------
-        list[FileHit]
-            仅包含普通文件。使用登记时的路径，不检查文件是否仍在线。
-
-        Raises
-        ------
-        ValueError
-            条件语法、比较类型或范围无效。
-
-        Examples
-        --------
-        >>> hits = svc.find_files(["name = raw"], ["size > 0", "rel_path ^= day"])
-        >>> [(h.dataset_id, h.path.name, h.size) for h in hits]
-        [('raw@v1', 'day.csv', 11)]
-
-        只读取 raw 的清单，目录行和其他登记的文件均不返回。"""
 
     def list_all_metadata(self) -> list[ScopedMetaData]:
         """列出本服务挂载的私有库和全局库中的所有登记。

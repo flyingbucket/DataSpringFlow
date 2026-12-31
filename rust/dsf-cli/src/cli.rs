@@ -129,11 +129,18 @@ pub enum Commands {
         global: bool,
         #[arg(long)]
         prefix: Option<String>,
-        /// Group metadata temporarily without saving a view
         #[arg(long)]
-        group_by: Vec<String>,
-        #[arg(long = "where")]
-        filters: Vec<String>,
+        json: bool,
+    },
+    /// Run a query from a YAML or JSON plan file, or the query of a saved view
+    Collect {
+        #[arg(required_unless_present = "view", conflicts_with = "view")]
+        file: Option<PathBuf>,
+        #[arg(long)]
+        view: Option<String>,
+        /// With --view: use the definition saved in the global registry
+        #[arg(long, requires = "view")]
+        global: bool,
         #[arg(long)]
         json: bool,
     },
@@ -243,19 +250,6 @@ pub enum Commands {
         pairs: Vec<String>,
         #[arg(long)]
         global: bool,
-    },
-    /// Query saved regular files. Use --where to limit datasets, or explicitly opt into --all
-    Files {
-        #[arg(long)]
-        global: bool,
-        #[arg(long = "where", conflicts_with = "all")]
-        filters: Vec<String>,
-        #[arg(long)]
-        all: bool,
-        #[arg(long)]
-        file_where: Vec<String>,
-        #[arg(long)]
-        json: bool,
     },
     /// Replace each file’s extra object using JSONL. Use --merge to retain unspecified keys
     SetFileExtra {
@@ -428,29 +422,12 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         Commands::Profile { command } => crate::profiles::run(&service()?, command),
         Commands::View { command } => crate::views::run(&service()?, command),
         Commands::List {
-            group_by,
-            filters,
             global,
             prefix,
             json,
         } => {
-            if !group_by.is_empty() {
-                return crate::views::temporary(
-                    &service()?,
-                    group_by,
-                    filters,
-                    global,
-                    prefix.as_deref(),
-                    json,
-                );
-            }
-            let rows: Vec<_> = service()?
-                .find_with_warnings(&filters, query_scope(global), prefix.as_deref(), |key| {
-                    eprintln!("{key}: 这个键在 0 个数据集上有值")
-                })?
-                .into_iter()
-                .map(|row| dsf_core::service::RegistryEntry::from(row.1))
-                .collect();
+            let rows =
+                service()?.list_registry(get_target_addr(global).as_ref(), prefix.as_deref())?;
             if json {
                 println!("{}", serde_json::to_string(&rows)?);
             } else {
@@ -465,6 +442,30 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
                         m.last_verified_at.map_or("-".into(), |n| n.to_string()),
                         m.last_verify_status.as_deref().unwrap_or("unverified")
                     );
+                }
+            }
+            Ok(())
+        }
+        Commands::Collect {
+            file,
+            view,
+            global,
+            json,
+        } => {
+            let svc = service()?;
+            let plan = match (file, view) {
+                (Some(file), _) => crate::definitions::read(&file)?,
+                (None, Some(name)) => svc.view_definition(&name, global)?.plan,
+                (None, None) => unreachable!("clap requires one of them"),
+            };
+            let table = svc.collect(&plan)?;
+            if json {
+                println!("{}", serde_json::to_string(&table)?);
+            } else {
+                println!("{}", table.columns.join("\t"));
+                for row in &table.rows {
+                    let cells: Vec<_> = row.iter().map(ToString::to_string).collect();
+                    println!("{}", cells.join("\t"));
                 }
             }
             Ok(())
@@ -592,38 +593,6 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             report::extras(pairs, None)?,
             get_target_addr(global).as_ref(),
         )?),
-        Commands::Files {
-            global,
-            filters,
-            file_where,
-            json,
-            all,
-        } => {
-            if !all && filters.is_empty() {
-                eprintln!(
-                    "Use --where to limit the datasets, or --all to scan every file in the registry."
-                );
-                return Err(CommandExit(2).into());
-            }
-            let hits = service()?.find_files(&filters, &file_where, query_scope(global))?;
-            if json {
-                println!("{}", serde_json::to_string(&hits)?);
-            } else {
-                println!("ID\tPATH\tBYTES\tBLAKE3\tSHA256\tEXTRA");
-                for f in hits {
-                    println!(
-                        "{}\t{}\t{}\t{}\t{}\t{}",
-                        f.dataset_id,
-                        f.path.display(),
-                        f.size,
-                        f.content_hash,
-                        f.sha256.as_deref().unwrap_or("-"),
-                        serde_json::to_string(&f.extra)?
-                    );
-                }
-            }
-            Ok(())
-        }
         Commands::SetFileExtra {
             id,
             from,
@@ -725,15 +694,6 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             handle_serve(host, port, allow_full_verify, cli.jobs.map(|n| n.get())).await?;
             Ok(())
         }
-    }
-}
-
-fn query_scope(global: bool) -> dsf_core::view::Scope {
-    use dsf_core::view::Scope;
-    if global {
-        Scope::Global
-    } else {
-        Scope::Private
     }
 }
 

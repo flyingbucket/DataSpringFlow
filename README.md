@@ -10,7 +10,7 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 ## v0.5.0 新功能
 
-`dsf list --where` 和 `dsf files` 支持[按条件查登记与文件](docs/filters.md)，Python 对应 `svc.find` 和 `svc.find_files`。文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
+`svc.datasets()` 和 `svc.files()` 用链式[算子查询登记与文件](docs/query.md)，命令行对应 `dsf collect`。查询可以保存为[视图](docs/views.md)。文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
 
 **兼容性提醒**　v0.5.0 首次打开可写库会备份并迁移到 Schema v10。v0.4.1 无法打开升级后的库。请同步升级共享库的 CLI 和 Python 环境，参阅[升级与备份](docs/upgrade.md)。
 

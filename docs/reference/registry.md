@@ -10,20 +10,20 @@
 
 ::: pydsf.DSFService.query_meta
 
-::: pydsf.DSFService.find
-
 ::: pydsf.DSFService.list_all_metadata
 
-## 聚合视图
+## 视图
 
-[分组规则与完整示例](../views.md)
-
-::: pydsf.DSFService.group
+[面板的含义与完整示例](../views.md)。查询的写法见[查询算子](../query.md)。
 
 ::: pydsf.DSFService.view_create
 
 ::: pydsf.DSFService.view_list
 
 ::: pydsf.DSFService.view_show
+
+::: pydsf.DSFService.view_files
+
+::: pydsf.DSFService.view
 
 ::: pydsf.DSFService.view_delete

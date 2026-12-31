@@ -1,54 +1,29 @@
-# 按元数据分组
+# 视图
 
 !!! note "从 v0.4.0 开始支持"
-    请先[安装 v0.5.0 的 CLI 和 Python 包](start.md)，打开可写库前先看[数据库升级说明](upgrade.md)。
+    v0.5.2 起，视图保存的是一条[查询](query.md)。此前用 `--group-by` 和 `--where` 创建的视图需要重新创建，见[升级说明](upgrade.md)。
 
-视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。
+视图是起了名字的查询。它像一个虚拟的数据集：选中一批登记和文件，有总量、健康状况和成员列表。每次查看都读取注册中心里最新的元数据，不扫描数据目录。视图没有根哈希，不能作为依赖；删除视图只移除这条查询。
 
-## 先试算，再保存
-
-假设每个交付目录单独登记，登记时写入 `extra.vendor`、`extra.dataset`、`extra.schema`、`extra.start` 和 `extra.end`。可以先看来源，再按市场、数据格式和月份保存视图。
-
-```bash
-dsf list --group-by extra.vendor
-dsf view create by-month --where 'extra.vendor = databento' \
-  --group-by extra.dataset --group-by extra.schema \
-  --group-by 'months(extra.start, extra.end)' --scope all
-dsf view list --json
-dsf view show by-month --depth 2
-dsf view show by-month --at 'XNAS.ITCH/mbo/2026-04' --members --json
-```
-
-创建时会显示命中的数据集数和每个分组键的缺值数，便于发现登记遗漏。缺少的键归到 `(未设置)`。建议统一约定时间单位和键名，把交付类型、批次编号分别放进 `kind` 和 `job_id`。改正元数据后再查看即可。
-
-`view show` 默认展开一层。`--json` 在没有指定深度时返回完整树。`--at` 以斜杠分层，值里的 `~` 写成 `~0`，`/` 写成 `~1`。`--members` 添加成员 ID 列表。每层统计数据集数、文件数、字节数、四种历史校验状态的计数、最早已知校验时间及最近登记时间。`never_verified` 表示存在从未校验的成员。时间戳是 UTC Unix 秒。
-
-### 支持的表达式
-
-| 写法 | 结果 |
-| --- | --- |
-| `name`、`tag`、`owner`、`path`、`status` | 固定字段，缺少校验结果时为 `unverified` |
-| `created_at`、`updated_at`、`last_verified_at` | 时间戳，适合配合日期函数 |
-| `extra.query.schema`、`extra."a.b"` | 读取嵌套字段，双引号可保留键里的点和空格 |
-| `segment(name, 2)` | 名称按点切分，从 1 开始编号 |
-| `year(X)`、`month(X)`、`day(X)` | 解析 ISO 8601 时间、日期或 Unix 秒，取 UTC 日历值 |
-| `months(X, Y)` | 展开从 X 开始到 Y 之前的月份，缺少 Y 时只取起始月 |
-
-v0.5.0 支持[不分组的查询](filters.md)、数值与时间比较、`in` 和 `overlaps`。可用 `dsf view create --from DIR` [批量导入](profiles.md)。
-
-多次使用 `--where` 表示全部满足。支持字符串比较 `=`、`!=`、前缀 `^=`、`exists` 和 `missing`。包含空格的值用双引号。数组按元素展开，相等和前缀只需一个元素匹配，不等要求有值且所有元素均不同。普通比较遇到缺值不会命中。
-
-同一成员可同时出现在多个组，父组按成员去重。每个视图最多 32 层，单次计算最多累计 200 万个成员与分组的对应关系。很大的多值视图可用 `--at` 和 `--depth` 分段查看。
-
-## Python 示例
+## 创建和查看
 
 在[示例环境](examples/index.md)中运行。
 
 ```pycon
+>>> from pydsf import col, count, date_range
+>>> from pydsf import query as q
 >>> svc.set_extra("raw@v1", {"start": "2026-03-31", "end": "2026-05-01"})
->>> report = svc.view_create("by-month", ["months(extra.start, extra.end)"], where=["extra.source = lab"])
->>> report["dataset_count"]
-1
+>>> by_month = (
+...     svc.datasets()
+...     .filter(col("extra.source") == "lab")
+...     .with_columns(month=date_range("extra.start", "extra.end", "month"))
+...     .explode("month")
+...     .group_by("month")
+...     .agg(n=count(), bytes=q.sum("total_bytes"))
+... )
+>>> report = svc.view_create("by-month", by_month, description="lab data by month")
+>>> report["dataset_count"], report["missing"]
+(1, {'month': 0})
 >>> tree = svc.view_show("by-month", members=True)
 >>> list(tree["groups"])
 ['2026-03', '2026-04']
@@ -56,29 +31,81 @@ v0.5.0 支持[不分组的查询](filters.md)、数值与时间比较、`in` 和
 (1, 11)
 >>> tree["groups"]["2026-04"]["members"]
 ['raw@v1']
+>>> [f["rel_path"] for f in svc.view_files("by-month", at="2026-04")["files"]]
+['day.csv']
+>>> sorted((r["month"], r["bytes"]) for r in svc.view("by-month").collect())
+[('2026-03', 11), ('2026-04', 11)]
 ```
 
-结束时间恰好落在五月一日零点，五月不计入。这个 11 字节的登记出现在三月和四月，顶层仍只算一次。详细参数见 [Python API](reference/registry.md)。
+创建时返回选中的数据集数，以及每个分组键上没有值的数据集数，便于发现登记遗漏。没有值的归到 `(未设置)` 组，改正元数据后再查看即可。`svc.view(名称)` 取回保存的查询，可以直接执行，也可以接着写算子。
+
+## 面板和查询结果
+
+一个视图有两种读法，数字的含义不同。
+
+**面板**回答“这个视图里有哪些数据”。`view_show`、`view_files` 和网页的主体都是面板。它取查询里第一个 `group_by` 之前的行，这些行所属的登记就是视图的成员；没有 `group_by` 时取全部的行。分组层级是这个 `group_by` 的键，按书写顺序排列。每一组的数据集数、文件数和字节数都按登记去重：上例的登记同时出现在三月和四月，两个月各算一次，顶层也只算一次，所以是 11 字节。
+
+**查询结果**是 `svc.view(名称).collect()` 和 `dsf collect --view` 返回的行，[聚合按行计算](query.md#rows)，不做任何额外的去重。
+
+每层的统计包括数据集数、文件数、字节数、四种校验状态的数量、最早的校验时间 `oldest_verified_at` 和最近的登记时间 `latest_created_at`。`never_verified` 表示有成员从未校验。时间是 UTC 的 Unix 秒。
+
+从 `svc.files()` 开始的视图选中的是文件：文件数和字节数只算查询选中的那些文件，`view_files` 列出的也是它们。从 `svc.datasets()` 开始的视图列出成员登记的全部文件。
+
+一次查看最多处理 200 万条成员与分组的对应关系。很大的视图可以用 `at` 和 `depth` 分段查看。
+
+## 命令行
+
+视图文件有 `name`、可选的 `description` 和 `plan`，`plan` 的写法见[查询的文件格式](query.md#cli)。
+
+```yaml
+name: by-month
+description: lab data by month
+plan:
+  source: datasets
+  steps:
+  - filter: {eq: [{col: extra.source}, {lit: lab}]}
+  - with_columns:
+      month: {date_range: [{col: extra.start}, {col: extra.end}, month]}
+  - explode: month
+  - group_by:
+      keys: {month: {col: month}}
+      agg: {n: count, bytes: {sum: {col: total_bytes}}}
+```
+
+```bash
+dsf view create --file by-month.yaml
+dsf view list --json
+dsf view show by-month --depth 2
+dsf view show by-month --at '2026-04' --members --json
+dsf view files by-month --at '2026-04'
+dsf collect --view by-month --json
+```
+
+`view show` 默认展开一层，`--json` 在没有指定深度时返回完整的树。`--at` 以斜杠分层，值里的 `~` 写成 `~0`，`/` 写成 `~1`。`--members` 附上成员 ID。`view files` 每行输出一个绝对路径，`--json` 输出包含大小、SHA-256 和附加字段的记录。同名覆盖需加 `--overwrite`。`dsf view create --from DIR` 可以[批量导入](profiles.md)。
 
 ## 分享与权限
 
-默认保存到私有库。`scope` 决定选取哪些登记，`all` 合并两个库并优先使用同名私有登记。只看全局登记时选 `global`。全局视图只允许 `scope: global`，创建、覆盖或删除需要管理组成员身份和写权限。`view list` 会列出两个来源，`show` 和 `export` 默认私有优先，可用 `--global` 指定全局定义。
+视图默认保存到私有库。查询的 `scope` 决定读哪些登记：`all` 合并两个库并优先使用同名的私有登记，`global` 只看全局登记。保存到全局库的视图必须是 `scope: global`，创建、覆盖或删除需要管理组成员身份和写权限。`view list` 会列出两个来源，`show`、`files`、`export` 默认私有优先，可用 `--global` 指定全局定义。
 
 ```bash
 dsf view export by-month > by-month.yaml
-# 共享前检查字段，将 YAML 中的 scope 改为 global
+# 共享前检查字段，在 plan 下写上 scope: global
 dsf view create --file by-month.yaml --global
 dsf view delete by-month
 ```
 
-同名覆盖需加 `--overwrite`。`promote` 不会复制视图。
+`promote` 不会复制视图。
 
 ## 在 Web 工作台浏览视图 { #web-views }
 
-运行 `dsf serve` 后打开 `http://127.0.0.1:8080/views`。v0.4.1 将每个已保存视图显示为一张卡片，列出分组规则、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组字段搜索视图。页面只读，浏览不会触发重新校验。
+运行 `dsf serve` 后打开 `http://127.0.0.1:8080/views`。每个已保存的视图是一张卡片，列出分组键、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组键搜索。页面只读，浏览不会触发重新校验。
 
-1. 点击 `by-month` 卡片即可查看全部匹配成员。点击顶部的 **Datasets** 数量可直接跳到成员区。
-2. 要缩小范围，依次点击分组卡片，例如 `XNAS.ITCH`、`mbo`、`2026-04`。统计和成员随选择更新。点击上方路径可返回任意一级，也可以复制当前网址保存筛选位置。
-3. 在 **Search datasets** 输入名称或标签。点击成员卡片打开数据集工作台，查看登记、说明和依赖。条目较多时可搜索完整列表，或点击 **Show more** 分批显示。
+点开一个视图后，页面从上到下是：
 
-接口为 `GET /api/views` 和 `GET /api/view?name=by-month&depth=1`，后者还支持 `at`、`global=true` 和 `members=true`。
+1. **概览**：说明、数据集数、文件数、总容量、校验状态的分布、最早的校验时间和最近的登记时间。
+2. **Datasets**：成员登记。可搜索，点击卡片打开该数据集的工作台。
+3. **Files**：选中的文件，每次载入 100 个。搜索在注册中心里按“数据集 ID/相对路径”匹配，不受已载入数量的限制。
+4. **Group by**：下一层的分组卡片。点击进入该组，上面三部分随之只显示这一组的数据。点击页面顶部的路径可返回任意一级，当前网址可以保存和分享。
+5. **Query**：这个视图的每一步。带 `group_by` 的视图还在这里显示查询结果的前 200 行。
+
+接口为 `GET /api/views`、`GET /api/view?name=by-month&depth=1`（另有 `at`、`global=true`、`members=true`）、`GET /api/view/files?name=by-month`（另有 `at`、`search`、`offset`、`global=true`）和 `GET /api/view/result?name=by-month`。

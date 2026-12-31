@@ -1,5 +1,31 @@
 # 升级与备份
 
+## 从 v0.5.1 升级到 v0.5.2
+
+Schema 仍是 v11，不迁移数据库，也不生成备份。CLI、Web 服务和 Python 包需要一起换成 v0.5.2。
+
+这一版用[查询算子](query.md)取代了字符串条件，旧写法已删除，没有兼容层：
+
+| v0.5.1 | v0.5.2 |
+| --- | --- |
+| `dsf list --where …`、`svc.find([...])` | `svc.datasets().filter(...)`，命令行用 `dsf collect` |
+| `dsf files --where … --file-where …`、`svc.find_files(...)` | `svc.files().filter(...)`，数据集的列写作 `dataset.名称` |
+| `dsf list --group-by …`、`svc.group([...])` | `svc.datasets().group_by(...).agg(...)` |
+| `dsf view create NAME --group-by … --where … --scope …` | `dsf view create --file F`，或 `svc.view_create(名称, 查询)` |
+| `extra.a = x`、`^=`、`exists`、`missing`、`in (…)` | `col("extra.a") == "x"`、`.starts_with()`、`~….is_null()`、`.is_null()`、`.is_in([…])` |
+| `months(X, Y)` 作分组键 | `with_columns(month=date_range(X, Y, "month")).explode("month")` |
+| `year(X)`、`month(X)`、`day(X)` | `date_trunc("year" \| "month" \| "day", X)` |
+| `overlaps(A, B, C, D)` | `(to_timestamp(A) < D) & (to_timestamp(B) > C)` |
+| 数组字段自动按元素匹配 | `.contains(值)`，或先 `explode` |
+
+有三处行为不同：
+
+- **值有类型。** 数字 `7` 和文本 `"7"` 不再相等，比较大小不再自动猜测是时间还是数字。日期请统一写成 ISO 8601 文本，或用 `to_timestamp` 换算。
+- **聚合不自动去重。** `sum` 按行相加，一条登记展开成几行就加几次，需要时写 `unique()`。视图面板上每一组的数据集数、文件数和字节数仍按登记去重，与以前一致。
+- **文件查询包含符号链接。** 只要普通文件时加上 `col("entry_type") == "file"`。
+
+v0.5.1 保存的视图无法读取：`view list` 会跳过它们并在日志里给出名称，`view show` 会提示重新创建。请用 `dsf view delete 名称` 删除后按新写法创建。
+
 ## 从 v0.5.0 升级到 v0.5.1
 
 `files` 表增加 `digest_origin` 和 `digest_source` 两列，用于[按文件清单登记](manifests.md#file-list)。首次打开可写库会自动生成 `dsf.db.bak-v10` 并迁移，也可以主动执行 `dsf migrate`。已有登记、文件摘要、依赖、视图和规范不变，无需重算哈希，已有文件行的两列为空。

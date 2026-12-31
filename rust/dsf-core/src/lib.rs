@@ -4,6 +4,7 @@ pub mod convert_api;
 pub mod core;
 pub mod dag;
 pub mod merkle;
+pub mod query;
 pub mod service;
 pub mod utils;
 pub mod view;
