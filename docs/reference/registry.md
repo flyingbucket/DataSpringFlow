@@ -10,6 +10,8 @@
 
 ::: pydsf.DSFService.query_meta
 
+::: pydsf.DSFService.find
+
 ::: pydsf.DSFService.list_all_metadata
 
 ## 聚合视图

@@ -89,7 +89,7 @@ dsf promote --all --dry-run
 
 ### 在隔离环境里演练
 
-[示例脚本](examples/index.md)的 `with_global()` 会在临时目录增加第二个库，无需操作系统管理权限。使用 [v0.4.1](start.md) 运行。
+[示例脚本](examples/index.md)的 `with_global()` 会在临时目录增加第二个库，无需操作系统管理权限。使用 [v0.5.0](start.md) 运行。
 
 ```pycon
 >>> shared = demo.with_global()

@@ -202,6 +202,8 @@ def exercise(root, current, target):
         )
         conn = sqlite3.connect(db)
         with conn:
+            conn.execute("DROP TABLE profile_rules")
+            conn.execute("DROP TABLE profiles")
             conn.execute("DROP TABLE views")
             conn.execute("PRAGMA user_version=8")
             conn.execute(
@@ -273,11 +275,11 @@ def exercise(root, current, target):
         assert len(requests) == network_count
         check_version(target)
         with conn:
-            conn.execute("PRAGMA user_version=10")
+            conn.execute("PRAGMA user_version=11")
         backup = Path(str(db) + ".bak-v8")
         assert backup.is_file()
         refusal = call("self-update", "--rollback", "--yes", "--force", code=1)
-        assert str(backup) in refusal and "schema v10" in refusal, refusal
+        assert str(backup) in refusal and "schema v11" in refusal, refusal
         check_version(target)
         conn.close()
         print(

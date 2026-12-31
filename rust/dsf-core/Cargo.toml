@@ -31,3 +31,4 @@ backtrace.workspace = true
 
 tempfile.workspace = true
 jiff = { version = "0.2", default-features = false, features = ["std"] }
+jsonschema = { version = "0.68.0", default-features = false }

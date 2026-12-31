@@ -71,6 +71,12 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
         name TEXT PRIMARY KEY, definition TEXT NOT NULL, owner TEXT NOT NULL,
         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
     );",
+    // v10: local policy, without rewriting registrations, files or views.
+    "CREATE TABLE profiles(
+        name TEXT NOT NULL, version TEXT NOT NULL, schema_json TEXT NOT NULL,
+        owner TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(name,version)
+    ) WITHOUT ROWID;
+    CREATE TABLE profile_rules(prefix TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {

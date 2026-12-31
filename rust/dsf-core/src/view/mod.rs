@@ -1,6 +1,7 @@
 mod expr;
 
-use self::expr::{Condition, Expr};
+use self::expr::Expr;
+pub(crate) use self::expr::{Filter, Row};
 use crate::{DsfError, backend::BackendResult as Result, core::MetaData};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -29,7 +30,7 @@ impl std::str::FromStr for Scope {
 fn version() -> u8 {
     1
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default = "version")]
@@ -72,11 +73,7 @@ impl Definition {
                 .iter()
                 .map(|s| Expr::parse(s))
                 .collect::<Result<_>>()?,
-            filters: self
-                .filters
-                .iter()
-                .map(|s| Condition::parse(s))
-                .collect::<Result<_>>()?,
+            filters: Filter::parse(&self.filters, false)?,
         })
     }
 }
@@ -124,7 +121,7 @@ pub struct Selection<'a> {
 }
 pub(crate) struct Plan {
     keys: Vec<Expr>,
-    filters: Vec<Condition>,
+    filters: Filter,
 }
 impl Plan {
     pub fn evaluate(
@@ -149,7 +146,7 @@ impl Plan {
         for row in rows {
             let id = row.id();
             if sel.prefix.is_some_and(|p| !id.starts_with(p))
-                || !self.filters.iter().all(|f| f.matches(&row))
+                || !self.filters.matches(Row::Dataset(&row))?
             {
                 continue;
             }

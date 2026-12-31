@@ -1,5 +1,15 @@
 # 升级与备份
 
+## 从 v0.4.x 升级到 v0.5.0
+
+**v0.5.0 将 Schema 从 v9 升级到 v10。** 先停止旧客户端和服务，对每个库单独备份。共享库应协调所有读写者，CLI、Web 服务和 Python 包需使用同一份新代码。使用官方个人安装包时运行 `dsf self-update --version v0.5.0`，全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update --version v0.5.0`。自更新会跳过初始化。请在打开注册中心前，逐个激活 Python 环境并运行 `dsf venv-install` 或 `dsf venv-install --uv`。
+
+首次打开可写库会自动生成同目录的 `dsf.db.bak-v9` 并迁移。也可以主动执行 `dsf migrate`，管理员对全局库执行 `dsf migrate --global`。重复执行输出 `Schema v10 -> v10`，不重建备份。只读用户需等待管理员完成升级。新增的两张[规范表](schema.md)初始为空，原有登记、文件摘要、依赖和视图不变，无需重算哈希。
+
+若旧登记曾把 `meta_schema` 用作自定义键，升级后先运行 `dsf profile check --json`。补装引用的规范或修正声明后再更新这些登记。迁移本身不改写此键。
+
+v0.4.1 无法打开 v10。回退前停止所有访问，用 SQLite 备份接口另存当前库，确认 v9 备份通过 `PRAGMA integrity_check`，再将备份恢复到独立路径，配套切换旧 CLI、Python 包与配置。单独恢复程序无法降级数据库。v9 备份不含升级后的写入，说明文件需另外备份。
+
 ## 从 v0.4.0 升级到 v0.4.1
 
 两个版本均使用 Schema v9。已迁移的库无需运行 `dsf migrate`。原来的视图定义可以直接用新版卡片浏览。

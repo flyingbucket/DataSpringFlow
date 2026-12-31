@@ -19,8 +19,11 @@ fn global_only(def: &Definition) -> Result<()> {
     Ok(())
 }
 impl DSFService {
-    fn view_writer(&self, target: Option<&BackendAddr>) -> Result<BackendRef<'_>> {
-        let db = self.backend.get_backend_by_addr(target)?;
+    pub(super) fn definition_writer(
+        &self,
+        target: Option<&BackendAddr>,
+    ) -> Result<&crate::backend::SqliteBackend> {
+        let db = self.backend.sqlite_by_addr(target)?;
         if matches!(target, Some(BackendAddr::Global { .. })) {
             let Some((GlobalBackendAddr::Sqlite { config_path }, _)) =
                 &self.backend.local_global_be
@@ -61,13 +64,29 @@ impl DSFService {
         }
         Ok(rows.into_values().collect())
     }
+    pub fn view_import(
+        &self,
+        def: &Definition,
+        overwrite: bool,
+        target: Option<&BackendAddr>,
+    ) -> Result<bool> {
+        let db = self.definition_writer(target)?;
+        if db
+            .get_view(&def.name)?
+            .is_some_and(|v| v.definition == *def)
+        {
+            return Ok(false);
+        }
+        self.view_create(def, overwrite, target)?;
+        Ok(true)
+    }
     pub fn view_create(
         &self,
         def: &Definition,
         overwrite: bool,
         target: Option<&BackendAddr>,
     ) -> Result<Coverage> {
-        let db = self.view_writer(target)?;
+        let db = self.definition_writer(target)?;
         if matches!(target, Some(BackendAddr::Global { .. })) {
             global_only(def)?
         }
@@ -84,7 +103,7 @@ impl DSFService {
         Ok(report)
     }
     pub fn view_delete(&self, name: &str, target: Option<&BackendAddr>) -> Result<()> {
-        self.view_writer(target)?.delete_view(name)
+        self.definition_writer(target)?.delete_view(name)
     }
     pub fn view_list(&self, target: Option<&BackendAddr>) -> Result<Vec<SavedView>> {
         let mut out = Vec::new();

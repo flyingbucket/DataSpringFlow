@@ -16,18 +16,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod description;
+mod find;
+mod profiles;
 mod promote;
 mod views;
+pub use find::FileHit;
 pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
 
 fn initial_description(id: &str) -> String {
     format!("# {id}\n\n<!-- TODO: add dataset description -->\n")
 }
 fn remove_template(path: &Path, id: &str) {
-    if path
-        .symlink_metadata()
-        .is_ok_and(|m| m.is_file() && m.len() == initial_description(id).len() as u64)
-        && fs::read(path).is_ok_and(|bytes| bytes == initial_description(id).as_bytes())
+    if path.symlink_metadata().is_ok_and(|m| m.is_file())
+        && fs::read(path).is_ok_and(|bytes| {
+            bytes == initial_description(id).as_bytes() || description::intact(&bytes)
+        })
     {
         if let Err(e) = fs::remove_file(path) {
             log::warn!("Could not remove {}: {e}", path.display());
@@ -114,6 +118,7 @@ fn recorded() -> DepsCheck {
 }
 #[derive(serde::Serialize)]
 pub struct RegistryEntry {
+    pub extra: Extra,
     pub id: String,
     pub path: PathBuf,
     pub file_count: Option<u64>,
@@ -130,23 +135,17 @@ impl DSFService {
         target: Option<&BackendAddr>,
         prefix: Option<&str>,
     ) -> Result<Vec<RegistryEntry>> {
-        let mut rows: Vec<_> = self
-            .backend
-            .get_backend_by_addr(target)?
-            .list_all_metadata()?
+        let scope = if matches!(target, Some(BackendAddr::Global { .. })) {
+            crate::view::Scope::Global
+        } else {
+            crate::view::Scope::Private
+        };
+        self.backend.get_backend_by_addr(target)?;
+        Ok(self
+            .find(&[], scope, prefix)?
             .into_iter()
-            .filter(|m| m.id().starts_with(prefix.unwrap_or("")))
-            .map(|m| RegistryEntry {
-                id: m.id(),
-                path: m.path,
-                file_count: m.file_count,
-                total_bytes: m.total_bytes,
-                last_verified_at: m.last_verified_at,
-                last_verify_status: m.last_verify_status,
-            })
-            .collect();
-        rows.sort_unstable_by(|a, b| a.id.cmp(&b.id));
-        Ok(rows)
+            .map(|m| RegistryEntry::from(m.1))
+            .collect())
     }
     pub fn relocate(
         &self,
@@ -225,7 +224,8 @@ impl DSFService {
         target: Option<&BackendAddr>,
         options: HashOptions<'_>,
     ) -> Result<()> {
-        let be = self.backend.get_backend_by_addr(target)?;
+        use crate::backend::DatasetBackend;
+        let be = self.backend.sqlite_by_addr(target)?;
         validate_name_tag(&opts.name, &opts.tag)?;
         let id = format!("{}@{}", opts.name, opts.tag);
         match be.get_metadata(&id) {
@@ -239,6 +239,7 @@ impl DSFService {
             Ok(_) | Err(DsfError::DatasetNotFound { .. }) => {}
             Err(e) => return Err(e),
         }
+        be.preflight_profile(&id, &opts.name, &opts.extra, &[])?;
         ensure_exists(&opts.path, "dataset path")?;
         ensure_exists(&opts.script_path, "script path")?;
         if let Some(path) = &opts.description_path {
@@ -267,11 +268,14 @@ impl DSFService {
             MetaData::new_with_registry(opts, description, options, Some(be.db_path()?))?;
         let mut created = false;
         if auto {
+            let content = self
+                .generated_description(&meta, target)?
+                .unwrap_or_else(|| initial_description(&id));
             let path = &meta.description_path;
             fs::create_dir_all(path.parent().unwrap())?;
             match fs::File::create_new(path) {
                 Ok(mut f) => {
-                    if let Err(e) = f.write_all(initial_description(&id).as_bytes()) {
+                    if let Err(e) = f.write_all(content.as_bytes()) {
                         let _ = fs::remove_file(path);
                         return Err(e.into());
                     }
@@ -531,6 +535,17 @@ impl DSFService {
         let be = self.backend.get_backend_by_addr(target)?;
         be.get_metadata(id)?.require_current()?;
         be.set_file_extra(id, changes)
+    }
+    pub fn merge_file_extra(
+        &self,
+        id: &str,
+        changes: &[(PathBuf, Extra)],
+        target: Option<&BackendAddr>,
+    ) -> Result<()> {
+        validate_dataset_id(id)?;
+        let be = self.backend.get_backend_by_addr(target)?;
+        be.get_metadata(id)?.require_current()?;
+        be.write_file_extra(id, changes, true)
     }
     pub fn compare(&self, a: &str, b: &str) -> Result<Comparison> {
         let mut groups = BTreeMap::new();

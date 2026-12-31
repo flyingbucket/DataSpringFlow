@@ -13,13 +13,15 @@
 | `dsf register … --sha256` | 登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
 | `dsf promote ID... --dry-run` | [演练从私有库转入全局库](registry.md#promote)，默认转移后删除私有登记 |
 | `dsf list --prefix raw --json` | 只列私有库中以 raw 开头的登记，`--global` 改查全局库 |
+| `dsf list --where EXPR` · `dsf files --where EXPR --file-where EXPR` | [筛选登记和文件](filters.md) |
+| `dsf profile add/list/show/delete/check/require` · `dsf describe --regenerate ID` | [校验附加字段与生成说明](profiles.md) |
 | `dsf register --from datasets.jsonl --jobs 4` | [批量登记](#batch)，逐行返回处理结果 |
 | `dsf relocate ID --path DIR` | [迁移数据路径](#relocate)，不移动磁盘文件 |
 | `dsf verify ID` | 完整校验自身 |
 | `dsf query ID` | 只看登记、占用与上一次校验 |
 | `dsf verify ID --level deep --quick --show-diff --json` | 递归快速校验，返回结构化结果 |
 | `dsf update ID` | 以当前内容替换基线，默认 Full |
-| `dsf set-extra ID k=v` · `dsf set-file-extra ID --from FILE` | [写入扩展字段](manifests.md) |
+| `dsf set-extra ID k=v` · `dsf set-file-extra ID --from FILE [--merge]` | [写入扩展字段](manifests.md) |
 | `dsf export ID --format jsonl -o FILE` | 导出清单。默认 CSV，省略 `-o` 则写入标准输出 |
 | `dsf compare A B --json` | 查找共同、单侧和重复内容 |
 | `dsf referrers ID` | 检查下游引用和审计范围 |

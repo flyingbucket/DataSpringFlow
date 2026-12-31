@@ -7,6 +7,7 @@ use thiserror::Error;
 
 pub mod migrations;
 mod sqlite_backend;
+pub use sqlite_backend::profiles::{Profile, Violation};
 pub use sqlite_backend::{SqliteBackend, SqliteConfig};
 
 mod remote_backend;
@@ -52,7 +53,19 @@ pub trait DatasetBackend {
     fn list_files(&self, _: &str) -> BackendResult<Vec<FileRow>> {
         Err(unsupported())
     }
-    fn set_file_extra(&self, _: &str, _: &[(std::path::PathBuf, Extra)]) -> BackendResult<()> {
+    fn set_file_extra(
+        &self,
+        id: &str,
+        changes: &[(std::path::PathBuf, Extra)],
+    ) -> BackendResult<()> {
+        self.write_file_extra(id, changes, false)
+    }
+    fn write_file_extra(
+        &self,
+        _: &str,
+        _: &[(std::path::PathBuf, Extra)],
+        _: bool,
+    ) -> BackendResult<()> {
         Err(unsupported())
     }
     fn set_extra(&self, _: &str, _: Extra) -> BackendResult<()> {

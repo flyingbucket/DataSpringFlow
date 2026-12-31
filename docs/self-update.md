@@ -8,7 +8,7 @@
 ```bash
 dsf self-update --check
 dsf self-update
-dsf self-update --version v0.4.1
+dsf self-update --version v0.5.0
 ```
 
 默认查看 GitHub 最新正式版，检查时有新版返回 10，已是最新返回 0。指定精确版本可选择预发布版，不能降级。仅支持 Linux x86-64 安装器的标准位置。个人安装使用 `~/.local/bin/dsf`。全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update`。其他渠道安装请用相应包管理器更新。

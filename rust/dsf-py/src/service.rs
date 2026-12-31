@@ -354,6 +354,34 @@ impl PyDSFService {
         })
         .map(Into::into)
     }
+    #[pyo3(signature=(r#where,scope="all",prefix=None))]
+    fn find(
+        &self,
+        r#where: Vec<String>,
+        scope: &str,
+        prefix: Option<&str>,
+    ) -> PyResult<Vec<PyScopedMetaData>> {
+        Ok(self
+            .inner
+            .find(&r#where, scope.parse().map_err(error)?, prefix)
+            .map_err(error)?
+            .to_py_vec())
+    }
+    #[pyo3(signature=(r#where,file_where=Vec::new(),scope="all"))]
+    fn find_files(
+        &self,
+        r#where: Vec<String>,
+        file_where: Vec<String>,
+        scope: &str,
+    ) -> PyResult<Vec<super::core::PyFileHit>> {
+        Ok(self
+            .inner
+            .find_files(&r#where, &file_where, scope.parse().map_err(error)?)
+            .map_err(error)?
+            .into_iter()
+            .map(super::core::PyFileHit)
+            .collect())
+    }
     /// List all metadata registered on this machine
     pub fn list_all_metadata(&self) -> PyResult<Vec<PyScopedMetaData>> {
         let metas = self.inner.list_all_metadata().map_err(error)?;
@@ -423,12 +451,13 @@ impl PyDSFService {
             )
             .map_err(error)
     }
-    #[pyo3(signature=(id,changes,target_backend=None))]
+    #[pyo3(signature=(id,changes,target_backend=None,*,merge=false))]
     fn set_file_extra(
         &self,
         id: &str,
         changes: &Bound<'_, PyAny>,
         target_backend: Option<PyBackendAddr>,
+        merge: bool,
     ) -> PyResult<()> {
         // Extract paths with Python's filesystem protocol, preserving raw Unix
         // names from FileRow.rel_path. JSON conversion applies to annotations only.
@@ -442,9 +471,13 @@ impl PyDSFService {
                 ))
             })
             .collect::<PyResult<Vec<_>>>()?;
-        self.inner
-            .set_file_extra(id, &rows, target_backend.as_ref().map(|a| &a.inner))
-            .map_err(error)
+        let target = target_backend.as_ref().map(|a| &a.inner);
+        if merge {
+            self.inner.merge_file_extra(id, &rows, target)
+        } else {
+            self.inner.set_file_extra(id, &rows, target)
+        }
+        .map_err(error)
     }
     /// Read the recorded dependency graph, optionally verifying it first.
     #[pyo3(signature=(id, verify=None))]

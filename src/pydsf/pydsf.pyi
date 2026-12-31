@@ -80,6 +80,30 @@ class DataSetVerifyRes:
     ) -> None: ...
     def __repr__(self) -> str: ...
 
+class FileHit:
+    """一次文件查询命中的普通文件。路径和摘要来自登记快照。
+
+    Attributes
+    ----------
+    dataset_id : str
+        所属登记的 ID。
+    path, rel_path : Path
+        绝对路径和登记内的相对路径。单文件的相对路径为 `.`。
+    size : int
+        文件字节数。
+    content_hash, sha256 : str, optional
+        BLAKE3 十六进制摘要始终存在。未计算 SHA-256 时 sha256 为 None。
+    extra : dict
+        文件附加字段。"""
+
+    dataset_id: str
+    path: Path
+    rel_path: Path
+    size: int
+    content_hash: str
+    sha256: str | None
+    extra: dict[str, Any]
+
 class FileRow:
     """清单中的一行。通过 `svc.list_files` 获取。
 
@@ -839,6 +863,76 @@ class DSFService:
 
         样例的修改时间已固定在过去，Quick 复用了 11 字节对应的哈希。实际读取量为 0。"""
 
+    def find(
+        self,
+        where: list[str],
+        scope: Literal["all", "private", "global"] = "all",
+        prefix: str | None = None,
+    ) -> list[ScopedMetaData]:
+        """按多个条件筛选登记，无需分组。
+
+        Parameters
+        ----------
+        where : list[str]
+            同时满足的条件，空列表选中全部登记。
+        scope : {"all", "private", "global"}, optional
+            默认保留两库中的每条登记，包括同名 ID。
+        prefix : str, optional
+            ID 前缀。
+
+        Returns
+        -------
+        list[ScopedMetaData]
+            按 ID 排序的登记及来源。
+
+        Raises
+        ------
+        ValueError
+            条件语法、比较类型或范围无效。
+
+        Examples
+        --------
+        >>> rows = svc.find(["extra.batch >= 5", "extra.source in (lab, field)"], prefix="ra")
+        >>> [r.metadata.id() for r in rows]
+        ['raw@v1']
+
+        raw 的批次号为 7，来源为 lab，同时满足两个条件。"""
+
+    def find_files(
+        self,
+        where: list[str],
+        file_where: list[str] = [],
+        scope: Literal["all", "private", "global"] = "all",
+    ) -> list[FileHit]:
+        """先筛选登记，再读取匹配登记的普通文件清单。
+
+        Parameters
+        ----------
+        where : list[str]
+            数据集条件，显式传空列表会扫描所选库的全部清单。
+        file_where : list[str], optional
+            文件条件，可直接引用文件附加键，mtime 使用 Unix 秒。
+        scope : {"all", "private", "global"}, optional
+            默认查询两库。
+
+        Returns
+        -------
+        list[FileHit]
+            仅包含普通文件。使用登记时的路径，不检查文件是否仍在线。
+
+        Raises
+        ------
+        ValueError
+            条件语法、比较类型或范围无效。
+
+        Examples
+        --------
+        >>> hits = svc.find_files(["name = raw"], ["size > 0", "rel_path ^= day"])
+        >>> [(h.dataset_id, h.path.name, h.size) for h in hits]
+        [('raw@v1', 'day.csv', 11)]
+
+        只读取 raw 的清单，目录行和其他登记的文件均不返回。"""
+
     def list_all_metadata(self) -> list[ScopedMetaData]:
         """列出本服务挂载的私有库和全局库中的所有登记。
 
@@ -1022,8 +1116,10 @@ class DSFService:
         id: str,
         changes: list[dict[str, Any]],
         target_backend: Optional[BackendAddr] = None,
+        *,
+        merge: bool = False,
     ) -> None:
-        """在一次事务中为指定条目替换扩展对象。
+        """在一次事务中为指定条目替换或合并扩展对象。
 
         Parameters
         ----------
@@ -1033,6 +1129,8 @@ class DSFService:
             每项含 `path` 和 `extra`。路径使用登记的相对路径字符串或 Path 对象。
         target_backend : BackendAddr, optional
             写入目标，默认私有库。写全局登记需显式传入 `BackendAddr.local_global()`。
+        merge : bool, optional
+            为 True 时仅覆盖给出的顶层键，嵌套对象整体替换。默认替换整个对象。
 
         Returns
         -------
@@ -1052,7 +1150,7 @@ class DSFService:
 
         Notes
         -----
-        这里对每行执行整体替换。要保留旧键，请先读取并在调用方合并。
+        未列出的文件保持原样。写入不会重新计算哈希。
 
         Examples
         --------

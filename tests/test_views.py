@@ -19,7 +19,7 @@ CLI = Path(
 )
 
 
-class Views(unittest.TestCase):
+class RegistryCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -90,8 +90,11 @@ class Views(unittest.TestCase):
             check=False,
         )
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+        self.stderr = p.stderr
         return p.stdout
 
+
+class Views(RegistryCase):
     def test_dynamic_members_and_counts(self):
         self.register("ignored", {"vendor": "unrelated"})
         self.register("no_schema", {"vendor": "databento", "dataset": "XNYS"})
@@ -195,6 +198,8 @@ class Views(unittest.TestCase):
 
     def test_v8_backup_preserves_registration(self):
         with sqlite3.connect(self.private) as db:
+            db.execute("drop table profile_rules")
+            db.execute("drop table profiles")
             db.execute("drop table views")
             db.execute("pragma user_version=8")
             before = db.execute("select * from datasets").fetchall()
@@ -202,7 +207,7 @@ class Views(unittest.TestCase):
         self.cli("migrate")
         backup = Path(str(self.private) + ".bak-v8")
         self.assertTrue(backup.is_file())
-        for dbpath, version in ((backup, 8), (self.private, 9)):
+        for dbpath, version in ((backup, 8), (self.private, 10)):
             with sqlite3.connect(dbpath) as conn:
                 self.assertEqual(
                     conn.execute("pragma user_version").fetchone(), (version,)

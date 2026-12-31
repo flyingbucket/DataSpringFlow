@@ -195,6 +195,12 @@ impl StackedBackend {
         &self,
         target: Option<&BackendAddr>,
     ) -> BackendResult<BackendRef<'_>> {
+        Ok(self.sqlite_by_addr(target)?)
+    }
+    pub(crate) fn sqlite_by_addr(
+        &self,
+        target: Option<&BackendAddr>,
+    ) -> BackendResult<&SqliteBackend> {
         match target {
             None | Some(BackendAddr::Private { .. }) => Ok(&self.private_be),
             Some(BackendAddr::Global {
@@ -364,14 +370,26 @@ impl StackedBackend {
         })
     }
     pub fn list_all_metadata(&self) -> BackendResult<Vec<ScopedMetaData>> {
+        self.list_scoped(crate::view::Scope::All)
+    }
+    pub(crate) fn list_scoped(
+        &self,
+        scope: crate::view::Scope,
+    ) -> BackendResult<Vec<ScopedMetaData>> {
+        use crate::view::Scope;
         let mut rows = Vec::new();
-        for meta in self.private_be.list_all_metadata()? {
-            rows.push(ScopedMetaData(
-                BackendAddr::Private {
-                    username: meta.owner.clone(),
-                },
-                meta,
-            ));
+        if scope != Scope::Global {
+            for meta in self.private_be.list_all_metadata()? {
+                rows.push(ScopedMetaData(
+                    BackendAddr::Private {
+                        username: meta.owner.clone(),
+                    },
+                    meta,
+                ));
+            }
+        }
+        if scope == Scope::Private {
+            return Ok(rows);
         }
         if let Some((addr, db)) = &self.local_global_be {
             for meta in db.list_all_metadata()? {
@@ -380,6 +398,14 @@ impl StackedBackend {
                     meta,
                 ));
             }
+        } else if scope == Scope::Global {
+            return Err(if self.global_denied {
+                BackendError::PermissionDenied {
+                    message: "global registry".into(),
+                }
+            } else {
+                BackendError::BackendNotFound
+            });
         }
         Ok(rows)
     }

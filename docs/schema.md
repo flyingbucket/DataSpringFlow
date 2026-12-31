@@ -1,10 +1,16 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v9 · Merkle v2 · DSF v0.4.1**
+**SQLite Schema v10 · Merkle v2 · v0.5.0**
 
 已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 9 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 10 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+
+## profiles 与 profile_rules
+
+v10 新增两张表，不改动 v9 的已有表。`profiles` 用文本 `(name, version)` 作为联合主键。`schema_json` 保存 JSON Schema 和可选的说明模板，`owner` 是创建者，`created_at` 是 UTC Unix 秒。`profile_rules` 用文本 `prefix` 作为主键，`name` 是该前缀必须遵循的规范名称。规则不固定版本。
+
+`datasets.extra_json` 中的顶层 `meta_schema` 保存 `名称/版本`。应用在写事务内检查最终对象，删除规范前检查引用数量。参见[附加字段规范](profiles.md)。
 
 ## views · 聚合视图定义
 
@@ -103,7 +109,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(9,)
+(10,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """
