@@ -17,6 +17,7 @@ use std::{
 };
 
 mod find;
+mod profiles;
 mod promote;
 mod views;
 pub use find::FileHit;

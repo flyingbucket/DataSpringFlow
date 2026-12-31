@@ -195,6 +195,12 @@ impl StackedBackend {
         &self,
         target: Option<&BackendAddr>,
     ) -> BackendResult<BackendRef<'_>> {
+        Ok(self.sqlite_by_addr(target)?)
+    }
+    pub(crate) fn sqlite_by_addr(
+        &self,
+        target: Option<&BackendAddr>,
+    ) -> BackendResult<&SqliteBackend> {
         match target {
             None | Some(BackendAddr::Private { .. }) => Ok(&self.private_be),
             Some(BackendAddr::Global {

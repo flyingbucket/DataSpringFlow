@@ -198,6 +198,8 @@ class Views(RegistryCase):
 
     def test_v8_backup_preserves_registration(self):
         with sqlite3.connect(self.private) as db:
+            db.execute("drop table profile_rules")
+            db.execute("drop table profiles")
             db.execute("drop table views")
             db.execute("pragma user_version=8")
             before = db.execute("select * from datasets").fetchall()
@@ -205,7 +207,7 @@ class Views(RegistryCase):
         self.cli("migrate")
         backup = Path(str(self.private) + ".bak-v8")
         self.assertTrue(backup.is_file())
-        for dbpath, version in ((backup, 8), (self.private, 9)):
+        for dbpath, version in ((backup, 8), (self.private, 10)):
             with sqlite3.connect(dbpath) as conn:
                 self.assertEqual(
                     conn.execute("pragma user_version").fetchone(), (version,)

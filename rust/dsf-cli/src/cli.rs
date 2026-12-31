@@ -105,6 +105,11 @@ pub enum Commands {
         group: Option<String>,
     },
 
+    /// Manage versioned JSON Schemas and prefix requirements
+    Profile {
+        #[command(subcommand)]
+        command: crate::profiles::ProfileCommand,
+    },
     /// Manage saved metadata views
     View {
         #[command(subcommand)]
@@ -403,6 +408,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             args.json,
             options(args.quick),
         ),
+        Commands::Profile { command } => crate::profiles::run(&service()?, command),
         Commands::View { command } => crate::views::run(&service()?, command),
         Commands::List {
             group_by,

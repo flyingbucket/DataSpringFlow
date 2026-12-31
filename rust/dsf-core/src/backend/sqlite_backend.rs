@@ -1,3 +1,4 @@
+pub(super) mod profiles;
 use crate::backend::{BackendError, BackendResult, DatasetBackend, capture_backtrace};
 use crate::core::{DataSetBusyStatus, MetaData};
 use r2d2::Pool;
@@ -456,6 +457,7 @@ impl SqliteBackend {
                 ])?;
             }
         }
+        profiles::validate(&tx, &id)?;
         tx.commit()?;
         Ok(())
     }
@@ -617,6 +619,7 @@ impl DatasetBackend for SqliteBackend {
             )?,
             id,
         )?;
+        profiles::validate(&tx, id)?;
         tx.commit()?;
         Ok(())
     }
@@ -638,6 +641,7 @@ impl DatasetBackend for SqliteBackend {
             )?,
             id,
         )?;
+        profiles::validate(&tx, id)?;
         tx.commit()?;
         Ok(())
     }

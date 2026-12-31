@@ -7,6 +7,7 @@ use thiserror::Error;
 
 pub mod migrations;
 mod sqlite_backend;
+pub use sqlite_backend::profiles::{Profile, Violation};
 pub use sqlite_backend::{SqliteBackend, SqliteConfig};
 
 mod remote_backend;
