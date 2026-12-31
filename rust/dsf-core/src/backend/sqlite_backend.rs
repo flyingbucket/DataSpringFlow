@@ -79,6 +79,29 @@ pub struct SqliteBackend {
     readonly: bool,
 }
 
+// Leaving WAL needs exclusive access, and SQLite does not call the busy handler
+// for it: one lingering connection fails the switch at once. A pool closes its
+// connections in the background, so reopening right after a drop would race.
+fn set_journal_mode(c: &Connection, wal: bool, patience: Duration) -> rusqlite::Result<()> {
+    let wanted = if wal { "wal" } else { "delete" };
+    let deadline = std::time::Instant::now() + patience;
+    loop {
+        let current: String = c.pragma_query_value(None, "journal_mode", |r| r.get(0))?;
+        if current.eq_ignore_ascii_case(wanted) {
+            return Ok(());
+        }
+        match c.pragma_update(None, "journal_mode", wanted) {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::DatabaseBusy
+                    && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(10))
+            }
+            result => return result,
+        }
+    }
+}
+
 impl SqliteBackend {
     pub fn new(cfg: SqliteConfig) -> BackendResult<Self> {
         if let Some(parent) = cfg.db_path.parent()
@@ -123,8 +146,7 @@ impl SqliteBackend {
         // Switch journals on the migration connection, before any pool reader
         // can hold a lock. Read-only clients must never negotiate journal mode.
         if !readonly {
-            let mode = if cfg.wal { "WAL" } else { "DELETE" };
-            c.pragma_update(None, "journal_mode", mode)?;
+            set_journal_mode(&c, cfg.wal, Duration::from_millis(cfg.busy_timeout_ms))?;
         }
         drop(c);
         let manager = SqliteConnectionManager::file(&cfg.db_path).with_flags(flags);
