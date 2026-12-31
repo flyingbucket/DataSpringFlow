@@ -34,6 +34,8 @@ dsf view show by-month --at 'XNAS.ITCH/mbo/2026-04' --members --json
 | `year(X)`、`month(X)`、`day(X)` | 解析 ISO 8601 时间、日期或 Unix 秒，取 UTC 日历值 |
 | `months(X, Y)` | 展开从 X 开始到 Y 之前的月份，缺少 Y 时只取起始月 |
 
+开发版支持[不分组的查询](filters.md)、数值与时间比较、`in` 和 `overlaps`。可用 `dsf view create --from DIR` [批量导入](profiles.md)。
+
 多次使用 `--where` 表示全部满足。支持字符串比较 `=`、`!=`、前缀 `^=`、`exists` 和 `missing`。包含空格的值用双引号。数组按元素展开，相等和前缀只需一个元素匹配，不等要求有值且所有元素均不同。普通比较遇到缺值不会命中。
 
 同一成员可同时出现在多个组，父组按成员去重。每个视图最多 32 层，单次计算最多累计 200 万个成员与分组的对应关系。很大的多值视图可用 `--at` 和 `--depth` 分段查看。

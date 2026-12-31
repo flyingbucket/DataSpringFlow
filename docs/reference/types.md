@@ -6,6 +6,10 @@
     options:
       members: [id]
 
+::: pydsf.FileHit
+    options:
+      members: false
+
 ::: pydsf.FileRow
     options:
       members: false

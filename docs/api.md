@@ -1,6 +1,6 @@
 # Python API 参考
 
-`pip` 安装的发行包名是 `dataspringflow`，导入名是 `pydsf`。本参考基于 **v0.4.1**，包括 [SHA-256 选项](manifests.md#sha256)。各方法依次列出调用签名、参数、返回值、可能的异常、注意事项和可复现的交互示例。
+`pip` 安装的发行包名是 `dataspringflow`，导入名是 `pydsf`。本参考基于**开发分支**。`find`、`find_files` 和 `merge=True` 需要从该分支构建的 Python 包。已有的 [SHA-256 选项](manifests.md#sha256) 继续可用。各方法依次列出调用签名、参数、返回值、可能的异常、注意事项和可复现的交互示例。
 
 [准备示例环境](examples/index.md){ .md-button .md-button--primary }
 [查看字段字典](schema.md){ .md-button }
@@ -12,6 +12,7 @@
 | 新建登记 | [register](reference/registry.md#pydsf.DSFService.register) | `None`，失败时抛异常 |
 | 私有转全局 | [promote](reference/registry.md#pydsf.DSFService.promote) | 按依赖顺序返回逐项结果 |
 | 按 ID 查找 | [query_meta](reference/registry.md#pydsf.DSFService.query_meta) | `list[ScopedMetaData]` |
+| [按条件筛选](filters.md) | [find](reference/registry.md#pydsf.DSFService.find) · [find_files](reference/files.md#pydsf.DSFService.find_files) | `list[ScopedMetaData]` 或 `list[FileHit]` |
 | 枚举可见登记 | [list_all_metadata](reference/registry.md#pydsf.DSFService.list_all_metadata) | 带后端来源的列表 |
 | 检查自身或上游 | [verify_self](reference/verify.md#pydsf.DSFService.verify_self) · [verify_deep](reference/verify.md#pydsf.DSFService.verify_deep) | `DataSetVerifyRes` |
 | 确认一次预期变更 | [update_merkle](reference/verify.md#pydsf.DSFService.update_merkle) | `None`，写入新基线 |
