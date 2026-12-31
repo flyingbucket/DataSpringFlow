@@ -1,4 +1,5 @@
 mod description;
+mod graph;
 mod grouping;
 mod registry;
 pub mod views;

@@ -11,20 +11,13 @@
 {% block content %}
 <div class="workspace">
     <aside class="sidebar">
-        <h2>Datasets <span class="counter" aria-live="polite">{{ datasets.len() }}</span></h2>
+        <h2>Datasets <span class="counter" aria-live="polite">{{ dataset_count }}</span></h2>
         {% include "components/search.html" %}
         <div class="scroll">
-            {% for dataset in datasets %}
-            <a class="sidebar-item" data-search="{{ dataset.id }} {{ dataset.owner }}"
-               href="/workspace?id={{ dataset.id|urlencode_strict }}"
-               hx-get="/ui/panel?id={{ dataset.id|urlencode_strict }}" hx-target="#detailed-panel"
-               hx-push-url="/workspace?id={{ dataset.id|urlencode_strict }}" hx-sync="#detailed-panel:replace"
-               {% if active_id.as_deref().unwrap_or("") == dataset.id %}aria-current="true"{% endif %}>
-                <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
-                <div class="owner"><span>{{ dataset.owner }}</span></div>
-            </a>
-            {% endfor %}
-            {% let datasets_empty = datasets.is_empty() %}
+            <div id="datasets" data-sidebar>
+                {{ list|safe }}
+            </div>
+            {% let datasets_empty = dataset_count == 0 %}
             {% include "components/empty.html" %}
         </div>
     </aside>

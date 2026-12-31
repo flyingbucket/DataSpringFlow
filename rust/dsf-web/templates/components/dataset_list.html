@@ -1,0 +1,32 @@
+{% for dataset in items %}
+{% let root = dataset.dependencies.is_empty() %}
+{% if sidebar %}
+<a class="sidebar-item" href="/workspace?id={{ dataset.id|urlencode_strict }}"
+   hx-get="/ui/panel?id={{ dataset.id|urlencode_strict }}" hx-target="#detailed-panel"
+   hx-push-url="/workspace?id={{ dataset.id|urlencode_strict }}" hx-sync="#detailed-panel:replace"
+   {% if active_id.as_deref().unwrap_or("") == dataset.id %}aria-current="true"{% endif %}>
+    <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
+    <div class="owner"><span>{{ dataset.owner }}</span></div>
+</a>
+{% else %}
+<a class="dataset-card" href="/workspace?id={{ dataset.id|urlencode_strict }}">
+    <div class="identity">
+        <span class="tile"><svg><use href="/assets/icons.svg#{% if root %}database{% else %}layers{% endif %}"/></svg></span>
+        <div class="summary">
+            <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
+            <div class="owner" title="{{ dataset.owner }}"><svg><use href="/assets/icons.svg#user"/></svg><span>{{ dataset.owner }}</span></div>
+        </div>
+        <svg class="open"><use href="/assets/icons.svg#arrow"/></svg>
+    </div>
+    <div class="card-meta">
+        <span class="kind">{% if root %}Root{% else %}Derived{% endif %}</span>
+        {% if dataset.status != "free" %}<span class="busy">{{ dataset.status }}</span>{% endif %}
+        <span class="counts">
+            <span><svg><use href="/assets/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
+            <span><svg><use href="/assets/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>
+        </span>
+    </div>
+</a>
+{% endif %}
+{% endfor %}
+<button id="more" data-total="{{ total }}"{% if let Some(next) = next %} data-next="{{ next }}"{% else %} hidden{% endif %}>Show more</button>

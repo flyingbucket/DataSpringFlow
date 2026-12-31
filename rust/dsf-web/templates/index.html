@@ -12,7 +12,7 @@
 </section>
 <section aria-labelledby="datasets-heading">
     <div class="toolbar">
-        <h2 id="datasets-heading">Datasets <span class="counter" aria-live="polite">{{ registry.datasets.len() }}</span></h2>
+        <h2 id="datasets-heading">Datasets <span class="counter" aria-live="polite">{{ list.total }}</span></h2>
         {% include "components/search.html" %}
         <label class="filter">
             <svg><use href="/assets/icons.svg#filter"/></svg>
@@ -29,28 +29,7 @@
         </div>
     </div>
     <div class="catalog" id="datasets">
-        {% for dataset in registry.datasets %}
-        {% let root = dataset.dependencies.is_empty() %}
-        <a class="dataset-card" href="/workspace?id={{ dataset.id|urlencode_strict }}"
-           data-search="{{ dataset.id }} {{ dataset.owner }}" data-kind="{% if root %}root{% else %}derived{% endif %}">
-            <div class="identity">
-                <span class="tile"><svg><use href="/assets/icons.svg#{% if root %}database{% else %}layers{% endif %}"/></svg></span>
-                <div class="summary">
-                    <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
-                    <div class="owner" title="{{ dataset.owner }}"><svg><use href="/assets/icons.svg#user"/></svg><span>{{ dataset.owner }}</span></div>
-                </div>
-                <svg class="open"><use href="/assets/icons.svg#arrow"/></svg>
-            </div>
-            <div class="card-meta">
-                <span class="kind">{% if root %}Root{% else %}Derived{% endif %}</span>
-                {% if dataset.status != "free" %}<span class="busy">{{ dataset.status }}</span>{% endif %}
-                <span class="counts">
-                    <span><svg><use href="/assets/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
-                    <span><svg><use href="/assets/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>
-                </span>
-            </div>
-        </a>
-        {% endfor %}
+        {{ list|safe }}
     </div>
     {% let datasets_empty = registry.datasets.is_empty() %}
     {% include "components/empty.html" %}

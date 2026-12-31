@@ -79,7 +79,7 @@ export function drawOverlay(ctx, network, points, colors, activeId, density) {
         const opacity = active ? 1 : Math.min(1, scale * 3 + density / 65 + Math.min(4, point.links.length) * .18 - 1.4);
         if (!active && (budget <= 0 || opacity < .45)) break;
         ctx.font = primary ? "600 14px Arial, sans-serif" : "13px Arial, sans-serif";
-        const text = shorten(ctx, primary || scale > 1.2 ? point.id : point.label, Math.min(width * .8, 280));
+        const text = shorten(ctx, primary || scale > 1.2 ? point.name ?? point.id : point.label, Math.min(width * .8, 280));
         const half = ctx.measureText(text).width / 2;
         const position = placeLabel(point, half, occupied, width, height, visible, primary);
         if (!position) continue;

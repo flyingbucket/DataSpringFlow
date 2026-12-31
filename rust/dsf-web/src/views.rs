@@ -1,22 +1,57 @@
-use crate::registry::{Dataset, Registry};
+use crate::registry::{Dataset, Find, Registry};
 use askama::Template;
 use askama_web::WebTemplate;
 use dsf_api::{MetaDetailDto, ReferrerDto};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Datasets shown per request on the overview and in the workspace sidebar.
+pub const LIST_PAGE: usize = 60;
+
+/// One page of datasets, as overview cards or as sidebar entries.
+#[derive(Template, WebTemplate)]
+#[template(path = "components/dataset_list.html")]
+pub struct DatasetList {
+    pub items: Vec<Dataset>,
+    pub total: usize,
+    pub next: Option<usize>,
+    pub sidebar: bool,
+    pub active_id: Option<String>,
+}
+impl DatasetList {
+    pub fn new(registry: &Registry, find: &Find) -> Self {
+        let (items, total) = registry.page(find, LIST_PAGE);
+        let end = find.offset + items.len();
+        Self {
+            items,
+            total,
+            next: (end < total).then_some(end),
+            sidebar: find.sidebar,
+            active_id: find.first.clone(),
+        }
+    }
+}
+
 #[derive(Template, WebTemplate)]
 #[template(path = "index.html")]
 pub struct IndexView {
     pub registry: Registry,
+    pub list: DatasetList,
+}
+impl IndexView {
+    pub fn new(registry: Registry) -> Self {
+        let list = DatasetList::new(&registry, &Find::default());
+        Self { registry, list }
+    }
 }
 
 #[derive(Template, WebTemplate)]
 #[template(path = "graph.html")]
 pub struct GraphView {
-    pub datasets_json: String,
     pub dataset_count: usize,
     pub links: usize,
+    /// Nodes one graph shows at most.
+    pub limit: usize,
 }
 
 // 工作台主视图
@@ -24,7 +59,8 @@ pub struct GraphView {
 #[template(path = "workspace.html")]
 pub struct DatasetWorkspaceView {
     pub global: bool,
-    pub datasets: Vec<Dataset>,
+    pub dataset_count: usize,
+    pub list: DatasetList,
     pub active_id: Option<String>,
 }
 

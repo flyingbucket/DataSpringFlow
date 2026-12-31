@@ -13,8 +13,10 @@ use dsf_api::{DatasetMetaDto, IdQuery, MetaDetailDto, ReferrerDto, api::WebGraph
 use dsf_core::service::DSFService;
 
 use crate::description;
-use crate::registry::Registry;
-use crate::views::{DatasetWorkspaceView, DetailedPanelView, GraphView, IndexView, ReferrersView};
+use crate::registry::{Find, Registry};
+use crate::views::{
+    DatasetList, DatasetWorkspaceView, DetailedPanelView, GraphView, IndexView, ReferrersView,
+};
 
 #[derive(RustEmbed)]
 #[folder = "assets"]
@@ -58,7 +60,9 @@ pub async fn run_server(
         .route("/api/view/files", get(crate::grouping::files))
         .route("/api/view/result", get(crate::grouping::result))
         .route("/graph", get(graph_ui_handler))
+        .route("/api/graph", get(crate::graph::show))
         .route("/workspace", get(workspace_ui_handler))
+        .route("/ui/datasets", get(dataset_list_ui_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))
         .route("/ui/referrers", get(referrers_ui_handler))
         // ==== 核心 API 路由（保持不变） ====
@@ -84,7 +88,7 @@ pub async fn run_server(
     Ok(())
 }
 
-fn registry(service: &DSFService) -> Result<Registry, (StatusCode, &'static str)> {
+pub(crate) fn registry(service: &DSFService) -> Result<Registry, (StatusCode, &'static str)> {
     service
         .list_all_metadata()
         .map(Registry::new)
@@ -100,25 +104,25 @@ fn registry(service: &DSFService) -> Result<Registry, (StatusCode, &'static str)
 async fn index_ui_handler(
     State(service): State<Arc<DSFService>>,
 ) -> Result<IndexView, (StatusCode, &'static str)> {
-    Ok(IndexView {
-        registry: registry(&service)?,
-    })
+    Ok(IndexView::new(registry(&service)?))
+}
+
+/// The next page of the overview or the sidebar, or the answer to a search.
+async fn dataset_list_ui_handler(
+    Query(find): Query<Find>,
+    State(service): State<Arc<DSFService>>,
+) -> Result<DatasetList, (StatusCode, &'static str)> {
+    Ok(DatasetList::new(&registry(&service)?, &find))
 }
 
 async fn graph_ui_handler(
     State(service): State<Arc<DSFService>>,
 ) -> Result<GraphView, (StatusCode, &'static str)> {
     let registry = registry(&service)?;
-    let datasets_json = serde_json::to_string(&registry.datasets).map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Could not render the graph.",
-        )
-    })?;
     Ok(GraphView {
-        datasets_json,
         dataset_count: registry.datasets.len(),
         links: registry.links,
+        limit: crate::graph::NODE_LIMIT,
     })
 }
 
@@ -126,10 +130,16 @@ async fn workspace_ui_handler(
     Query(params): Query<std::collections::HashMap<String, String>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetWorkspaceView, (StatusCode, &'static str)> {
-    let datasets = registry(&service)?.datasets;
+    let registry = registry(&service)?;
     let active_id = params.get("id").cloned();
+    let find = Find {
+        first: active_id.clone(),
+        sidebar: true,
+        ..Default::default()
+    };
     Ok(DatasetWorkspaceView {
-        datasets,
+        dataset_count: registry.datasets.len(),
+        list: DatasetList::new(&registry, &find),
         active_id,
         global: params.get("global").is_some_and(|s| s == "true"),
     })

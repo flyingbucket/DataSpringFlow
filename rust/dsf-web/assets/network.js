@@ -8,7 +8,7 @@ export function palette() {
         bg: color("bg"), muted: color("muted"), text: color("text"), surface: color("surface"), line: color("subtle"),
         healthy: color("mint"), broken: color("red"), broken_deps: color("amber"),
         busy: color("teal"), unverified: color("muted"),
-        root: color("lime"), derived: color("teal"),
+        root: color("lime"), derived: color("teal"), group: color("mint"), outside: color("muted"),
     };
 }
 

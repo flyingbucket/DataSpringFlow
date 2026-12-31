@@ -14,26 +14,50 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const search = document.querySelector("#search");
     if (!search) return;
+    // The server holds the list. A page shows one slice of it and asks for the
+    // rest, so its size does not grow with the registry.
     const kind = document.querySelector("#kind");
-    const cards = [...document.querySelectorAll("[data-search]")];
+    const list = document.querySelector("#datasets");
     const count = document.querySelector(".counter");
-    function filter() {
-        const term = search.value.trim().toLowerCase();
-        let visible = 0;
-        for (const card of cards) {
-            card.hidden = !card.dataset.search.toLowerCase().includes(term) ||
-                !!(kind?.value && kind.value !== card.dataset.kind);
-            if (!card.hidden) visible++;
-        }
-        count.textContent = visible;
-        document.querySelector("#empty").hidden = !cards.length || visible > 0;
+    const empty = document.querySelector("#empty");
+    let latest = 0, timer;
+    function shown() {
+        const more = list.querySelector("#more");
+        const total = Number(more.dataset.total);
+        count.textContent = total.toLocaleString();
+        empty.hidden = total > 0 || !(search.value.trim() || kind?.value);
+        more.onclick = () => load(more.dataset.next);
     }
+    async function load(offset = 0) {
+        const query = new URLSearchParams({ q: search.value.trim(), kind: kind?.value ?? "", offset });
+        // In the workspace the open dataset leads the list and stays marked.
+        const sidebar = "sidebar" in list.dataset;
+        const open = sidebar && new URLSearchParams(location.search).get("id");
+        if (sidebar) query.set("sidebar", "true");
+        if (open) query.set("first", open);
+        const mine = ++latest;
+        const response = await fetch("/ui/datasets?" + query);
+        // A slower answer to an earlier search must not replace a newer one.
+        if (!response.ok || mine !== latest) return;
+        const html = await response.text();
+        if (Number(offset)) {
+            list.querySelector("#more").remove();
+            list.insertAdjacentHTML("beforeend", html);
+        } else list.innerHTML = html;
+        window.htmx?.process(list);
+        shown();
+    }
+    function filter() {
+        clearTimeout(timer);
+        timer = setTimeout(load, 150);
+    }
+    shown();
     search.addEventListener("input", filter);
     kind?.addEventListener("change", filter);
     document.querySelector("#reset").onclick = () => {
         search.value = "";
         if (kind) kind.value = "";
-        filter();
+        load();
         search.focus();
     };
     document.addEventListener("keydown", event => {
@@ -42,7 +66,8 @@ document.addEventListener("DOMContentLoaded", () => {
             search.focus();
         }
     });
-    window.addEventListener("pageshow", filter);
+    // The browser restores the search box when coming back to the page.
+    window.addEventListener("pageshow", () => { if (search.value || kind?.value) load(); });
     const layouts = document.querySelectorAll("[data-view]");
     for (const button of layouts) {
         button.onclick = () => {

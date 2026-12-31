@@ -3,7 +3,7 @@ use dsf_core::backend::{BackendAddr, ScopedMetaData};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Dataset {
     pub id: String,
     pub name: String,
@@ -65,12 +65,61 @@ impl Registry {
             links,
         }
     }
+
+    /// One page of the datasets whose ID or owner contains `term`, in registry
+    /// order, and how many match in all. `first` leads the list when it matches,
+    /// so the dataset that is open stays in view.
+    pub fn page(&self, find: &Find, limit: usize) -> (Vec<Dataset>, usize) {
+        let term = find.q.trim().to_lowercase();
+        let matches = |d: &&Dataset| {
+            (term.is_empty()
+                || d.id.to_lowercase().contains(&term)
+                || d.owner.to_lowercase().contains(&term))
+                && match find.kind.as_str() {
+                    "root" => d.dependencies.is_empty(),
+                    "derived" => !d.dependencies.is_empty(),
+                    _ => true,
+                }
+        };
+        let total = self.datasets.iter().filter(matches).count();
+        let lead = self
+            .datasets
+            .iter()
+            .filter(|d| find.first.as_deref() == Some(d.id.as_str()))
+            .filter(matches);
+        let rest = self
+            .datasets
+            .iter()
+            .filter(|d| find.first.as_deref() != Some(d.id.as_str()))
+            .filter(matches);
+        let items = lead
+            .chain(rest)
+            .skip(find.offset)
+            .take(limit)
+            .cloned()
+            .collect();
+        (items, total)
+    }
+}
+
+/// Which datasets a list shows.
+#[derive(serde::Deserialize, Default)]
+pub struct Find {
+    #[serde(default)]
+    pub q: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub offset: usize,
+    pub first: Option<String>,
+    #[serde(default)]
+    pub sidebar: bool,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::{GraphView, IndexView};
+    use crate::views::{DatasetList, GraphView, IndexView};
     use askama::Template;
     use dsf_core::backend::GlobalBackendAddr;
     use dsf_core::core::{DataSetBusyStatus, MetaData};
@@ -126,15 +175,11 @@ mod tests {
 
     #[test]
     fn empty_registry_renders_an_empty_state_on_both_pages() {
-        let index = IndexView {
-            registry: Registry::new(vec![]),
-        }
-        .render()
-        .unwrap();
+        let index = IndexView::new(Registry::new(vec![])).render().unwrap();
         let graph = GraphView {
-            datasets_json: "[]".into(),
             dataset_count: 0,
             links: 0,
+            limit: 300,
         }
         .render()
         .unwrap();
@@ -144,22 +189,68 @@ mod tests {
     }
 
     #[test]
-    fn escapes_names_in_html_and_links_and_keeps_paths_out_of_graph() {
+    fn escapes_names_in_html_and_links_and_keeps_paths_out_of_pages() {
         let registry = Registry::new(vec![row("a&b #+<test>", &[])]);
-        let json = serde_json::to_string(&registry.datasets).unwrap();
-        let graph = GraphView {
-            datasets_json: json,
-            dataset_count: 1,
-            links: 0,
-        }
-        .render()
-        .unwrap();
-        let index = IndexView { registry }.render().unwrap();
+        let graph = serde_json::to_string(&crate::graph::plain(&registry, None, 300)).unwrap();
+        let index = IndexView::new(registry).render().unwrap();
         assert!(index.contains("id=a%26b%20%23%2B%3Ctest%3E%40v1"));
+        assert!(!index.contains("<test>"));
         for page in [index, graph] {
-            assert!(!page.contains("<test>"));
             assert!(!page.contains("/private/path"));
             assert!(!page.contains("private-hash"));
         }
+    }
+
+    #[test]
+    fn a_page_holds_a_bounded_slice_and_search_reaches_every_dataset() {
+        let names: Vec<String> = (0..500).map(|i| format!("set{i:03}")).collect();
+        let mut rows: Vec<_> = names.iter().map(|n| row(n, &[])).collect();
+        rows.push(row("derived", &["set000@v1"]));
+        let registry = Registry::new(rows);
+
+        let find = |q: &str, kind: &str, offset, first: Option<&str>| Find {
+            q: q.into(),
+            kind: kind.into(),
+            offset,
+            first: first.map(Into::into),
+            sidebar: false,
+        };
+        let ids = |f: Find| {
+            let (items, total) = registry.page(&f, 60);
+            (items.into_iter().map(|d| d.id).collect::<Vec<_>>(), total)
+        };
+        let (first_page, total) = ids(find("", "", 0, None));
+        assert_eq!((first_page.len(), total), (60, 501));
+        assert_eq!(first_page[0], "set000@v1");
+        // Pages follow each other without overlap, also when one dataset leads.
+        let (lead, _) = ids(find("", "", 0, Some("set499@v1")));
+        let (next, _) = ids(find("", "", 60, Some("set499@v1")));
+        assert_eq!(
+            (lead[0].as_str(), lead[59].as_str()),
+            ("set499@v1", "set058@v1")
+        );
+        assert_eq!(next[0], "set059@v1");
+        let (last, _) = ids(find("", "", 480, Some("set499@v1")));
+        assert_eq!(last.len(), 21);
+        assert!(!last.contains(&"set499@v1".to_string()));
+
+        assert_eq!(ids(find("SET49", "", 0, None)).1, 10);
+        assert_eq!(
+            ids(find("alice", "derived", 0, None)),
+            (vec!["derived@v1".into()], 1)
+        );
+        assert_eq!(ids(find("", "root", 0, None)).1, 500);
+        assert_eq!(ids(find("nothing", "", 0, None)), (vec![], 0));
+
+        // The overview carries one page, however large the registry is.
+        let page = IndexView::new(Registry::new(names.iter().map(|n| row(n, &[])).collect()))
+            .render()
+            .unwrap();
+        assert_eq!(page.matches("class=\"dataset-card\"").count(), 60);
+        assert!(page.contains("data-total=\"500\""));
+        let more = DatasetList::new(&registry, &find("", "", 480, None))
+            .render()
+            .unwrap();
+        assert!(!more.contains("data-next"));
     }
 }

@@ -9,14 +9,22 @@
 <div class="page-title">
     <h1>Dependency graph</h1>
     <span class="hint">{{ dataset_count }} datasets · {{ links }} dependencies</span>
+    <label class="filter">
+        <svg><use href="/assets/icons.svg#filter"/></svg>
+        <select id="view" aria-label="Group datasets by a view">
+            <option value="">Every dataset</option>
+        </select>
+        <svg><use href="/assets/icons.svg#chevron"/></svg>
+    </label>
 </div>
+<nav class="trail" id="trail" aria-label="Group path"></nav>
 {% if dataset_count > 0 %}
 <section class="graph-shell">
     <div class="stage">
-        <div id="network" class="canvas" data-datasets="{{ datasets_json }}" aria-label="Force-directed dependency graph"></div>
+        <div id="network" class="canvas" data-total="{{ dataset_count }}" data-limit="{{ limit }}" aria-label="Force-directed dependency graph"></div>
         <form class="search" role="search">
             <svg><use href="/assets/icons.svg#search"/></svg>
-            <input id="find" type="search" aria-label="Find dataset" list="nodes" placeholder="Find dataset…" autocomplete="off">
+            <input id="find" type="search" aria-label="Find in this graph" list="nodes" placeholder="Find in this graph…" autocomplete="off">
             <datalist id="nodes"></datalist>
         </form>
         <p id="feedback" role="status" hidden></p>
@@ -39,15 +47,16 @@
             <button id="fit" aria-label="Fit graph" title="Fit graph"><svg><use href="/assets/icons.svg#fit"/></svg></button>
         </div>
         <div class="legend">
-            <span data-kind="root">Root</span><span data-kind="derived">Derived</span>
+            <span data-kind="group" id="grouped" hidden>Group</span><span data-kind="root">Root</span><span data-kind="derived">Derived</span>
+            <span data-kind="outside" id="elsewhere" hidden>Other datasets</span>
             <span class="broken" id="missing" hidden>Missing</span>
         </div>
     </div>
     <aside class="inspector" id="selected" hidden>
-        <h2>Dataset details <button id="close" aria-label="Close details" title="Close details (Esc)"><svg><use href="/assets/icons.svg#close"/></svg></button></h2>
+        <h2><span id="what">Dataset details</span> <button id="close" aria-label="Close details" title="Close details (Esc)"><svg><use href="/assets/icons.svg#close"/></svg></button></h2>
         <h3></h3>
         <p class="hint" id="attributes"></p>
-        <a class="button primary" id="inspect">Open workspace <svg><use href="/assets/icons.svg#arrow"/></svg></a>
+        <a class="button primary" id="inspect"><span>Open workspace</span> <svg><use href="/assets/icons.svg#arrow"/></svg></a>
         <div id="neighbors"></div>
     </aside>
 </section>
