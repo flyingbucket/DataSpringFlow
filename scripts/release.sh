@@ -16,8 +16,12 @@ fi
 # Release signing is deliberately outside the container. Only the public
 # verification key is supplied to Cargo. Never mount a private key under /io.
 PUBLISH=0
-if [[ "${1:-}" == --publish ]]; then PUBLISH=1; shift; fi
-[[ $# -eq 0 ]] || { echo "Usage: ./scripts/release.sh [--publish]" >&2; exit 2; }
+UNSIGNED=0 # Build and audit the installer for a trial, without the signing key.
+case "${1:-}" in
+--publish) PUBLISH=1; shift ;;
+--unsigned) UNSIGNED=1; shift ;;
+esac
+[[ $# -eq 0 ]] || { echo "Usage: ./scripts/release.sh [--publish | --unsigned]" >&2; exit 2; }
 RELEASE_KEY=$(sed -n '2p' scripts/release.pub)
 : "${RELEASE_KEY:?Missing release public key}"
 : "${DSF_UPDATE_PUBLIC_KEY:=$RELEASE_KEY}"
@@ -25,13 +29,15 @@ if (( PUBLISH )) && [[ "$DSF_UPDATE_PUBLIC_KEY" != "$RELEASE_KEY" ]]; then
   echo "Refusing to publish a build signed with a different key" >&2
   exit 1
 fi
-: "${DSF_SIGNING_KEY:?Set the path of the release signing key outside the repository}"
-[[ -f "$DSF_SIGNING_KEY" && "$(realpath "$DSF_SIGNING_KEY")" != "$PWD/"* ]] || {
-  echo "Keep the release secret key outside the source tree" >&2; exit 1;
-}
-command -v minisign >/dev/null || command -v rsign >/dev/null || {
-  echo "Release signing requires minisign or rsign" >&2; exit 1;
-}
+if (( ! UNSIGNED )); then
+  : "${DSF_SIGNING_KEY:?Set the path of the release signing key outside the repository}"
+  [[ -f "$DSF_SIGNING_KEY" && "$(realpath "$DSF_SIGNING_KEY")" != "$PWD/"* ]] || {
+    echo "Keep the release secret key outside the source tree" >&2; exit 1;
+  }
+  command -v minisign >/dev/null || command -v rsign >/dev/null || {
+    echo "Release signing requires minisign or rsign" >&2; exit 1;
+  }
+fi
 export DSF_UPDATE_PUBLIC_KEY
 DIST_DIR="dist_payload"
 VERSION=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' pyproject.toml)
@@ -81,6 +87,19 @@ podman run --rm \
         --release \
         --strip \
         --manylinux manylinux_2_28
+
+    echo '--> Building the manual for dsf serve...'
+    docs_env=/io/.cargo_cache/docs-venv
+    /opt/python/cp311-cp311/bin/python -m venv \$docs_env
+    \$docs_env/bin/pip install --quiet -r requirements-docs.txt
+    cargo doc --manifest-path rust/Cargo.toml --workspace --no-deps --locked
+    # No page may point at the public site: the manual is read on this machine.
+    site=/io/rust/target_container_release/site
+    rm -rf \$site
+    DSF_DOCS_SITE_URL= DSF_DOCS_RUSTDOC_URL=/docs/rustdoc/dsf_core/ \
+      \$docs_env/bin/mkdocs build --strict --site-dir \$site
+    test -f \$site/index.html
+    test -f \$site/rustdoc/dsf_core/index.html
 "
 
 echo "[Step 2] Collecting artifacts..."
@@ -91,6 +110,7 @@ if [[ "$("$DIST_DIR/dsf" --version)" != "dsf $VERSION" ]]; then
 fi
 cp "rust/target_container_release/wheels/dataspringflow-${VERSION}-cp39-abi3-manylinux_2_28_x86_64.whl" "$DIST_DIR/"
 cp README.md LICENSE "$DIST_DIR/" || true
+cp -r rust/target_container_release/site "$DIST_DIR/docs"
 
 echo "[Step 3] Packing installer script..."
 tar -czf payload.tar.gz -C "$DIST_DIR" .
@@ -132,7 +152,18 @@ if strings "./release/dsf_installer_manylinux_2_28_x86_64.sh" | grep -F "$SENSIT
   exit 1
 fi
 
+echo "--> Checking the manual..."
+if grep -rlF "$SENSITIVE_PATH" ./dist_payload/docs; then
+  echo "ERROR: Sensitive path found in the manual!"
+  exit 1
+fi
+
 echo "--> Audit passed: No sensitive paths detected."
+
+if (( UNSIGNED )); then
+  echo "Unsigned trial build: not for release."
+  exit 0
+fi
 
 echo "[Step 5] Signing release manifest..."
 bash scripts/sign_release.sh "$VERSION"

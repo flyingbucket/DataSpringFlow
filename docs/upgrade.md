@@ -1,5 +1,11 @@
 # 升级与备份
 
+## 从 v0.5.0 直接升级到 v0.5.4
+
+v0.5.0 之后的公开发布是 v0.5.4，中间三个版本的改动都包含在内，下面几节逐一说明。先停止旧客户端和服务并备份每个库，再运行 `dsf self-update --version v0.5.4`，全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update --version v0.5.4`。然后逐个更新 Python 环境，见[虚拟环境安装](start.md#venv-install)。
+
+需要处理的有两件事：首次打开可写库会迁移到 Schema v11，v0.5.0 之后打不开；旧的查询写法已删除，已保存的视图要重新创建。
+
 ## 从 v0.5.3 升级到 v0.5.4
 
 Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 `dsf serve`，Python 接口没有变化。

@@ -7,7 +7,7 @@
 
 ## 可选方式 · 从源码构建
 
-使用预编译包可直接跳至第 1 节。若要从源码构建，请在 [v0.5.0 源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.0)根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
+使用预编译包可直接跳至第 1 节。若要从源码构建，请在 [v0.5.4 源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.4)根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。
 
 ```bash
 python3 -m venv .venv
@@ -24,7 +24,7 @@ python -c 'from pydsf import FileRow; print(hasattr(FileRow, "sha256"))'
 
 ## 1. 安装 CLI 与 Python 包
 
-预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.5.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.0) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。请通过可信渠道核对[发布公钥](https://github.com/flyingbucket/DataSpringFlow/blob/v0.5.0/scripts/release.pub)。安装 minisign 后，在同一目录用普通用户执行。
+预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 [v0.5.4 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.4) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。请通过可信渠道核对[发布公钥](https://github.com/flyingbucket/DataSpringFlow/blob/v0.5.4/scripts/release.pub)。安装 minisign 后，在同一目录用普通用户执行。
 
 ```bash
 minisign -Vm SHA256SUMS -P RWQ8fPnNN37L9pKdvVSwaLOH3AsKovB5Qry3r5PCb9BtMLZryOiQtpVE && \
@@ -38,7 +38,7 @@ dsf --version
 
 ```text
 dsf_installer_manylinux_2_28_x86_64.sh: OK
-dsf 0.5.0
+dsf 0.5.4
 ```
 
 安装器已运行 `dsf init`。若管理员已经安装 CLI，普通用户先运行一次 `dsf init`。在受限环境中需先取得读者权限。
@@ -64,7 +64,7 @@ source .venv/bin/activate
 dsf venv-install --uv
 ```
 
-该模式执行 `uv add`，将 `dataspringflow` 加入项目依赖，更新 `uv.lock`，并同步当前激活的环境。无需在该环境中安装 pip。uv 会按项目配置解析其他依赖，离线缓存不足时请先准备项目依赖。共享项目时要确保其他机器也能访问登记的 wheel 路径，可以将 wheel 放在项目的 `vendor/` 下，再用 `dsf venv-install --uv --wheel vendor/dataspringflow-0.5.0-*.whl` 指定它。
+该模式执行 `uv add`，将 `dataspringflow` 加入项目依赖，更新 `uv.lock`，并同步当前激活的环境。无需在该环境中安装 pip。uv 会按项目配置解析其他依赖，离线缓存不足时请先准备项目依赖。共享项目时要确保其他机器也能访问登记的 wheel 路径，可以将 wheel 放在项目的 `vendor/` 下，再用 `dsf venv-install --uv --wheel vendor/dataspringflow-0.5.4-*.whl` 指定它。
 
 两种模式均离线查找与 `dsf --version` 匹配的 wheel。个人安装使用 `${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py`，全局安装使用 `/var/lib/dataspringflow/py`。同一目录存在多个匹配文件时请用 `--wheel PATH` 明确选择。完成时命令会用目标环境的解释器导入 `pydsf` 并核对发行包版本。
 

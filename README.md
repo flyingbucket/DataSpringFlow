@@ -13,11 +13,14 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 - **手册随服务提供**：`dsf serve` 在 `/docs/` 下提供用户手册、Python API 和 Rust API 参考，导航栏有 **Docs** 入口。内容随安装包放在数据目录的 `docs/` 下，与运行中的版本一致，页面不向外部网站发请求。`dsf serve --docs DIR` 可改用另一个 `mkdocs build` 的输出目录。
 - **大注册中心下的工作台**（v0.5.3）：概览和工作台的数据集列表每次只显示 60 个，搜索和筛选交给服务端，页面大小不再随登记数量增长。
 - **按视图分组的依赖图**（v0.5.3）：在 `/graph` 选一个已保存的[视图](docs/views.md)，每个节点是该视图的一个分组，连线是两组成员之间直接依赖的条数；双击分组进入下一层，最后一层显示数据集本身。一张图最多 300 个节点。
-- 从 v0.5.2 升级无需迁移，Schema 仍是 v11，参阅[升级与备份](docs/upgrade.md)。
+- **查询算子**（v0.5.2）：`svc.datasets()` 和 `svc.files()` 用链式[算子查询登记与文件](docs/query.md)，命令行对应 `dsf collect`。查询可以保存为[视图](docs/views.md)。
+- **按文件清单登记**（v0.5.1）：`dsf register --files` 采用清单里已有的 SHA-256，[不重读文件](docs/manifests.md#file-list)。
+
+**兼容性提醒**　从 v0.5.0 升级时，首次打开可写库会备份并迁移到 Schema v11，v0.5.0 及更早的版本无法打开升级后的库。`dsf list --where`、`dsf files`、`svc.find` 等旧查询写法已删除，v0.5.0 保存的视图需要重新创建。对应写法见[升级与备份](docs/upgrade.md)。
 
 ## v0.5.0 新功能
 
-`svc.datasets()` 和 `svc.files()` 用链式[算子查询登记与文件](docs/query.md)，命令行对应 `dsf collect`。查询可以保存为[视图](docs/views.md)。文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
+文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
 
 **兼容性提醒**　v0.5.0 首次打开可写库会备份并迁移到 Schema v10。v0.4.1 无法打开升级后的库。请同步升级共享库的 CLI 和 Python 环境，参阅[升级与备份](docs/upgrade.md)。
 
@@ -58,7 +61,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ## 从 v0.3.x 升级
 
-运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.5.0 首次打开可写库会自动备份并从 Schema v6–v9 升级至 v10，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
+运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.5.4 首次打开可写库会自动备份并从 Schema v6–v10 升级至 v11，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
 
 ## 从 v0.2.1 升级前必读
 
@@ -85,7 +88,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 预编译版本基于'quay.io/pypa/manylinux_2_28_x86_64'容器编译，支持glibc 2.28及以上的各类linux系统。
 
-从 [v0.5.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.0) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
+从 [v0.5.4 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.4) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
 
 ```bash
 sha256sum -c SHA256SUMS && chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
@@ -364,7 +367,7 @@ dsf register \
 
 v0.3.1 可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
 
-**升级提醒**　v0.5.0 首次打开可写库会自动升级至 Schema v10，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.4.1 及更早的客户端无法打开 v10 库。
+**升级提醒**　v0.5.4 首次打开可写库会自动升级至 Schema v11，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.5.0 及更早的客户端无法打开 v11 库。
 
 `--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身会计算完整基线，重跑时可复用已完成文件的摘要。
 
