@@ -172,30 +172,39 @@ fn change_stamp(meta: &fs::Metadata) -> i64 {
         .saturating_mul(1_000_000_000)
         .saturating_add(meta.ctime_nsec())
 }
+// On a busy network filesystem one attribute query can take seconds, and the server
+// answers many at once. Query the entries of a large directory concurrently.
+const SCAN_THREADS: usize = 16;
+const SCAN_PARALLEL_FROM: usize = 32;
+
+/// One lstat per ordinary entry. A link additionally needs its target stat.
+fn stat_entry(path: &Path) -> io::Result<(fs::Metadata, bool)> {
+    let meta = fs::symlink_metadata(path).map_err(|e| at(path, e))?;
+    if meta.is_symlink() {
+        Ok((fs::metadata(path).map_err(|e| at(path, e))?, true))
+    } else {
+        Ok((meta, false))
+    }
+}
+
 pub fn scan(root: &Path) -> io::Result<Vec<ScanEntry>> {
     let mut entries = Vec::new();
-    // One lstat per ordinary entry. A link additionally needs its target stat.
     // Track only ancestors so distinct aliases of the same subtree remain valid.
     enum Step {
-        Visit(PathBuf),
+        Visit(PathBuf, (fs::Metadata, bool)),
         Leave((u64, u64)),
     }
-    let mut todo = vec![Step::Visit(root.to_owned())];
+    let mut todo = vec![Step::Visit(root.to_owned(), stat_entry(root)?)];
     let mut ancestors = std::collections::HashSet::new();
+    // Built on the first large directory. Small trees never start a thread.
+    let mut pool: Option<rayon::ThreadPool> = None;
     while let Some(step) = todo.pop() {
-        let path = match step {
-            Step::Visit(path) => path,
+        let (path, (meta, link)) = match step {
+            Step::Visit(path, stat) => (path, stat),
             Step::Leave(key) => {
                 ancestors.remove(&key);
                 continue;
             }
-        };
-        let meta = fs::symlink_metadata(&path).map_err(|e| at(&path, e))?;
-        let link = meta.is_symlink();
-        let meta = if link {
-            fs::metadata(&path).map_err(|e| at(&path, e))?
-        } else {
-            meta
         };
         if meta.is_dir() {
             let key = (meta.dev(), meta.ino());
@@ -206,8 +215,33 @@ pub fn scan(root: &Path) -> io::Result<Vec<ScanEntry>> {
                 ));
             }
             todo.push(Step::Leave(key));
-            for child in fs::read_dir(&path).map_err(|e| at(&path, e))? {
-                todo.push(Step::Visit(child.map_err(|e| at(&path, e))?.path()));
+            let children = fs::read_dir(&path)
+                .map_err(|e| at(&path, e))?
+                .map(|child| child.map(|c| c.path()).map_err(|e| at(&path, e)))
+                .collect::<io::Result<Vec<_>>>()?;
+            let stats = if children.len() < SCAN_PARALLEL_FROM {
+                children
+                    .iter()
+                    .map(|p| stat_entry(p))
+                    .collect::<io::Result<Vec<_>>>()?
+            } else {
+                if pool.is_none() {
+                    pool = Some(
+                        rayon::ThreadPoolBuilder::new()
+                            .num_threads(SCAN_THREADS)
+                            .build()
+                            .map_err(io::Error::other)?,
+                    );
+                }
+                pool.as_ref().unwrap().install(|| {
+                    children
+                        .par_iter()
+                        .map(|p| stat_entry(p))
+                        .collect::<io::Result<Vec<_>>>()
+                })?
+            };
+            for (child, stat) in children.into_iter().zip(stats) {
+                todo.push(Step::Visit(child, stat));
             }
         }
         if !meta.is_file() && !meta.is_dir() {
@@ -685,6 +719,48 @@ impl FileMerkleTree {
     pub fn get_hash(&mut self) -> io::Result<HashRes> {
         Ok(self.calculate(&[], HashOptions::default())?.0)
     }
+}
+
+#[test]
+fn scan_of_a_large_tree_matches_the_filesystem() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    // Wide enough to take the concurrent path, with nesting and both kinds of link.
+    let mut expected = vec![(PathBuf::new(), EntryType::Dir, 0)];
+    for (sub, count) in [("wide", 500usize), ("wide/inner", 40), ("narrow", 3)] {
+        fs::create_dir_all(root.join(sub)).unwrap();
+        expected.push((sub.into(), EntryType::Dir, 0));
+        for i in 0..count {
+            let rel = PathBuf::from(sub).join(format!("f{i:04}"));
+            fs::write(root.join(&rel), vec![b'x'; i % 7]).unwrap();
+            expected.push((rel, EntryType::File, (i % 7) as u64));
+        }
+    }
+    symlink("f0003", root.join("wide/link-to-file")).unwrap();
+    expected.push(("wide/link-to-file".into(), EntryType::Symlink, 3));
+    symlink(root.join("narrow"), root.join("wide/link-to-dir")).unwrap();
+    expected.push(("wide/link-to-dir".into(), EntryType::Symlink, 0));
+    for i in 0..3 {
+        let rel = PathBuf::from("wide/link-to-dir").join(format!("f{i:04}"));
+        expected.push((rel, EntryType::File, i as u64));
+    }
+    expected.sort_by(|a, b| a.0.cmp(&b.0));
+    let found: Vec<_> = scan(root)
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.rel_path, e.entry_type, e.size))
+        .collect();
+    assert_eq!(found, expected);
+
+    // Errors from concurrent queries still name the entry.
+    symlink("missing", root.join("wide/dangling")).unwrap();
+    let message = scan(root).unwrap_err().to_string();
+    assert!(message.contains("wide/dangling"), "{message}");
+    fs::remove_file(root.join("wide/dangling")).unwrap();
+    symlink(root, root.join("wide/loop")).unwrap();
+    let message = scan(root).unwrap_err().to_string();
+    assert!(message.contains("Filesystem loop"), "{message}");
 }
 
 #[test]
