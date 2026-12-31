@@ -4,13 +4,13 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">开发版　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">v0.5.0　/　PYTHON 3.9+　/　LINUX</p>
 
 # DataSpringFlow 用户手册
 
-开发版新增[条件与文件查询](filters.md)和[附加字段规范](profiles.md)。这些功能需要从开发分支构建 CLI 和 Python 包。
+v0.5.0 新增[条件与文件查询](filters.md)和[附加字段规范](profiles.md)，支持批量导入视图与规范，还可根据元数据自动生成说明。
 
-已发布的 v0.4.1 支持从[视图卡片](views.md#web-views)直接查找数据集，用 [`dsf venv-install`](start.md#venv-install) 安装 Python 包。从 v0.4.0 [更新](self-update.md)无需迁移数据库。
+你可以从[视图卡片](views.md#web-views)直接查找数据集，用 [`dsf venv-install`](start.md#venv-install) 安装 Python 包。
 
 <p class="lead">训练前，怎么知道输入文件还是上一次用的那批？DataSpringFlow 为本地目录或文件建立可校验的登记，记录生成脚本、文件清单和上游依赖。数据保留在原来的位置。</p>
 
@@ -19,7 +19,7 @@ hide:
 [元数据 Schema](schema.md){ .md-button }
 
 !!! warning "旧版用户请先备份"
-    开发版首次打开可写库会自动备份并迁移到 Schema v10，v0.4.1 无法打开升级后的库。请同步更新访问共享库的 CLI 和 Python 环境。请先读[升级指南](upgrade.md)。
+    v0.5.0 首次打开可写库会自动备份并迁移到 Schema v10，v0.4.1 无法打开升级后的库。请同步更新访问共享库的 CLI 和 Python 环境。请先读[升级指南](upgrade.md)。
 
 ## 从一次校验读懂结果
 
@@ -44,4 +44,4 @@ hide:
 | 什么人能读全局登记，管理员能看到我的私有库吗？ | [权限矩阵与 ACL 配置](permissions.md) |
 | 如何在脚本、终端和浏览器中使用？ | [Python API 索引](api.md) · [CLI 与工作台](cli.md) |
 
-[下载 v0.4.1](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.1) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.4.1) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)
+[下载 v0.5.0](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.0) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.0) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)

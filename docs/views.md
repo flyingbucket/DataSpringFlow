@@ -1,7 +1,7 @@
 # 按元数据分组
 
 !!! note "从 v0.4.0 开始支持"
-    请先[安装 v0.4.1 的 CLI 和 Python 包](start.md)，打开可写库前先看[数据库升级说明](upgrade.md)。
+    请先[安装 v0.5.0 的 CLI 和 Python 包](start.md)，打开可写库前先看[数据库升级说明](upgrade.md)。
 
 视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。
 
@@ -34,7 +34,7 @@ dsf view show by-month --at 'XNAS.ITCH/mbo/2026-04' --members --json
 | `year(X)`、`month(X)`、`day(X)` | 解析 ISO 8601 时间、日期或 Unix 秒，取 UTC 日历值 |
 | `months(X, Y)` | 展开从 X 开始到 Y 之前的月份，缺少 Y 时只取起始月 |
 
-开发版支持[不分组的查询](filters.md)、数值与时间比较、`in` 和 `overlaps`。可用 `dsf view create --from DIR` [批量导入](profiles.md)。
+v0.5.0 支持[不分组的查询](filters.md)、数值与时间比较、`in` 和 `overlaps`。可用 `dsf view create --from DIR` [批量导入](profiles.md)。
 
 多次使用 `--where` 表示全部满足。支持字符串比较 `=`、`!=`、前缀 `^=`、`exists` 和 `missing`。包含空格的值用双引号。数组按元素展开，相等和前缀只需一个元素匹配，不等要求有值且所有元素均不同。普通比较遇到缺值不会命中。
 

@@ -4,7 +4,7 @@
 
 ## 启动示例
 
-基础示例可用 [v0.4.1 的 Python 包](../start.md)。运行 `find`、`find_files` 或 `merge=True` 示例需安装开发分支构建的 wheel。准备好环境后下载 [registry_demo.py](registry_demo.py)。在下载目录启动交互式解释器。
+先[安装 v0.5.0 的 Python 包](../start.md)，再下载 [registry_demo.py](registry_demo.py)。在下载目录启动交互式解释器。
 
 ```bash
 python -i registry_demo.py

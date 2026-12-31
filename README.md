@@ -8,11 +8,11 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 ---
 
-## 开发分支的新增功能
+## v0.5.0 新功能
 
 `dsf list --where` 和 `dsf files` 支持[按条件查登记与文件](docs/filters.md)，Python 对应 `svc.find` 和 `svc.find_files`。文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
 
-**兼容性提醒**　这些能力尚未发布。开发分支首次打开可写库会备份并迁移到 Schema v10。v0.4.1 无法打开升级后的库。请在独立库中试用，并参阅[升级与备份](docs/upgrade.md)。
+**兼容性提醒**　v0.5.0 首次打开可写库会备份并迁移到 Schema v10。v0.4.1 无法打开升级后的库。请同步升级共享库的 CLI 和 Python 环境，参阅[升级与备份](docs/upgrade.md)。
 
 ## v0.4.1 新功能
 
@@ -51,7 +51,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ## 从 v0.3.x 升级
 
-运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.4.1 首次打开可写库会自动备份并从 Schema v6–v8 升级至 v9，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
+运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.5.0 首次打开可写库会自动备份并从 Schema v6–v9 升级至 v10，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
 
 ## 从 v0.2.1 升级前必读
 
@@ -78,7 +78,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 预编译版本基于'quay.io/pypa/manylinux_2_28_x86_64'容器编译，支持glibc 2.28及以上的各类linux系统。
 
-从 [v0.4.1 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.4.1) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
+从 [v0.5.0 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.0) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
 
 ```bash
 sha256sum -c SHA256SUMS && chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
@@ -357,7 +357,7 @@ dsf register \
 
 v0.3.1 可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
 
-**升级提醒**　v0.4.1 首次打开可写库会自动升级至 Schema v9，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.3.1 及更早的客户端无法打开 v9 库。
+**升级提醒**　v0.5.0 首次打开可写库会自动升级至 Schema v10，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.4.1 及更早的客户端无法打开 v10 库。
 
 `--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身会计算完整基线，重跑时可复用已完成文件的摘要。
 
@@ -428,7 +428,7 @@ dsf export mnist@v1 --format jsonl -o files-export.jsonl
 dsf compare mnist@v1 mnist_reorganized@v1 --json
 ```
 
-`set-extra` 合并数据集键值，`set-file-extra` 默认按相对路径替换各行的扩展对象，开发版可加 `--merge` 合并顶层键。任一路径不存在则整批回滚。两者都不重新计算哈希。使用 `--global` 指向全局登记。
+`set-extra` 合并数据集键值，`set-file-extra` 默认按相对路径替换各行的扩展对象，v0.5.0 起可加 `--merge` 合并顶层键。任一路径不存在则整批回滚。两者都不重新计算哈希。使用 `--global` 指向全局登记。
 
 `export` 导出普通文件和指向文件的符号链接。空目录参与根哈希但不会导出，仅凭清单无法重建根哈希。CSV 以 `# ` 加 JSON 元信息开头，JSONL 首行是 `_meta` 对象。元信息含 ID、根哈希、规则版本和导出时间。之后的文件记录包含路径、类型、字节数、UTC 修改时间、内容哈希及 `extra.*` 列。未指定 `-o` 时写入标准输出。
 
