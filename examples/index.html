@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../views/" class="md-nav__link">
         
   
@@ -548,6 +576,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -1491,7 +1547,7 @@
 <h1 id="_1">复现实验环境<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>本节的所有示例使用同一份微型数据。你可以改名、删文件、模拟上游损坏，退出后由 Python 清理临时目录。脚本只连接自己创建的 SQLite 库，不加载本机的私有库和全局库。</p>
 <h2 id="_2">启动示例<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>先<a href="../start/">安装 v0.4.1 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
+<p>先<a href="../start/">安装 v0.5.0 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
 <div class="language-bash highlight"><pre><span></span><code>python<span class="w"> </span>-i<span class="w"> </span>registry_demo.py
 </code></pre></div>
 <p><strong>启动输出</strong></p>
@@ -1518,7 +1574,7 @@
 </ul>
 <details class="example">
 <summary>查看初始化脚本的完整源码</summary>
-<div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Run with python -i registry_demo.py. Requires DataSpringFlow 0.4.1.&quot;&quot;&quot;</span>
+<div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Run with python -i registry_demo.py. Requires DataSpringFlow 0.5.0.&quot;&quot;&quot;</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">grp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>

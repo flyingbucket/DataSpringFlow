@@ -6,17 +6,17 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
         <link rel="canonical" href="https://flyingbucket.github.io/DataSpringFlow/views/">
       
       
-        <link rel="prev" href="../registry/">
+        <link rel="prev" href="../filters/">
       
       
-        <link rel="next" href="../self-update/">
+        <link rel="next" href="../profiles/">
       
       
         
@@ -542,6 +542,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -669,6 +697,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1547,7 +1603,7 @@
 <h1 id="_1">按元数据分组<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">从 v0.4.0 开始支持</p>
-<p>请先<a href="../start/">安装 v0.4.1 的 CLI 和 Python 包</a>，打开可写库前先看<a href="../upgrade/">数据库升级说明</a>。</p>
+<p>请先<a href="../start/">安装 v0.5.0 的 CLI 和 Python 包</a>，打开可写库前先看<a href="../upgrade/">数据库升级说明</a>。</p>
 </div>
 <p>视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。</p>
 <h2 id="_2">先试算，再保存<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
@@ -1597,6 +1653,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>show<span class="w"> </sp
 </tr>
 </tbody>
 </table>
+<p>v0.5.0 支持<a href="../filters/">不分组的查询</a>、数值与时间比较、<code>in</code> 和 <code>overlaps</code>。可用 <code>dsf view create --from DIR</code> <a href="../profiles/">批量导入</a>。</p>
 <p>多次使用 <code>--where</code> 表示全部满足。支持字符串比较 <code>=</code>、<code>!=</code>、前缀 <code>^=</code>、<code>exists</code> 和 <code>missing</code>。包含空格的值用双引号。数组按元素展开，相等和前缀只需一个元素匹配，不等要求有值且所有元素均不同。普通比较遇到缺值不会命中。</p>
 <p>同一成员可同时出现在多个组，父组按成员去重。每个视图最多 32 层，单次计算最多累计 200 万个成员与分组的对应关系。很大的多值视图可用 <code>--at</code> 和 <code>--depth</code> 分段查看。</p>
 <h2 id="python">Python 示例<a class="headerlink" href="#python" title="Permanent link">&para;</a></h2>
@@ -1665,7 +1722,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </
       <nav class="md-footer__inner md-grid" aria-label="页脚" >
         
           
-          <a href="../registry/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 登记、版本与依赖">
+          <a href="../filters/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 筛选登记和文件">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1675,20 +1732,20 @@ dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </
                 上一页
               </span>
               <div class="md-ellipsis">
-                登记、版本与依赖
+                筛选登记和文件
               </div>
             </div>
           </a>
         
         
           
-          <a href="../self-update/" class="md-footer__link md-footer__link--next" aria-label="下一页: 程序自更新">
+          <a href="../profiles/" class="md-footer__link md-footer__link--next" aria-label="下一页: 附加字段规范与说明模板">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 下一页
               </span>
               <div class="md-ellipsis">
-                程序自更新
+                附加字段规范与说明模板
               </div>
             </div>
             <div class="md-footer__button md-icon">

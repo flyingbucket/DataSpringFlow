@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../views/" class="md-nav__link">
         
   
@@ -548,6 +576,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -1083,6 +1139,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pydsf.FileHit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FileHit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pydsf.FileRow" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1606,6 +1673,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pydsf.FileHit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FileHit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pydsf.FileRow" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1986,6 +2064,97 @@
     </div>
 
 </div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="pydsf.FileHit" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">FileHit</span>
+
+
+<a href="#pydsf.FileHit" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+
+
+
+        <p>一次文件查询命中的普通文件。路径和摘要来自登记快照。</p>
+
+
+<p><span class="doc-section-title">属性：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileHit.dataset_id">dataset_id</span></code></b>
+              (<code><span title="str">str</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>所属登记的 ID。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileHit.path, rel_path">path, rel_path</span></code></b>
+              (<code><span title="pathlib.Path">Path</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>绝对路径和登记内的相对路径。单文件的相对路径为 <code>.</code>。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileHit.size">size</span></code></b>
+              (<code><span title="int">int</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>文件字节数。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileHit.content_hash, sha256">content_hash, sha256</span></code></b>
+              (<code>(<span title="str">str</span>, <span title="optional">optional</span>)</code>)
+          –
+          <div class="doc-md-description">
+            <p>BLAKE3 十六进制摘要始终存在。未计算 SHA-256 时 sha256 为 None。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileHit.extra">extra</span></code></b>
+              (<code><span title="dict">dict</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>文件附加字段。</p>
+          </div>
+        </li>
+    </ul>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
 
 
 

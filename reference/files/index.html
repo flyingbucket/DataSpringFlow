@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../views/" class="md-nav__link">
         
   
@@ -548,6 +576,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -969,6 +1025,17 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.find_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find_files
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#pydsf.DSFService.list_files" class="md-nav__link">
@@ -1450,6 +1517,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#pydsf.DSFService.find_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find_files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pydsf.DSFService.list_files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1511,9 +1589,98 @@
 
 
 <h1 id="_1">文件与扩展字段<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>数据集级字段按键合并，文件级字段整行替换。<code>compare</code> 使用已保存的清单。 参见<a href="../../manifests/">文件清单与内容比对</a>。</p>
+<p>数据集级字段按键合并，文件级字段默认整行替换，也可传 <code>merge=True</code> 合并。<code>compare</code> 使用已保存的清单。 参见<a href="../../manifests/">文件清单与内容比对</a>。</p>
 <p>以下每个方法都从<a href="../../examples/">全新的示例环境</a>开始，<code>svc</code> 是 <code>DSFService</code> 实例。</p>
 
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.find_files" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">find_files</span>
+
+
+<a href="#pydsf.DSFService.find_files" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">find_files</span><span class="p">(</span>
+    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">file_where</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="p">[],</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="FileHit (pydsf.pydsf.FileHit)" href="../types/#pydsf.FileHit">FileHit</a></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>先筛选登记，再读取匹配登记的普通文件清单。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>where</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>数据集条件，显式传空列表会扫描所选库的全部清单。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>file_where</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>, 默认：
+                  <code>[]</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>文件条件，可直接引用文件附加键，mtime 使用 Unix 秒。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>scope</code></b>
+              (<code>(<span title="all">all</span>, <span title="private">private</span>, &#39;global&#39;)</code>, 默认：
+                  <code>&#34;all&#34;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>默认查询两库。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">返回：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="FileHit (pydsf.pydsf.FileHit)" href="../types/#pydsf.FileHit">FileHit</a>]</code>
+          –
+          <div class="doc-md-description">
+            <p>仅包含普通文件。使用登记时的路径，不检查文件是否仍在线。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">引发：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="ValueError">ValueError</span></code>
+            –
+          <div class="doc-md-description">
+            <p>条件语法、比较类型或范围无效。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">hits</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">find_files</span><span class="p">([</span><span class="s2">&quot;name = raw&quot;</span><span class="p">],</span> <span class="p">[</span><span class="s2">&quot;size &gt; 0&quot;</span><span class="p">,</span> <span class="s2">&quot;rel_path ^= day&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">h</span><span class="o">.</span><span class="n">dataset_id</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">size</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">]</span>
+<span class="go">[(&#39;raw@v1&#39;, &#39;day.csv&#39;, 11)]</span>
+</code></pre></div>
+    <p>只读取 raw 的清单，目录行和其他登记的文件均不返回。</p>
+
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
@@ -1724,12 +1891,14 @@
     <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
     <span class="n">changes</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]],</span>
     <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">merge</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
 
-        <p>在一次事务中为指定条目替换扩展对象。</p>
+        <p>在一次事务中为指定条目替换或合并扩展对象。</p>
 
 
 <p><span class="doc-section-title">参数：</span></p>
@@ -1758,6 +1927,16 @@
           –
           <div class="doc-md-description">
             <p>写入目标，默认私有库。写全局登记需显式传入 <code>BackendAddr.local_global()</code>。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>merge</code></b>
+              (<code><span title="bool">bool</span></code>, 默认：
+                  <code>False</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>为 True 时仅覆盖给出的顶层键，嵌套对象整体替换。默认替换整个对象。</p>
           </div>
         </li>
     </ul>
@@ -1810,7 +1989,7 @@
 
 <details class="note" open>
   <summary>Notes</summary>
-  <p>这里对每行执行整体替换。要保留旧键，请先读取并在调用方合并。</p>
+  <p>未列出的文件保持原样。写入不会重新计算哈希。</p>
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>

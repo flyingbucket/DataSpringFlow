@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,6 +545,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../views/" class="md-nav__link">
         
   
@@ -553,6 +581,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -687,6 +743,17 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v04x-v050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.4.x 升级到 v0.5.0
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v040-v041" class="md-nav__link">
@@ -1500,6 +1567,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v04x-v050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.4.x 升级到 v0.5.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v040-v041" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1611,6 +1689,11 @@
 
 
 <h1 id="_1">升级与备份<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h2 id="v04x-v050">从 v0.4.x 升级到 v0.5.0<a class="headerlink" href="#v04x-v050" title="Permanent link">&para;</a></h2>
+<p><strong>v0.5.0 将 Schema 从 v9 升级到 v10。</strong> 先停止旧客户端和服务，对每个库单独备份。共享库应协调所有读写者，CLI、Web 服务和 Python 包需使用同一份新代码。使用官方个人安装包时运行 <code>dsf self-update --version v0.5.0</code>，全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update --version v0.5.0</code>。自更新会跳过初始化。请在打开注册中心前，逐个激活 Python 环境并运行 <code>dsf venv-install</code> 或 <code>dsf venv-install --uv</code>。</p>
+<p>首次打开可写库会自动生成同目录的 <code>dsf.db.bak-v9</code> 并迁移。也可以主动执行 <code>dsf migrate</code>，管理员对全局库执行 <code>dsf migrate --global</code>。重复执行输出 <code>Schema v10 -&gt; v10</code>，不重建备份。只读用户需等待管理员完成升级。新增的两张<a href="../schema/">规范表</a>初始为空，原有登记、文件摘要、依赖和视图不变，无需重算哈希。</p>
+<p>若旧登记曾把 <code>meta_schema</code> 用作自定义键，升级后先运行 <code>dsf profile check --json</code>。补装引用的规范或修正声明后再更新这些登记。迁移本身不改写此键。</p>
+<p>v0.4.1 无法打开 v10。回退前停止所有访问，用 SQLite 备份接口另存当前库，确认 v9 备份通过 <code>PRAGMA integrity_check</code>，再将备份恢复到独立路径，配套切换旧 CLI、Python 包与配置。单独恢复程序无法降级数据库。v9 备份不含升级后的写入，说明文件需另外备份。</p>
 <h2 id="v040-v041">从 v0.4.0 升级到 v0.4.1<a class="headerlink" href="#v040-v041" title="Permanent link">&para;</a></h2>
 <p>两个版本均使用 Schema v9。已迁移的库无需运行 <code>dsf migrate</code>。原来的视图定义可以直接用新版卡片浏览。</p>
 <p>使用官方个人安装器的用户可运行 <code>dsf self-update --version v0.4.1</code>。全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update --version v0.4.1</code>。更新前请结束正在运行的任务和工作台，更新后重新启动 <code>dsf serve</code>。</p>

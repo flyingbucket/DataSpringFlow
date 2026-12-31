@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -538,6 +538,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../views/" class="md-nav__link">
         
   
@@ -546,6 +574,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -1626,6 +1682,14 @@
 <td>只列私有库中以 raw 开头的登记，<code>--global</code> 改查全局库</td>
 </tr>
 <tr>
+<td><code>dsf list --where EXPR</code> · <code>dsf files --where EXPR --file-where EXPR</code></td>
+<td><a href="../filters/">筛选登记和文件</a></td>
+</tr>
+<tr>
+<td><code>dsf profile add/list/show/delete/check/require</code> · <code>dsf describe --regenerate ID</code></td>
+<td><a href="../profiles/">校验附加字段与生成说明</a></td>
+</tr>
+<tr>
 <td><code>dsf register --from datasets.jsonl --jobs 4</code></td>
 <td><a href="#batch">批量登记</a>，逐行返回处理结果</td>
 </tr>
@@ -1650,7 +1714,7 @@
 <td>以当前内容替换基线，默认 Full</td>
 </tr>
 <tr>
-<td><code>dsf set-extra ID k=v</code> · <code>dsf set-file-extra ID --from FILE</code></td>
+<td><code>dsf set-extra ID k=v</code> · <code>dsf set-file-extra ID --from FILE [--merge]</code></td>
 <td><a href="../manifests/">写入扩展字段</a></td>
 </tr>
 <tr>

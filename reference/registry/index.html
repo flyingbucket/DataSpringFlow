@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.4.1 使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,6 +540,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    筛选登记和文件
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../views/" class="md-nav__link">
         
   
@@ -548,6 +576,34 @@
     
   
     聚合视图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    附加字段规范与说明模板
   
 
     
@@ -941,6 +997,17 @@
     <span class="md-ellipsis">
       
         query_meta
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.find" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find
       
     </span>
   </a>
@@ -1549,6 +1616,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pydsf.DSFService.find" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pydsf.DSFService.list_all_metadata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2127,6 +2205,95 @@
 <span class="go">(&#39;raw@v1&#39;, 1, 11, 7)</span>
 </code></pre></div>
     <p>11 是登记时普通文件的字节总数。读取此字段不会扫描目录。</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.find" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">find</span>
+
+
+<a href="#pydsf.DSFService.find" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">find</span><span class="p">(</span>
+    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
+    <span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="ScopedMetaData (pydsf.pydsf.ScopedMetaData)" href="../types/#pydsf.ScopedMetaData">ScopedMetaData</a></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>按多个条件筛选登记，无需分组。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>where</code></b>
+              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>同时满足的条件，空列表选中全部登记。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>scope</code></b>
+              (<code>(<span title="all">all</span>, <span title="private">private</span>, &#39;global&#39;)</code>, 默认：
+                  <code>&#34;all&#34;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>默认保留两库中的每条登记，包括同名 ID。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>prefix</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>ID 前缀。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">返回：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="ScopedMetaData (pydsf.pydsf.ScopedMetaData)" href="../types/#pydsf.ScopedMetaData">ScopedMetaData</a>]</code>
+          –
+          <div class="doc-md-description">
+            <p>按 ID 排序的登记及来源。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">引发：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="ValueError">ValueError</span></code>
+            –
+          <div class="doc-md-description">
+            <p>条件语法、比较类型或范围无效。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">find</span><span class="p">([</span><span class="s2">&quot;extra.batch &gt;= 5&quot;</span><span class="p">,</span> <span class="s2">&quot;extra.source in (lab, field)&quot;</span><span class="p">],</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">&quot;ra&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+<span class="go">[&#39;raw@v1&#39;]</span>
+</code></pre></div>
+    <p>raw 的批次号为 7，来源为 lab，同时满足两个条件。</p>
 
 
     </div>
