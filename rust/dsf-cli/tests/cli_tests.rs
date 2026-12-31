@@ -109,7 +109,7 @@ fn archive_commands_round_trip_and_compare_offline() {
         .arg("migrate")
         .assert()
         .success()
-        .stdout(predicate::str::contains("v0 -> v10"));
+        .stdout(predicate::str::contains("v0 -> v11"));
     let register = |name: &str, sha256: bool| {
         let mut cmd = cli();
         cmd.arg("register");
@@ -203,4 +203,89 @@ fn archive_commands_round_trip_and_compare_offline() {
             .success()
             .stdout(predicate::str::contains("sha256").not());
     }
+}
+
+#[test]
+fn register_from_a_file_list_adopts_listed_digests() {
+    use std::fs;
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir(&data).unwrap();
+    fs::write(data.join("a"), "abc").unwrap();
+    fs::write(data.join("index"), "{}").unwrap();
+    let config = root.path().join("dataspringflow");
+    fs::create_dir(&config).unwrap();
+    fs::write(
+        config.join("config.yaml"),
+        format!(
+            "backend: {{private_sqlite_cfg: {{db_path: {}}}, global_repos: []}}",
+            root.path().join("dsf.db").display()
+        ),
+    )
+    .unwrap();
+    let cli = || {
+        let mut cmd = dsf();
+        cmd.env("XDG_CONFIG_HOME", root.path());
+        cmd
+    };
+    let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    let list = root.path().join("files.jsonl");
+    let register = |name: &str, extra: &[&str]| {
+        let mut cmd = cli();
+        cmd.args(["register", "--name", name, "--tag", "v1", "--path"])
+            .arg(&data)
+            .arg("--script-path")
+            .arg(root.path())
+            .arg("--files")
+            .arg(&list)
+            .args(extra);
+        cmd.assert()
+    };
+    // Only the file without a digest is read: 2 of 5 bytes.
+    fs::write(
+        &list,
+        format!(
+            "{{\"path\":\"a\",\"size\":3,\"sha256\":\"{abc}\",\"source\":\"vendor list\"}}\n{{\"path\":\"index\",\"size\":2}}\n"
+        ),
+    )
+    .unwrap();
+    register("listed", &[])
+        .success()
+        .stderr(predicate::str::contains("(2 read)"));
+    register("measured", &["--measure"])
+        .success()
+        .stderr(predicate::str::contains("(5 read)"));
+    let export = cli()
+        .args(["export", "listed@v1", "--format", "jsonl"])
+        .output()
+        .unwrap();
+    let lines: Vec<serde_json::Value> = String::from_utf8(export.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines[0]["_meta"]["merkle_version"], 3);
+    assert_eq!(lines[1]["path"], "a");
+    assert_eq!(lines[1]["sha256"], abc);
+    assert_eq!(lines[1]["digest_origin"], "provided");
+    assert_eq!(lines[1]["digest_source"], "vendor list");
+    assert_eq!(lines[2]["digest_origin"], "measured");
+    // The directory holds a file the list does not name.
+    fs::write(
+        &list,
+        format!("{{\"path\":\"a\",\"size\":3,\"sha256\":\"{abc}\"}}\n"),
+    )
+    .unwrap();
+    register("short", &[])
+        .failure()
+        .stderr(predicate::str::contains("not in the file list: index"));
+    // --measure and --files only make sense together, and not with --from.
+    cli()
+        .args(["register", "--name", "x", "--tag", "v1", "--path"])
+        .arg(&data)
+        .arg("--script-path")
+        .arg(root.path())
+        .arg("--measure")
+        .assert()
+        .failure();
 }

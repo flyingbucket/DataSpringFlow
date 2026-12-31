@@ -1,5 +1,11 @@
 # 升级与备份
 
+## v0.5.0 之后的开发版：Schema v11
+
+`files` 表增加 `digest_origin` 和 `digest_source` 两列，用于[按文件清单登记](manifests.md#file-list)。首次打开可写库会自动生成 `dsf.db.bak-v10` 并迁移，也可以主动执行 `dsf migrate`。已有登记、文件摘要、依赖、视图和规范不变，无需重算哈希，已有文件行的两列为空。
+
+v0.5.0 无法打开 v11。共享库请协调所有读写者，CLI、Web 服务和 Python 包使用同一份新代码。回退方法与下一节相同，恢复的是 v10 备份。
+
 ## 从 v0.4.x 升级到 v0.5.0
 
 **v0.5.0 将 Schema 从 v9 升级到 v10。** 先停止旧客户端和服务，对每个库单独备份。共享库应协调所有读写者，CLI、Web 服务和 Python 包需使用同一份新代码。使用官方个人安装包时运行 `dsf self-update --version v0.5.0`，全局安装由管理员运行 `sudo /usr/local/bin/dsf self-update --version v0.5.0`。自更新会跳过初始化。请在打开注册中心前，逐个激活 Python 环境并运行 `dsf venv-install` 或 `dsf venv-install --uv`。

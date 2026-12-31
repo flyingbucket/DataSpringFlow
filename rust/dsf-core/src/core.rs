@@ -88,6 +88,7 @@ impl MetaData {
         } else {
             None
         };
+        let listed = opts.files.map(|files| files.load()).transpose()?;
         let mut meta = Self {
             name: opts.name,
             tag: opts.tag,
@@ -102,12 +103,12 @@ impl MetaData {
             extra: opts.extra,
             ..Default::default()
         };
-        let rows = meta.refresh(&[], hash_opts, db)?;
+        let rows = meta.refresh(&[], hash_opts, db, listed.as_deref(), opts.measure)?;
         meta.created_at = meta.updated_at;
         Ok((meta, rows))
     }
     pub fn require_current(&self) -> BackendResult<()> {
-        if self.merkle_version != merkle::VERSION {
+        if !merkle::supported(self.merkle_version) {
             return Err(DsfError::NeedsRehash { id: self.id() });
         }
         Ok(())
@@ -117,6 +118,8 @@ impl MetaData {
         old: &[FileRow],
         opts: HashOptions<'_>,
         db: Option<&std::path::Path>,
+        listed: Option<&[merkle::ListedFile]>,
+        measure: bool,
     ) -> BackendResult<Vec<FileRow>> {
         if !matches!(
             self.busy_status,
@@ -130,14 +133,28 @@ impl MetaData {
         let checkpoint = db
             .map(|path| merkle::Checkpoint::open(path, self.id(), &self.path))
             .transpose()?;
-        let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate_with(
+        // A registration made from a file list keeps the SHA-256 leaf rule on
+        // every later update. Everything else uses the default rule.
+        let version = if listed.is_some() || self.merkle_version == merkle::SHA256_LEAVES {
+            self.sha256_enabled = true;
+            merkle::SHA256_LEAVES
+        } else {
+            merkle::VERSION
+        };
+        let plan = merkle::Plan {
+            version,
+            listed,
+            measure,
+        };
+        let (hash, rows) = FileMerkleTree::new(self.path.clone())?.calculate_plan(
             old,
             opts,
             self.sha256_enabled,
             checkpoint.as_ref(),
+            plan,
         )?;
         self.hash = hashres_to_hex(hash);
-        self.merkle_version = merkle::VERSION;
+        self.merkle_version = version;
         self.file_count = Some(rows.iter().filter(|r| r.is_payload()).count() as u64);
         self.total_bytes = Some(rows.iter().filter(|r| r.is_payload()).map(|r| r.size).sum());
         self.updated_at = Some(now());
@@ -145,7 +162,7 @@ impl MetaData {
         Ok(rows)
     }
     pub fn recorded(&self) -> DataSetStatus {
-        if self.merkle_version != merkle::VERSION {
+        if !merkle::supported(self.merkle_version) {
             return DataSetStatus::Unverified;
         }
         match self.last_verify_status.as_deref() {
@@ -382,7 +399,8 @@ impl DSFDataSet {
             } else {
                 Vec::new()
             };
-            let (hash, rows) = FileMerkleTree::new(m.path.clone())?.calculate(&old, opts)?;
+            let (hash, rows) =
+                FileMerkleTree::new(m.path.clone())?.calculate_as(m.merkle_version, &old, opts)?;
             result.status = if hashres_to_hex(hash) != m.hash {
                 if show_diff {
                     result.diff = Some(DiffReport::between(&old, &rows));
@@ -405,6 +423,14 @@ impl DSFDataSet {
                         m.last_verified_at = Some(at);
                         m.last_verify_status = Some(result.status.to_string());
                         m.last_verify_mode = Some(opts.mode.as_str().into());
+                        // Every file was just read and matched: digests the caller
+                        // supplied are now measured. The root hash is unchanged.
+                        if opts.mode == VerifyMode::Full
+                            && m.merkle_version == merkle::SHA256_LEAVES
+                            && hashres_to_hex(hash) == m.hash
+                        {
+                            be.mark_measured(m)?;
+                        }
                     }
                 }
             }
@@ -418,11 +444,17 @@ impl DSFDataSet {
         mut opts: HashOptions<'_>,
     ) -> BackendResult<()> {
         let m = &mut self.metadata;
-        if m.merkle_version != merkle::VERSION {
+        if !merkle::supported(m.merkle_version) {
             opts.mode = VerifyMode::Full;
         }
         let before = m.clone();
-        let rows = m.refresh(&be.list_files(&m.id())?, opts, Some(be.db_path()?))?;
+        let rows = m.refresh(
+            &be.list_files(&m.id())?,
+            opts,
+            Some(be.db_path()?),
+            None,
+            false,
+        )?;
         m.last_verified_at = m.updated_at;
         m.last_verify_status = Some("healthy".into());
         m.last_verify_mode = Some(opts.mode.as_str().into());
@@ -527,7 +559,9 @@ mod tests {
         };
 
         // 尝试在一个正在被“修改中”的数据集上刷新 Hash，系统应当直接拒绝！
-        let result = ds_mod.metadata.refresh(&[], Default::default(), None);
+        let result = ds_mod
+            .metadata
+            .refresh(&[], Default::default(), None, None, false);
 
         assert!(
             result.is_err(),

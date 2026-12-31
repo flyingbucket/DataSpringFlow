@@ -195,6 +195,8 @@ pub fn export(
         .filter(|r| r.is_payload())
         .collect::<Vec<_>>();
     let keys: BTreeSet<_> = files.iter().flat_map(|r| r.extra.keys()).collect();
+    // Present only for registrations made from a file list.
+    let origins = meta.merkle_version == dsf_core::merkle::SHA256_LEAVES;
     match format {
         Format::Csv => {
             writeln!(out, "# {header}")?;
@@ -204,6 +206,12 @@ pub fn export(
                     .map(str::to_owned)
                     .into_iter()
                     .chain(meta.sha256_enabled.then(|| "sha256".to_owned()))
+                    .chain(
+                        origins
+                            .then(|| ["digest_origin", "digest_source"].map(str::to_owned))
+                            .into_iter()
+                            .flatten(),
+                    )
                     .chain(keys.iter().map(|k| format!("extra.{k}"))),
             )?;
         }
@@ -225,6 +233,19 @@ pub fn export(
                 [path, kind.into(), row.size.to_string(), time, hash]
                     .into_iter()
                     .chain(meta.sha256_enabled.then(|| sha256.unwrap_or_default()))
+                    .chain(
+                        origins
+                            .then(|| {
+                                [
+                                    row.origin
+                                        .map(|o| o.as_str().to_owned())
+                                        .unwrap_or_default(),
+                                    row.source.clone().unwrap_or_default(),
+                                ]
+                            })
+                            .into_iter()
+                            .flatten(),
+                    )
                     .chain(keys.iter().map(|k| match row.extra.get(*k) {
                         None => String::new(),
                         Some(Value::String(s)) => s.clone(),
@@ -235,6 +256,10 @@ pub fn export(
                 let mut item = json!({"path":path,"type":kind,"size":row.size,"mtime":time,"content_hash":hash});
                 if meta.sha256_enabled {
                     item["sha256"] = json!(sha256);
+                }
+                if origins {
+                    item["digest_origin"] = json!(row.origin.map(|o| o.as_str()));
+                    item["digest_source"] = json!(row.source);
                 }
                 for (key, value) in &row.extra {
                     item[format!("extra.{key}")] = value.clone();

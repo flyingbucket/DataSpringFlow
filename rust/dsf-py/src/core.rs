@@ -369,6 +369,14 @@ impl PyFileRow {
         self.0.sha256.map(dsf_core::utils::hashres_to_hex)
     }
     #[getter]
+    fn digest_origin(&self) -> Option<&'static str> {
+        self.0.origin.map(|o| o.as_str())
+    }
+    #[getter]
+    fn digest_source(&self) -> Option<&str> {
+        self.0.source.as_deref()
+    }
+    #[getter]
     fn extra(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         json_object(py, &self.0.extra)
     }

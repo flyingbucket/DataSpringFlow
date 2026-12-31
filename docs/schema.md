@@ -1,10 +1,14 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v10 · Merkle v2 · v0.5.0**
+**SQLite Schema v11 · Merkle v2 与 v3 · v0.5.0 之后的开发版**
 
 已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 10 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 11 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+
+## v11：文件摘要的来源
+
+v11 只给 `files` 表增加 `digest_origin` 和 `digest_source` 两列，已有行保持 `NULL`，不改动其他表。它们只用于[按文件清单登记](manifests.md#file-list)的数据集。
 
 ## profiles 与 profile_rules
 
@@ -47,7 +51,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | SQL 列 | SQLite 类型 | 含义与规则 |
 | --- | --- | --- |
 | `hash` | TEXT | 登记基线的 64 位十六进制根摘要。校验失败不会覆盖它 |
-| `merkle_version` | INTEGER | 1 表示待重算，当前规则为 2 |
+| `merkle_version` | INTEGER | 1 表示待重算。2 是默认规则，文件以 BLAKE3 参与根哈希。3 用于[按文件清单登记](manifests.md#file-list)的数据集，文件以 SHA-256 参与根哈希 |
 | `sha256_enabled` | INTEGER | 0 关闭、1 开启。控制登记和更新基线时是否同步计算普通文件 SHA-256，原有记录默认 0 |
 | `file_count` | INTEGER? | 普通文件与指向文件的符号链接总数，按路径计数。空目录为 0，未知为 NULL |
 | `total_bytes` | INTEGER? | 与 `file_count` 同范围的逻辑字节数总和，不代表磁盘实际分配空间 |
@@ -80,8 +84,10 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | `size` | INTEGER | 字节数，目录为 0；符号链接使用目标信息 |
 | `link_dir` | INTEGER | 1 表示指向目录的符号链接，其他条目为 0 |
 | `mtime_ns` | INTEGER | UTC Unix **纳秒**。不要直接当成秒时间戳 |
-| `content_hash` | BLOB | 32 字节原始摘要，Python 返回 64 位十六进制字符串 |
-| `sha256` | BLOB? | [普通文件的实测 SHA-256](manifests.md#sha256)，32 字节。`row.sha256` 为 64 个小写十六进制字符或 `None`，不参与 Merkle 根计算 |
+| `content_hash` | BLOB | 参与根哈希的 32 字节摘要，Python 返回 64 位十六进制字符串。`merkle_version` 为 2 时是 BLAKE3，为 3 时是 SHA-256 |
+| `sha256` | BLOB? | [普通文件的 SHA-256](manifests.md#sha256)，32 字节。`row.sha256` 为 64 个小写十六进制字符或 `None`。`merkle_version` 为 2 时不参与根哈希，为 3 时与 `content_hash` 相同 |
+| `digest_origin` | TEXT? | `provided` 表示摘要由登记方给出且未读取内容，`measured` 表示由 DSF 读取计算或已通过完整校验。`merkle_version` 为 2 时为 `NULL` |
+| `digest_source` | TEXT? | 登记方填写的摘要来源说明，原样保存 |
 | `extra_json` | TEXT? | 文件扩展对象，缺省读为 `row.extra == {}` |
 
 `COUNT(*)` 统计所有行，可能大于 `file_count`。只核对普通文件时需限制 `entry_type = 0`。子路径可以包含非 UTF-8 字节。文本报告对无法解码的路径以 `%XX` 显示每个字节；写回扩展信息优先直接使用 `FileRow.rel_path`。
@@ -109,7 +115,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(10,)
+(11,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """

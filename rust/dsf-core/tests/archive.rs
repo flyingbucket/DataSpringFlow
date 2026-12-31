@@ -254,6 +254,8 @@ fn million_file_transaction() {
             sha256: None,
             link_dir: false,
             extra: Extra::new(),
+            origin: None,
+            source: None,
         })
         .collect();
     let start = std::time::Instant::now();
@@ -356,7 +358,10 @@ fn private_and_read_only_global_use_distinct_archives() {
     let svc = open();
     svc.register(opts.clone(), Some(&target)).unwrap();
     let m = svc.activity(ID, Some(&target)).unwrap();
-    assert_eq!(m.description_path, shared.join("descriptions/data@v1.md"));
+    assert_eq!(
+        m.description_path,
+        shared.join(format!("descriptions/{ID}.md"))
+    );
     assert!(m.description_path.exists());
     drop(svc);
     let mut wal = SqliteConfig::new(path.clone());

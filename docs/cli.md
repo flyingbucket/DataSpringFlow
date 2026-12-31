@@ -11,6 +11,7 @@
 | `dsf migrate [--global]` | [升级注册中心](upgrade.md)并输出结构版本 |
 | `dsf register --name NAME --tag TAG --path DIR --script-path SCRIPT` | 新增登记。重复 `--deps ID` 可指定多个上游 |
 | `dsf register … --sha256` | 登记时同步计算普通文件 SHA-256，[按文件导出](manifests.md#sha256) |
+| `dsf register … --files files.jsonl` | [按完整的文件清单登记](manifests.md#file-list)，清单里带 SHA-256 的文件不读内容。加 `--measure` 则全部读取并比对 |
 | `dsf promote ID... --dry-run` | [演练从私有库转入全局库](registry.md#promote)，默认转移后删除私有登记 |
 | `dsf list --prefix raw --json` | 只列私有库中以 raw 开头的登记，`--global` 改查全局库 |
 | `dsf list --where EXPR` · `dsf files --where EXPR --file-where EXPR` | [筛选登记和文件](filters.md) |

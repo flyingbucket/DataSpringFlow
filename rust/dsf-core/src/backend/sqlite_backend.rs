@@ -279,7 +279,7 @@ fn read_registration(c: &Connection, id: &str) -> BackendResult<MetaData> {
     read_meta(rows.next()?.ok_or_else(|| missing(id))?)
 }
 fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
-    let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir FROM files WHERE dataset_id=? ORDER BY rel_path")?;
+    let mut stmt=c.prepare("SELECT rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir,digest_origin,digest_source FROM files WHERE dataset_id=? ORDER BY rel_path")?;
     let mut rows = stmt.query([id])?;
     let mut files = Vec::new();
     while let Some(r) = rows.next()? {
@@ -306,6 +306,12 @@ fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
                 .map(|s| serde_json::from_str(&s))
                 .transpose()?
                 .unwrap_or_default(),
+            origin: match r.get::<_, Option<String>>(8)?.as_deref() {
+                Some("provided") => Some(crate::merkle::Origin::Provided),
+                Some("measured") => Some(crate::merkle::Origin::Measured),
+                _ => None,
+            },
+            source: r.get(9)?,
         });
     }
     Ok(files)
@@ -454,7 +460,7 @@ impl SqliteBackend {
                 }
             }
             tx.execute("DELETE FROM files WHERE dataset_id=?", [&id])?;
-            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir) VALUES (?,?,?,?,?,?,?,?,?)")?;
+            let mut stmt=tx.prepare("INSERT INTO files(dataset_id,rel_path,entry_type,size,mtime_ns,content_hash,extra_json,sha256,link_dir,digest_origin,digest_source) VALUES (?,?,?,?,?,?,?,?,?,?,?)")?;
             for row in rows {
                 let extra = if matches!(mode, WriteMode::Update(_)) {
                     annotations
@@ -475,7 +481,9 @@ impl SqliteBackend {
                     row.content_hash.as_slice(),
                     extra,
                     row.sha256.as_ref().map(|hash| hash.as_slice()),
-                    row.link_dir
+                    row.link_dir,
+                    row.origin.map(|o| o.as_str()),
+                    row.source
                 ])?;
             }
         }
@@ -706,6 +714,16 @@ impl DatasetBackend for SqliteBackend {
         }
         tx.execute("DELETE FROM hash_checkpoints WHERE dataset_id=?", [&id])?;
         tx.commit()?;
+        Ok(())
+    }
+    fn mark_measured(&self, m: &MetaData) -> BackendResult<()> {
+        self.writable()?.execute(
+            "UPDATE files SET digest_origin='measured'
+             WHERE dataset_id=?1 AND digest_origin='provided' AND EXISTS (
+               SELECT 1 FROM datasets WHERE id=?1 AND hash=?2 AND merkle_version=?3
+               AND content_updated_at IS ?4)",
+            params![m.id(), m.hash, m.merkle_version, m.content_updated_at],
+        )?;
         Ok(())
     }
     fn record_verify(&self, m: &MetaData, status: &str, mode: &str, at: i64) -> BackendResult<()> {

@@ -118,9 +118,15 @@ class FileRow:
     mtime_ns : int
         Unix 纳秒，精度不同于登记时间。
     content_hash : str
-        BLAKE3 摘要的 64 位十六进制编码。
+        参与根哈希的文件摘要，64 位十六进制编码。默认是 BLAKE3；按文件清单登记的数据集
+        （`merkle_version` 为 3）是 SHA-256，与 `sha256` 相同。
     sha256 : Optional[str]
-        普通文件实测的 SHA-256 小写十六进制串。未启用、目录和符号链接返回 None。
+        普通文件的 SHA-256 小写十六进制串。未启用和目录返回 None；默认规则下符号链接也返回 None。
+    digest_origin : Optional[str]
+        仅按文件清单登记的数据集有值。`provided` 表示摘要由登记方给出、未读取内容；
+        `measured` 表示由 DSF 读取计算，或已通过一次完整校验。
+    digest_source : Optional[str]
+        登记方在清单里填写的来源说明，原样保存。
     extra : dict
         文件级扩展信息，无值时为空字典。"""
 
@@ -130,6 +136,8 @@ class FileRow:
     mtime_ns: int
     content_hash: str
     sha256: Optional[str]
+    digest_origin: Optional[str]
+    digest_source: Optional[str]
     extra: dict[str, Any]
 
 class MetaData:
@@ -527,6 +535,8 @@ class DSFService:
         jobs: Optional[int] = None,
         progress: Optional[Callable[[dict[str, int]], None]] = None,
         sha256: bool = False,
+        files: Optional[list[dict[str, Any]] | str] = None,
+        measure: bool = False,
     ) -> None:
         """读取数据并建立一个新登记，同时保存文件清单和直接依赖。
 
@@ -565,6 +575,13 @@ class DSFService:
         sha256 : bool, optional
             为 True 时在计算 BLAKE3 的同一次读取中计算普通文件的 SHA-256，结果见 FileRow.sha256。
             更新基线会沿用此设置，覆盖登记时需重新指定。默认关闭。
+        files : list[dict] or str, optional
+            数据集内全部普通文件的清单，或保存该清单的 JSONL 文件路径。每项含 `path`（相对路径）和
+            `size`，可选 `sha256`（小写十六进制）和 `source`（来源说明，原样保存）。带 `sha256` 的文件
+            不读取内容，其余文件由 DSF 读取并计算。清单必须与目录一致，多一项、少一项或大小不符都会拒绝。
+            这样登记的数据集以各文件的 SHA-256 构造根哈希，`merkle_version` 为 3。
+        measure : bool, optional
+            仅与 `files` 一起使用。为 True 时读取全部文件，并与清单中的 `sha256` 逐个比对。
 
         Returns
         -------

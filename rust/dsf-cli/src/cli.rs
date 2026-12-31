@@ -213,6 +213,13 @@ pub enum Commands {
         /// JSON object of dataset metadata
         #[arg(long)]
         extra_file: Option<PathBuf>,
+        /// JSONL list of every regular file: path, size, optional sha256 and source.
+        /// Files with a sha256 are not read; the others are read and hashed
+        #[arg(long, conflicts_with = "from")]
+        files: Option<PathBuf>,
+        /// With --files: read every file and compare it with its listed sha256
+        #[arg(long, requires = "files")]
+        measure: bool,
         /// Register dataset directly to the global public registry
         #[arg(long, default_value_t = false)]
         global: bool,
@@ -520,6 +527,8 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             script_commit,
             extra,
             extra_file,
+            files,
+            measure,
             global,
         } => {
             if let Some(manifest) = from {
@@ -559,6 +568,8 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
                 deps_check: deps_check.unwrap_or(DepsCheck::Recorded),
                 script_commit,
                 extra: report::extras(extra, extra_file)?,
+                files: files.map(dsf_core::service::FileList::Path),
+                measure,
             };
             service()?.register_with(opts, get_target_addr(global).as_ref(), options(false))?;
             println!("Successfully registered dataset.");

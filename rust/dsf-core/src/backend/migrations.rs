@@ -77,6 +77,10 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
         owner TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(name,version)
     ) WITHOUT ROWID;
     CREATE TABLE profile_rules(prefix TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;",
+    // v11: who computed a file's SHA-256 under the SHA-256 leaf rule, and the
+    // caller's note about where a supplied digest comes from. Existing rows keep NULL.
+    "ALTER TABLE files ADD COLUMN digest_origin TEXT CHECK(digest_origin IN ('provided','measured'));
+    ALTER TABLE files ADD COLUMN digest_source TEXT;",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {

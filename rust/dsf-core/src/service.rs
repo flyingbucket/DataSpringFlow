@@ -98,6 +98,52 @@ pub struct RegisterOptions {
     pub script_commit: Option<String>,
     #[serde(default)]
     pub extra: Extra,
+    /// The complete list of regular files, each with or without a SHA-256.
+    /// Listed digests are taken as given. See `merkle::ListedFile`.
+    #[serde(default)]
+    pub files: Option<FileList>,
+    /// With `files`: read every file and compare it with its listed digest.
+    #[serde(default)]
+    pub measure: bool,
+}
+/// A file list given inline, or as the path of a JSONL file with one entry per line.
+#[derive(Debug, Clone)]
+pub enum FileList {
+    Path(PathBuf),
+    Rows(Vec<crate::merkle::ListedFile>),
+}
+// Not an untagged derive: that would hide which entry or field is wrong.
+impl<'de> serde::Deserialize<'de> for FileList {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        use serde::de::Error;
+        match serde_json::Value::deserialize(d)? {
+            serde_json::Value::String(path) => Ok(Self::Path(path.into())),
+            rows @ serde_json::Value::Array(_) => serde_json::from_value(rows)
+                .map(Self::Rows)
+                .map_err(|e| D::Error::custom(format!("file list: {e}"))),
+            _ => Err(D::Error::custom(
+                "files must be a list of entries or the path of a JSONL file",
+            )),
+        }
+    }
+}
+impl FileList {
+    pub fn load(self) -> Result<Vec<crate::merkle::ListedFile>> {
+        let path = match self {
+            Self::Rows(rows) => return Ok(rows),
+            Self::Path(path) => path,
+        };
+        let mut rows = Vec::new();
+        for (i, line) in fs::read_to_string(&path)?.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            rows.push(serde_json::from_str(line).map_err(|e| {
+                DsfError::InvalidInput(format!("{} line {}: {e}", path.display(), i + 1))
+            })?);
+        }
+        Ok(rows)
+    }
 }
 #[derive(serde::Serialize, Default, Debug)]
 pub struct ContentGroup {
@@ -169,7 +215,7 @@ impl DSFService {
         let tree = crate::merkle::FileMerkleTree::new(path.clone())?;
         promote::match_manifest(&tree.entries, &rows, opts.mode == VerifyMode::Quick)?;
         if opts.mode == VerifyMode::Full {
-            let (hash, new) = tree.calculate(&[], self.options(opts))?;
+            let (hash, new) = tree.calculate_as(meta.merkle_version, &[], self.options(opts))?;
             if hashres_to_hex(hash) != meta.hash {
                 let diff = crate::core::DiffReport::between(&rows, &new);
                 return Err(DsfError::InvalidInput(format!(
@@ -244,6 +290,11 @@ impl DSFService {
         ensure_exists(&opts.script_path, "script path")?;
         if let Some(path) = &opts.description_path {
             ensure_exists(path, "description path")?;
+        }
+        if opts.measure && opts.files.is_none() {
+            return Err(DsfError::InvalidInput(
+                "measure applies to a registration made from a file list".into(),
+            ));
         }
         let mut options = self.options(options);
         self.check_dependencies(&opts, options)?;
@@ -549,6 +600,7 @@ impl DSFService {
     }
     pub fn compare(&self, a: &str, b: &str) -> Result<Comparison> {
         let mut groups = BTreeMap::new();
+        let mut sides = Vec::new();
         for (id, left) in [(a, true), (b, false)] {
             let (id, source) = match id.strip_prefix("global:") {
                 Some(id) => (
@@ -561,17 +613,36 @@ impl DSFService {
                 ),
                 None => (id, None),
             };
-            for row in self
+            let version = self
+                .source(id, source.as_ref())?
+                .get_metadata(id)?
+                .merkle_version;
+            let rows: Vec<_> = self
                 .list_files(id, source.as_ref())?
                 .into_iter()
                 .filter(|r| r.is_payload())
-            {
-                let g = groups
-                    .entry(row.content_hash)
-                    .or_insert_with(|| ContentGroup {
-                        hash: hashres_to_hex(row.content_hash),
-                        ..Default::default()
-                    });
+                .collect();
+            sides.push((id.to_owned(), left, version, rows));
+        }
+        // Leaf digests of different hash rules are not comparable. Across rules,
+        // content is matched by SHA-256, which both sides must then record.
+        let by_sha256 = sides[0].2 != sides[1].2;
+        for (id, left, _, rows) in sides {
+            for row in rows {
+                let key = if by_sha256 {
+                    row.sha256.ok_or_else(|| {
+                        DsfError::InvalidInput(format!(
+                            "{id} uses another hash rule and has no SHA-256 for {}. Update it with SHA-256 enabled to compare.",
+                            display_path(&row.rel_path)
+                        ))
+                    })?
+                } else {
+                    row.content_hash
+                };
+                let g = groups.entry(key).or_insert_with(|| ContentGroup {
+                    hash: hashres_to_hex(key),
+                    ..Default::default()
+                });
                 let paths = if left { &mut g.a } else { &mut g.b };
                 paths.push(display_path(&row.rel_path));
             }

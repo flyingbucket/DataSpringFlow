@@ -41,6 +41,70 @@ True
 
 `verify_self` 和 `verify_deep` 仍按 BLAKE3 基线校验，不会改写已保存的 SHA-256。`update_merkle` 沿用登记开关，Full 重算，Quick 对满足复用条件且已有两种摘要的普通文件一起复用。覆盖登记时需再次传入 `sha256=True` 以保留开启状态。
 
+## 采用已有的 SHA-256，不重读文件 { #file-list }
+
+!!! note "下一个版本开始支持"
+    需要 Schema v11。升级说明见[升级与备份](upgrade.md)。
+
+有些数据在落盘时已经带有可信的逐文件 SHA-256，例如下载工具留下的回执或供应商给的清单。登记时再读一遍只是重复计算。这时可以把数据集的**完整文件清单**交给 DSF，逐个文件说明摘要是否已有。
+
+清单是 JSONL，每行一个普通文件。
+
+```json
+{"path": "day.csv", "size": 11, "sha256": "7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c", "source": "vendor list"}
+{"path": "index.json", "size": 2}
+```
+
+| 字段 | 必填 | 含义 |
+| --- | --- | --- |
+| `path` | 是 | 数据集内的相对路径。单文件登记写 `.` |
+| `size` | 是 | 字节数 |
+| `sha256` | 否 | 小写十六进制。给出则采用，不读文件内容。不给则由 DSF 读取并计算 |
+| `source` | 否 | 摘要来源的说明。原样保存，DSF 不解释 |
+
+```bash
+dsf register --name adopted --tag v1 --path "$PWD/data" \
+    --script-path "$PWD/prepare.sh" --files files.jsonl
+```
+
+DSF 只看清单里的声明，不根据文件名、扩展名或位置推断哪些文件有摘要。规则如下。
+
+- **清单必须与目录一致。** 目录里的每个普通文件都要列出，列出的每一项都要存在，大小要相符。多一项、少一项或大小不符都会拒绝登记并指出文件，不写入任何记录。目录和符号链接不写进清单，符号链接指向的文件始终由 DSF 读取。
+- **带 `sha256` 的文件不读内容。** 这等于相信提供方当时算对了，并且之后文件没有变。后一点只由大小佐证。
+- **`--measure` 读取全部文件**，并与清单里的摘要逐个比对，不一致即失败。
+- **根哈希按另一种规则计算。** 这类登记的 `merkle_version` 为 3，每个文件以 SHA-256 参与根哈希，不论它是给出的还是算出的。同一份内容，全部采用清单、部分采用清单和 `--measure` 三种方式得到相同的根哈希。它与默认规则（BLAKE3，`merkle_version` 为 2）下的根哈希不相等。
+- **来源记录到文件。** 导出清单多出 `digest_origin` 和 `digest_source` 两列。`provided` 表示摘要由登记方给出，`measured` 表示由 DSF 读取计算。一次完整校验通过后，`provided` 改为 `measured`，根哈希不变。
+- **之后的更新保持这种规则。** `dsf update` 重新读取文件。快速校验照常只比对大小和修改时间。
+- `dsf compare` 在两种规则的登记之间按 SHA-256 比对，默认规则的一方需要在登记时启用了 `--sha256`。
+
+批量登记时，每行可以带 `files`，值为清单文件的路径，以及 `measure`。
+
+### 用 Python 采用清单里的摘要
+
+接着上一节的临时环境。`day.csv` 的摘要取自上面的 `expected`，登记时没有读取任何内容。
+
+```pycon
+>>> listed = [{"path": "day.csv", "size": 11, "sha256": expected["day.csv"], "source": "vendor list"}]
+>>> events = []
+>>> svc.register("adopted", "v1", str(raw), str(demo.script), files=listed, progress=events.append)
+>>> events[-1]["bytes_read"], svc.query_meta("adopted@v1")[0].metadata.merkle_version
+(0, 3)
+>>> row = svc.list_files("adopted@v1")[0]
+>>> row.digest_origin, row.digest_source, row.sha256 == expected["day.csv"]
+('provided', 'vendor list', True)
+>>> svc.register("partial", "v1", str(raw), str(demo.script), files=[{"path": "day.csv", "size": 11}])
+>>> svc.list_files("partial@v1")[0].digest_origin
+'measured'
+>>> svc.query_meta("partial@v1")[0].metadata.hash == svc.query_meta("adopted@v1")[0].metadata.hash
+True
+>>> svc.verify_self("adopted@v1").status
+Healthy
+>>> svc.list_files("adopted@v1")[0].digest_origin
+'measured'
+```
+
+第二次登记没有给摘要，文件被读取，根哈希与第一次相同。完整校验读取了文件并核对通过，来源随之改为 `measured`。
+
 ## 给文件补充业务字段
 
 在[临时示例环境](examples/index.md)运行以下代码。

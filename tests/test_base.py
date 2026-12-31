@@ -165,7 +165,8 @@ class Profiles(RegistryCase):
                     "checked", "v1", str(self.file), str(self.root), extra=extra
                 )
             self.assertFalse(self.s.find(["name = checked"]))
-            self.assertFalse((self.root / "descriptions/checked@v1.md").exists())
+            # No description is left behind for the refused registration.
+            self.assertFalse(list((self.root / "descriptions").glob("checked@*")))
         self.s.register(
             "checked", "v1", str(self.file), str(self.root), extra=self.valid
         )
@@ -269,12 +270,22 @@ class Profiles(RegistryCase):
         self.s.view_create("grouped", ["tag"])
         with sqlite3.connect(self.private) as db:
             db.executescript(
+                "ALTER TABLE files DROP COLUMN digest_source;"
+                "ALTER TABLE files DROP COLUMN digest_origin;"
                 "DROP TABLE profile_rules; DROP TABLE profiles; PRAGMA user_version=9;"
             )
 
             def snapshot(db):
+                # The file columns that exist in every version compared here.
+                columns = ",".join(
+                    row[1]
+                    for row in db.execute("PRAGMA table_info(files)")
+                    if not row[1].startswith("digest_")
+                )
                 return [
-                    db.execute("SELECT * FROM " + table).fetchall()
+                    db.execute(f"SELECT {columns} FROM files").fetchall()
+                    if table == "files"
+                    else db.execute("SELECT * FROM " + table).fetchall()
                     for table in ("datasets", "files", "views", "dataset_deps")
                 ]
 
@@ -282,7 +293,7 @@ class Profiles(RegistryCase):
         db.close()
         self.cli("list")
         self.cli("migrate")
-        for path, version in [(self.private, 10), (str(self.private) + ".bak-v9", 9)]:
+        for path, version in [(self.private, 11), (str(self.private) + ".bak-v9", 9)]:
             with sqlite3.connect(path) as db:
                 self.assertEqual(
                     db.execute("PRAGMA user_version").fetchone(), (version,)

@@ -77,6 +77,11 @@ pub trait DatasetBackend {
     fn relocate(&self, _: &MetaData, _: &Path, _: Option<&[FileRow]>) -> BackendResult<()> {
         Err(unsupported())
     }
+    /// After a full verification that matched: digests supplied by the caller
+    /// count as measured. Does nothing when the registration changed meanwhile.
+    fn mark_measured(&self, _: &MetaData) -> BackendResult<()> {
+        Ok(())
+    }
     fn record_verify(&self, _: &MetaData, _: &str, _: &str, _: i64) -> BackendResult<()> {
         Err(unsupported())
     }

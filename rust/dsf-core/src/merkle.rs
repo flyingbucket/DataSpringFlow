@@ -15,6 +15,12 @@ pub(crate) use checkpoint::Checkpoint;
 
 pub type HashRes = [u8; 32];
 pub const VERSION: u32 = 2;
+/// Hash rule of registrations made from a caller's file list: every leaf is the
+/// SHA-256 of the file bytes, either supplied by the caller or measured here.
+pub const SHA256_LEAVES: u32 = 3;
+pub fn supported(version: u32) -> bool {
+    version == VERSION || version == SHA256_LEAVES
+}
 pub type Extra = serde_json::Map<String, serde_json::Value>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +30,65 @@ pub enum EntryType {
     File = 0,
     Dir = 1,
     Symlink = 2,
+}
+
+/// Who computed the SHA-256 of a file registered from a file list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Origin {
+    Provided,
+    Measured,
+}
+impl Origin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Provided => "provided",
+            Self::Measured => "measured",
+        }
+    }
+}
+
+/// One regular file of a dataset as the caller describes it. With `sha256` the
+/// content is not read; without it the file is read and hashed.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListedFile {
+    pub path: PathBuf,
+    pub size: u64,
+    #[serde(default, deserialize_with = "hex_digest")]
+    pub sha256: Option<HashRes>,
+    /// Free text about where the digest comes from. Stored, never interpreted.
+    #[serde(default)]
+    pub source: Option<String>,
+}
+fn hex_digest<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<HashRes>, D::Error> {
+    let Some(text) = Option::<String>::deserialize(d)? else {
+        return Ok(None);
+    };
+    let mut out = [0u8; 32];
+    let ok = text.len() == 64
+        && text.is_ascii()
+        && (0..32).all(|i| {
+            u8::from_str_radix(&text[2 * i..2 * i + 2], 16)
+                .map(|b| out[i] = b)
+                .is_ok()
+        });
+    if !ok || text.bytes().any(|b| b.is_ascii_uppercase()) {
+        return Err(serde::de::Error::custom(
+            "sha256 must be 64 lowercase hexadecimal characters",
+        ));
+    }
+    Ok(Some(out))
+}
+
+/// How the leaves of one calculation are obtained.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Plan<'a> {
+    /// 0 selects the default rule.
+    pub version: u32,
+    pub listed: Option<&'a [ListedFile]>,
+    /// Read every file and compare it with the listed digest.
+    pub measure: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +102,9 @@ pub struct FileRow {
     pub sha256: Option<HashRes>,
     pub link_dir: bool,
     pub extra: Extra,
+    /// Set only under the SHA-256 leaf rule.
+    pub origin: Option<Origin>,
+    pub source: Option<String>,
 }
 
 impl FileRow {
@@ -240,7 +308,82 @@ pub fn hash_entries(
     old: &[FileRow],
     opts: HashOptions<'_>,
 ) -> io::Result<Vec<FileRow>> {
-    hash_entries_with(root, entries, old, opts, false, None)
+    hash_entries_with(root, entries, old, opts, false, None, Plan::default())
+}
+
+fn invalid(message: String) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+fn listed_key(e: &ScanEntry) -> &Path {
+    // A single-file root is archived under "." rather than an empty path.
+    if !e.is_dir && e.rel_path.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        e.rel_path.as_path()
+    }
+}
+/// The list must name exactly the regular files on disk, with their sizes.
+/// Nothing is inferred from names: a file that is not listed is an error.
+fn index_listing<'a>(
+    entries: &[ScanEntry],
+    listed: &'a [ListedFile],
+) -> io::Result<HashMap<&'a Path, &'a ListedFile>> {
+    let mut index = HashMap::with_capacity(listed.len());
+    for f in listed {
+        use std::path::Component;
+        let plain = f.path == Path::new(".")
+            || (!f.path.as_os_str().is_empty()
+                && f.path
+                    .components()
+                    .all(|c| matches!(c, Component::Normal(_))));
+        if !plain {
+            return Err(invalid(format!(
+                "File list path must be relative and normalized: {}",
+                f.path.display()
+            )));
+        }
+        if index.insert(f.path.as_path(), f).is_some() {
+            return Err(invalid(format!(
+                "File list names a path twice: {}",
+                f.path.display()
+            )));
+        }
+    }
+    let mut seen = 0;
+    for e in entries.iter().filter(|e| e.entry_type == EntryType::File) {
+        let key = listed_key(e);
+        let Some(f) = index.get(key) else {
+            return Err(invalid(format!(
+                "File is not in the file list: {}",
+                key.display()
+            )));
+        };
+        if f.size != e.size {
+            return Err(invalid(format!(
+                "File size differs from the file list: {} is {} bytes, listed as {}",
+                key.display(),
+                e.size,
+                f.size
+            )));
+        }
+        seen += 1;
+    }
+    if seen != index.len() {
+        let on_disk: std::collections::HashSet<_> = entries
+            .iter()
+            .filter(|e| e.entry_type == EntryType::File)
+            .map(listed_key)
+            .collect();
+        let missing = listed
+            .iter()
+            .find(|f| !on_disk.contains(f.path.as_path()))
+            .map(|f| f.path.display().to_string())
+            .unwrap_or_default();
+        return Err(invalid(format!(
+            "File list names a path that is not a regular file of the dataset: {missing}"
+        )));
+    }
+    Ok(index)
 }
 
 fn hash_entries_with(
@@ -250,7 +393,14 @@ fn hash_entries_with(
     opts: HashOptions<'_>,
     sha256: bool,
     checkpoint: Option<&Checkpoint>,
+    plan: Plan<'_>,
 ) -> io::Result<Vec<FileRow>> {
+    let sha_leaves = plan.version == SHA256_LEAVES;
+    let sha256 = sha256 || sha_leaves;
+    let listing = plan
+        .listed
+        .map(|listed| index_listing(entries, listed))
+        .transpose()?;
     let jobs = opts.jobs.unwrap_or_else(default_jobs);
     if jobs == 0 {
         return Err(io::Error::new(
@@ -285,18 +435,24 @@ fn hash_entries_with(
         Ok(())
     };
     let hash = |e: &ScanEntry| -> io::Result<FileRow> {
-        // A single-file root is archived under "." rather than an empty path.
-        let key = if !e.is_dir && e.rel_path.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            e.rel_path.as_path()
-        };
+        let key = listed_key(e);
         let prev = cache
             .get(key)
             .copied()
             .filter(|r| r.entry_type == e.entry_type);
+        let listed = listing
+            .as_ref()
+            .filter(|_| e.entry_type == EntryType::File)
+            .and_then(|index| index.get(key).copied());
+        let mut origin = None;
+        let mut source = listed.and_then(|f| f.source.clone());
         let (content_hash, sha256) = if e.is_dir {
             ([0; 32], None)
+        } else if let Some(digest) = listed.and_then(|f| f.sha256).filter(|_| !plan.measure) {
+            // The caller vouches for this digest: do not open the file.
+            origin = Some(Origin::Provided);
+            report(e.size, 0, 1)?;
+            (digest, Some(digest))
         } else {
             let reuse = prev.filter(|r| {
                 opts.mode == VerifyMode::Quick
@@ -315,6 +471,18 @@ fn hash_entries_with(
             } else {
                 None
             };
+            if sha_leaves {
+                origin = Some(Origin::Measured);
+                if let Some(r) = reuse {
+                    // A quick pass keeps what the registry already records.
+                    origin = r.origin.or(origin);
+                    source = r.source.clone();
+                }
+            }
+            let cached = cached.map(|(blake3, sha)| match sha {
+                Some(sha) if sha_leaves => (sha, Some(sha)),
+                sha => (blake3, sha),
+            });
             if let Some(hashes) = cached {
                 report(e.size, 0, 1)?;
                 hashes
@@ -327,7 +495,7 @@ fn hash_entries_with(
                 let hash = hash_file(
                     &path,
                     e,
-                    sha256 && e.entry_type == EntryType::File,
+                    sha_leaves || (sha256 && e.entry_type == EntryType::File),
                     opts.retries.unwrap_or(3),
                     || File::open(&path),
                     |completed, read| report(completed, read, 0),
@@ -338,7 +506,23 @@ fn hash_entries_with(
                     cp.save(e, &hash.0, hash.1.as_ref())?;
                 }
                 report(0, 0, 1)?;
-                hash
+                if sha_leaves {
+                    let measured = hash.1.expect("SHA-256 is computed under the leaf rule");
+                    if let Some(expected) = listed.and_then(|f| f.sha256)
+                        && expected != measured
+                    {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!(
+                                "Measured SHA-256 differs from the file list: {}",
+                                key.display()
+                            ),
+                        ));
+                    }
+                    (measured, Some(measured))
+                } else {
+                    hash
+                }
             }
         };
         Ok(FileRow {
@@ -350,6 +534,8 @@ fn hash_entries_with(
             content_hash,
             sha256,
             extra: prev.map(|r| r.extra.clone()).unwrap_or_default(),
+            origin,
+            source: if sha_leaves { source } else { None },
         })
     };
     let workers = jobs.min(initial.total_files.max(1) as usize);
@@ -390,6 +576,9 @@ fn hash_entries_with(
 // Sorted descendants follow their parent. Reduce in reverse order, then sort
 // siblings by raw name bytes, independent of locale and UTF-8 validity.
 pub fn reduce(entries: &[ScanEntry], rows: &mut [FileRow]) -> io::Result<HashRes> {
+    reduce_as(VERSION, entries, rows)
+}
+fn reduce_as(version: u32, entries: &[ScanEntry], rows: &mut [FileRow]) -> io::Result<HashRes> {
     if entries.is_empty() || entries.len() != rows.len() {
         return Err(io::Error::other("invalid scan for Merkle reduction"));
     }
@@ -397,7 +586,13 @@ pub fn reduce(entries: &[ScanEntry], rows: &mut [FileRow]) -> io::Result<HashRes
     for (i, e) in entries.iter().enumerate().rev() {
         if e.is_dir {
             let mut h = blake3::Hasher::new();
-            h.update(b"dsf-merkle-v2\0");
+            // The rule is part of every directory digest, so roots of different
+            // rules never collide even for the same leaf bytes.
+            h.update(if version == SHA256_LEAVES {
+                b"dsf-merkle-v3\0"
+            } else {
+                b"dsf-merkle-v2\0"
+            });
             let mut group = children.remove(e.rel_path.as_path()).unwrap_or_default();
             let name = |i: usize| {
                 entries[i]
@@ -438,6 +633,19 @@ impl FileMerkleTree {
     ) -> io::Result<(HashRes, Vec<FileRow>)> {
         self.calculate_with(old, opts, false, None)
     }
+    /// Recalculate under the rule a registration already uses.
+    pub fn calculate_as(
+        &self,
+        version: u32,
+        old: &[FileRow],
+        opts: HashOptions<'_>,
+    ) -> io::Result<(HashRes, Vec<FileRow>)> {
+        let plan = Plan {
+            version,
+            ..Default::default()
+        };
+        self.calculate_plan(old, opts, false, None, plan)
+    }
 
     pub(crate) fn calculate_with(
         &self,
@@ -446,6 +654,17 @@ impl FileMerkleTree {
         sha256: bool,
         checkpoint: Option<&Checkpoint>,
     ) -> io::Result<(HashRes, Vec<FileRow>)> {
+        self.calculate_plan(old, opts, sha256, checkpoint, Plan::default())
+    }
+
+    pub(crate) fn calculate_plan(
+        &self,
+        old: &[FileRow],
+        opts: HashOptions<'_>,
+        sha256: bool,
+        checkpoint: Option<&Checkpoint>,
+        plan: Plan<'_>,
+    ) -> io::Result<(HashRes, Vec<FileRow>)> {
         let mut rows = hash_entries_with(
             &self.root_path,
             &self.entries,
@@ -453,8 +672,9 @@ impl FileMerkleTree {
             opts,
             sha256,
             checkpoint,
+            plan,
         )?;
-        let digest = reduce(&self.entries, &mut rows)?;
+        let digest = reduce_as(plan.version, &self.entries, &mut rows)?;
         if self.entries[0].is_dir {
             rows.remove(0);
         } else {
