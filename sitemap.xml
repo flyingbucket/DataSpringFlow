@@ -13,10 +13,6 @@
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
-         <loc>https://flyingbucket.github.io/DataSpringFlow/filters/</loc>
-         <lastmod>2026-12-31</lastmod>
-    </url>
-    <url>
          <loc>https://flyingbucket.github.io/DataSpringFlow/manifests/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
@@ -26,6 +22,10 @@
     </url>
     <url>
          <loc>https://flyingbucket.github.io/DataSpringFlow/profiles/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://flyingbucket.github.io/DataSpringFlow/query/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
@@ -82,6 +82,10 @@
     </url>
     <url>
          <loc>https://flyingbucket.github.io/DataSpringFlow/reference/graph/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://flyingbucket.github.io/DataSpringFlow/reference/query/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -914,6 +914,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1548,33 +1576,33 @@
 <p>本实验会刻意保持文件大小和修改时间不变。先从<a href="../">新的临时会话</a>开始，不要对真实登记做这个实验。</p>
 <h2 id="1">1. 测量实际读取量<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="s2">&quot;day.csv&quot;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="s2">"day.csv"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">mode</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
 <span class="gp">... </span>                             <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
-<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;bytes_read&quot;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;quick&quot;</span><span class="p">),</span> <span class="n">check</span><span class="p">(</span><span class="s2">&quot;full&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"bytes_read"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">"quick"</span><span class="p">),</span> <span class="n">check</span><span class="p">(</span><span class="s2">"full"</span><span class="p">)</span>
 <span class="go">((Healthy, 0), (Healthy, 11))</span>
 </code></pre></div>
 <p>两种模式判定相同。Quick 遍历目录后复用了全部文件摘要；Full 读取了 11 字节。</p>
 <h2 id="2">2. 保留大小和修改时间<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">before</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;id,qty</span><span class="se">\n</span><span class="s2">1,9</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"id,qty</span><span class="se">\n</span><span class="s2">1,9</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 <span class="go">11</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ns</span><span class="o">=</span><span class="p">(</span><span class="n">before</span><span class="o">.</span><span class="n">st_atime_ns</span><span class="p">,</span> <span class="n">before</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime_ns</span> <span class="o">==</span> <span class="n">before</span><span class="o">.</span><span class="n">st_mtime_ns</span>
 <span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;quick&quot;</span><span class="p">),</span> <span class="n">check</span><span class="p">(</span><span class="s2">&quot;full&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">"quick"</span><span class="p">),</span> <span class="n">check</span><span class="p">(</span><span class="s2">"full"</span><span class="p">)</span>
 <span class="go">((Healthy, 0), (Broken, 11))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">diff</span><span class="p">[</span><span class="s2">&quot;modified&quot;</span><span class="p">]</span>
-<span class="go">[{&#39;path&#39;: &#39;day.csv&#39;, &#39;old_size&#39;: 11, &#39;new_size&#39;: 11}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">diff</span><span class="p">[</span><span class="s2">"modified"</span><span class="p">]</span>
+<span class="go">[{'path': 'day.csv', 'old_size': 11, 'new_size': 11}]</span>
 </code></pre></div>
 <p>把 2 换成 9 并没有改变长度。缓存依据的路径、类型、大小和修改时间也都相同，所以 Quick 没有读取文件内容。Full 重新计算摘要，发现了差异。新旧大小相同的文件也可以出现在 <code>modified</code> 中。</p>
 <h2 id="3">3. 让快速检查重新读取<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;id,qty</span><span class="se">\n</span><span class="s2">1,100</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"id,qty</span><span class="se">\n</span><span class="s2">1,100</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 <span class="go">13</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;quick&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">"quick"</span><span class="p">)</span>
 <span class="go">(Broken, 13)</span>
 </code></pre></div>
 <p>大小从 11 变成 13，缓存不再满足复用条件。这次 Quick 必须读取文件。若工具可能保留修改时间，或要证明交付内容与原始归档相同，请选择完整校验。</p>

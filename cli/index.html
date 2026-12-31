@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -538,14 +538,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -573,7 +573,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -912,6 +912,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1674,6 +1702,10 @@
 <td>登记时同步计算普通文件 SHA-256，<a href="../manifests/#sha256">按文件导出</a></td>
 </tr>
 <tr>
+<td><code>dsf register … --files files.jsonl</code></td>
+<td><a href="../manifests/#file-list">按完整的文件清单登记</a>，清单里带 SHA-256 的文件不读内容。加 <code>--measure</code> 则全部读取并比对</td>
+</tr>
+<tr>
 <td><code>dsf promote ID... --dry-run</code></td>
 <td><a href="../registry/#promote">演练从私有库转入全局库</a>，默认转移后删除私有登记</td>
 </tr>
@@ -1682,8 +1714,12 @@
 <td>只列私有库中以 raw 开头的登记，<code>--global</code> 改查全局库</td>
 </tr>
 <tr>
-<td><code>dsf list --where EXPR</code> · <code>dsf files --where EXPR --file-where EXPR</code></td>
-<td><a href="../filters/">筛选登记和文件</a></td>
+<td><code>dsf collect PLAN.yaml</code> · <code>dsf collect --view NAME</code></td>
+<td><a href="../query/#cli">执行查询</a>，<code>--json</code> 输出记录列表</td>
+</tr>
+<tr>
+<td><code>dsf view create/list/show/files/export/delete</code></td>
+<td><a href="../views/">保存查询为视图</a>并查看它选中的数据</td>
 </tr>
 <tr>
 <td><code>dsf profile add/list/show/delete/check/require</code> · <code>dsf describe --regenerate ID</code></td>
@@ -1743,22 +1779,22 @@
 </tr>
 <tr>
 <td><code>dsf serve --host 127.0.0.1 --port 8080</code></td>
-<td>启动本地工作台</td>
+<td>启动本地工作台，<code>--docs DIR</code> 改用指定目录里的手册</td>
 </tr>
 </tbody>
 </table>
 <p>读写共享登记时显式加 <code>--global</code>。<code>query</code> 默认只查元数据。<code>verify</code> 默认完整校验自身，<code>--jobs 2</code> 可限制同时读取的文件数。注册的 <code>--extra k=v</code> 会把值写为字符串，需要数字或嵌套对象时可传 <code>--extra-file metadata.json</code>。同名键由命令行键值覆盖。</p>
 <h2 id="batch">批量登记和续跑<a class="headerlink" href="#batch" title="Permanent link">&para;</a></h2>
 <p>接着<a href="../start/">快速开始</a>的目录执行。下面用同一份三字节数据演示两个独立登记。每行一个 JSON 对象，必填 <code>name</code>、<code>tag</code>、<code>path</code> 和 <code>script_path</code>。相对路径从命令运行目录解析。</p>
-<div class="language-bash highlight"><pre><span></span><code>cat<span class="w"> </span>&gt;<span class="w"> </span>datasets.jsonl<span class="w"> </span><span class="s">&lt;&lt;&#39;EOF&#39;</span>
-<span class="s">{&quot;name&quot;:&quot;batch_a&quot;,&quot;tag&quot;:&quot;v1&quot;,&quot;path&quot;:&quot;data&quot;,&quot;script_path&quot;:&quot;prepare.sh&quot;,&quot;sha256&quot;:true}</span>
-<span class="s">{&quot;name&quot;:&quot;batch_b&quot;,&quot;tag&quot;:&quot;v1&quot;,&quot;path&quot;:&quot;data&quot;,&quot;script_path&quot;:&quot;prepare.sh&quot;,&quot;extra&quot;:{&quot;batch&quot;:2}}</span>
+<div class="language-bash highlight"><pre><span></span><code>cat<span class="w"> </span>&gt;<span class="w"> </span>datasets.jsonl<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<span class="s">{"name":"batch_a","tag":"v1","path":"data","script_path":"prepare.sh","sha256":true}</span>
+<span class="s">{"name":"batch_b","tag":"v1","path":"data","script_path":"prepare.sh","extra":{"batch":2}}</span>
 <span class="s">EOF</span>
 dsf<span class="w"> </span>register<span class="w"> </span>--from<span class="w"> </span>datasets.jsonl<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span>
 </code></pre></div>
 <p>第一次运行的标准输出为 JSONL，结果顺序与清单一致。</p>
-<div class="language-text highlight"><pre><span></span><code>{&quot;id&quot;:&quot;batch_a@v1&quot;,&quot;line&quot;:1,&quot;outcome&quot;:&quot;registered&quot;}
-{&quot;id&quot;:&quot;batch_b@v1&quot;,&quot;line&quot;:2,&quot;outcome&quot;:&quot;registered&quot;}
+<div class="language-text highlight"><pre><span></span><code>{"id":"batch_a@v1","line":1,"outcome":"registered"}
+{"id":"batch_b@v1","line":2,"outcome":"registered"}
 </code></pre></div>
 <p>重跑时，已存在的空闲登记返回 <code>skipped</code>。只有确需替换基线和文件行时才使用 <code>--overwrite</code>。单行错误会返回 <code>failed</code> 和 <code>reason</code>，不影响无关项，批次只要有失败就以非零状态退出。<code>--jobs</code> 限制整个批次同时读取的文件数。</p>
 <p>每行还可指定 <code>description_path</code>、<code>dependencies</code>、<code>deps_check</code> 等。CLI 默认 <code>recorded</code>，要求直接上游已保存健康结果。新登记尚无校验结果，同批登记下游时可在下游一行指定 <code>"deps_check":"full"</code>。Python 的 <code>register</code> 默认仍为 <code>full</code>。</p>
@@ -1774,23 +1810,24 @@ dsf<span class="w"> </span>verify<span class="w"> </span>raw@v1<span class="w"> 
 <div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>verify<span class="w"> </span>manual_demo@v1<span class="w"> </span>--show-diff<span class="w"> </span>--json
 </code></pre></div>
 <p>若文件仍为快速开始中的 <code>abc</code>，标准输出为以下 JSON。</p>
-<div class="language-json highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="s2">&quot;healthy&quot;</span><span class="p">,</span><span class="nt">&quot;dep_status&quot;</span><span class="p">:[],</span><span class="nt">&quot;mode&quot;</span><span class="p">:</span><span class="s2">&quot;full&quot;</span><span class="p">,</span><span class="nt">&quot;diff&quot;</span><span class="p">:</span><span class="kc">null</span><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"healthy"</span><span class="p">,</span><span class="nt">"dep_status"</span><span class="p">:[],</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"full"</span><span class="p">,</span><span class="nt">"diff"</span><span class="p">:</span><span class="kc">null</span><span class="p">}</span>
 </code></pre></div>
 <p><code>dep_status</code> 为空是因为本次仅检查自身。<code>diff</code> 为 null 表示没有生成目标差异报告。校验通过返回 0，自身损坏返回 2，依赖损坏返回 3，占用返回 4。即使退出码非零，也要保留输出的 JSON。进度和诊断写入标准错误，请不要把它们混入要解析的 JSON。</p>
 <h2 id="_3">工作台与图谱<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p>服务默认监听 <code>127.0.0.1:8080</code>，只允许 Quick。若要开放 Full，运行 <code>dsf serve --allow-full-verify</code>。页面以服务进程的系统权限加载数据，暴露到其他机器前先阅读<a href="../permissions/">访问边界</a>。</p>
 <ul>
-<li><strong>概览</strong> <code>/</code> 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。</li>
+<li><strong>概览</strong> <code>/</code> 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。列表每次显示 60 个，搜索在全部登记中进行。</li>
 <li><strong><a href="../views/#web-views">聚合视图</a></strong> <code>/views</code> 展示已保存的视图卡片，点击后可浏览分组、查找成员和打开数据集详情。</li>
-<li><strong>全局力图</strong> <code>/graph</code> 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。</li>
+<li><strong>全局力图</strong> <code>/graph</code> 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。数据集超过 300 个时，在标题旁选一个<a href="../views/">视图</a>，图上每个节点就是该视图的一个分组，双击进入下一层。</li>
+<li><strong>手册</strong> <code>/docs/</code> 是本手册和 Python、Rust API 参考，内容来自安装时放进数据目录的 <code>docs/</code>，与运行中的版本一致，页面不向外部网站发请求。没有安装手册时这里会给出说明。<code>dsf serve --docs DIR</code> 改用另一个 <code>mkdocs build</code> 的输出目录。</li>
 <li><strong>工作台</strong> <code>/workspace?id=manual_demo@v1</code> 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 <strong>Verify</strong> 后执行深度校验。只有启动时开放 Full 才能切换模式。上游有问题时，进入对应节点查看它自身的差异。</li>
 </ul>
 <h3 id="_4">说明文件<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
 <p>在工作台的 Description path 查看实际位置。支持 UTF-8 的 <code>.md</code>、<code>.markdown</code>、<code>.mdown</code> 和 <code>.txt</code> 文件，最多 512 KiB。相对图片需在说明文件所在目录或其子目录，支持 PNG、JPEG、GIF、WebP，最多尝试 64 张，总计最多 4 MiB。说明和本地图片不跟随符号链接。原始 HTML 作为文本处理。HTTP(S) 图片由浏览器加载，离线时建议使用本地图片。</p>
 <h2 id="_5">从脚本调用工作台接口<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>在本机服务运行时，可用以下请求分别读取历史依赖图和发起一次明确的快速校验。后者会读取数据并尝试保存校验结果。</p>
-<div class="language-bash highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span><span class="s1">&#39;http://127.0.0.1:8080/api/dependencies?root_id=manual_demo%40v1&#39;</span>
-curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s1">&#39;http://127.0.0.1:8080/api/verify?id=manual_demo%40v1&amp;mode=quick&#39;</span>
+<div class="language-bash highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span><span class="s1">'http://127.0.0.1:8080/api/dependencies?root_id=manual_demo%40v1'</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s1">'http://127.0.0.1:8080/api/verify?id=manual_demo%40v1&amp;mode=quick'</span>
 </code></pre></div>
 <p>单节点示例第二个请求的返回为 <code>{"status":"healthy","dep_status":[],"mode":"quick","diff":null}</code>。查询依赖图只返回节点和边，最近时间可能为空。<code>GET /api/referrers?id=...</code> 的 <code>x-dsf-reference-scope</code> 响应头为 <code>limited</code> 时，引用检查存在范围限制。</p>
 

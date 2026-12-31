@@ -6,14 +6,14 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
         <link rel="canonical" href="https://flyingbucket.github.io/DataSpringFlow/reference/verify/">
       
       
-        <link rel="prev" href="../registry/">
+        <link rel="prev" href="../query/">
       
       
         <link rel="next" href="../files/">
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -919,6 +919,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1561,7 +1589,7 @@
     <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
     <span class="n">show_diff</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;full&quot;</span><span class="p">,</span> <span class="s2">&quot;quick&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;full&quot;</span><span class="p">,</span>
+    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"full"</span><span class="p">,</span> <span class="s2">"quick"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="n">jobs</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">progress</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span>
         <span class="n"><span title="typing.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span>
@@ -1689,10 +1717,10 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;quick&quot;</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"quick"</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">check</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">check</span><span class="o">.</span><span class="n">diff</span>
-<span class="go">(Healthy, &#39;quick&#39;, None)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;completed_bytes&quot;</span><span class="p">],</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;bytes_read&quot;</span><span class="p">]</span>
+<span class="go">(Healthy, 'quick', None)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"completed_bytes"</span><span class="p">],</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"bytes_read"</span><span class="p">]</span>
 <span class="go">(11, 0)</span>
 </code></pre></div>
     <p>样例的修改时间已固定在过去，Quick 复用了 11 字节对应的哈希。实际读取量为 0。</p>
@@ -1714,7 +1742,7 @@
     <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
     <span class="n">show_diff</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;full&quot;</span><span class="p">,</span> <span class="s2">&quot;quick&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;full&quot;</span><span class="p">,</span>
+    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"full"</span><span class="p">,</span> <span class="s2">"quick"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="n">jobs</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">progress</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span>
         <span class="n"><span title="typing.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span>
@@ -1841,8 +1869,8 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">&quot;day.csv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;changed&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">"day.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"changed"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">dep_status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">diff</span>
 <span class="go">(BrokenDeps, [Broken], None)</span>
 </code></pre></div>
@@ -1864,7 +1892,7 @@
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">update_merkle</span><span class="p">(</span>
     <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
     <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;full&quot;</span><span class="p">,</span> <span class="s2">&quot;quick&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;full&quot;</span><span class="p">,</span>
+    <span class="n">mode</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"full"</span><span class="p">,</span> <span class="s2">"quick"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="n">jobs</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">progress</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span>
         <span class="n"><span title="typing.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span>
@@ -1974,13 +2002,13 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">&quot;day.csv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;new&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">"day.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"new"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
 <span class="go">Broken</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">update_merkle</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">update_merkle</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">last_verify_status</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">last_verify_mode</span>
-<span class="go">(3, &#39;healthy&#39;, &#39;full&#39;)</span>
+<span class="go">(3, 'healthy', 'full')</span>
 </code></pre></div>
     <p>3 字节的新内容成为后续比较的基准。旧内容不会被恢复。</p>
 
@@ -2023,7 +2051,7 @@
       <nav class="md-footer__inner md-grid" aria-label="页脚" >
         
           
-          <a href="../registry/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 登记与查询">
+          <a href="../query/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 查询算子">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -2033,7 +2061,7 @@
                 上一页
               </span>
               <div class="md-ellipsis">
-                登记与查询
+                查询算子
               </div>
             </div>
           </a>

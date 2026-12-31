@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -914,6 +914,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1570,38 +1598,38 @@
 <p>假设训练集没有变化，但它使用的原始数据已经被人修订。怎样区分“训练文件损坏”和“需要重新生成训练集”？</p>
 <p>从<a href="../">新示例会话</a>开始，以下步骤在同一解释器内依次执行。所有改动都发生在临时目录。</p>
 <h2 id="1">1. 确认原始状态<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">ok</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">ok</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ok</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">ok</span><span class="o">.</span><span class="n">dep_status</span><span class="p">,</span> <span class="n">ok</span><span class="o">.</span><span class="n">diff</span>
 <span class="go">(Healthy, [Healthy], None)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)]</span>
-<span class="go">[&#39;clean@v1&#39;]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)]</span>
+<span class="go">['clean@v1']</span>
 </code></pre></div>
 <p><code>clean@v1</code> 有一个直接上游。两份数据都通过完整校验。反向查询又证明 <code>raw@v1</code> 被 <code>clean@v1</code> 使用。</p>
 <h2 id="2-2-20">2. 把数量从 2 改为 20<a class="headerlink" href="#2-2-20" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">source</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="s2">&quot;day.csv&quot;</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">source</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="s2">"day.csv"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">original</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;id,qty</span><span class="se">\n</span><span class="s2">1,20</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"id,qty</span><span class="se">\n</span><span class="s2">1,20</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 <span class="go">12</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
 <span class="go">Healthy</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">dep_status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">diff</span>
 <span class="go">(BrokenDeps, [Broken], None)</span>
 </code></pre></div>
 <p><code>write_bytes</code> 返回写入的字节数，12 表示比原来多了一个字节。自身校验只看 <code>train.csv</code>，因此仍然通过。深度校验发现上游变化，根节点返回 <code>BrokenDeps</code>。这里的 <code>None</code> 说明目标自身没有文件差异报告。</p>
 <h2 id="3">3. 查具体文件<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_dependency_graph</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">((</span><span class="n">n</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span> <span class="n">n</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">&quot;nodes&quot;</span><span class="p">])</span>
-<span class="go">[(&#39;clean@v1&#39;, &#39;broken_deps&#39;), (&#39;raw@v1&#39;, &#39;broken&#39;)]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">detail</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">detail</span><span class="o">.</span><span class="n">diff</span><span class="p">[</span><span class="s2">&quot;modified&quot;</span><span class="p">]</span>
-<span class="go">[{&#39;path&#39;: &#39;day.csv&#39;, &#39;old_size&#39;: 11, &#39;new_size&#39;: 12}]</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_dependency_graph</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">((</span><span class="n">n</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">n</span><span class="p">[</span><span class="s2">"status"</span><span class="p">])</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">])</span>
+<span class="go">[('clean@v1', 'broken_deps'), ('raw@v1', 'broken')]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">detail</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">detail</span><span class="o">.</span><span class="n">diff</span><span class="p">[</span><span class="s2">"modified"</span><span class="p">]</span>
+<span class="go">[{'path': 'day.csv', 'old_size': 11, 'new_size': 12}]</span>
 </code></pre></div>
 <p>图中保留了上一轮结果。检查异常节点自身后，就能获得路径和新旧大小。哈希能发现字节变化，无法判断业务上哪个数字才正确。</p>
 <h2 id="4">4. 恢复后复验<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">original</span><span class="p">)</span>
 <span class="go">11</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
 <span class="go">Healthy</span>
 </code></pre></div>
 <p>本例把意外修改的文件从保留的原始字节恢复，所以无需更新基线。若 20 是正确的新值，建议保留旧版本，用新标签登记修订后的输入，再重新生成并登记对应下游。仅更新上游哈希不会运行派生脚本，也不能证明现有训练集已经使用了新输入。</p>

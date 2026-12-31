@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -16,7 +16,7 @@
         <link rel="prev" href="../../api/">
       
       
-        <link rel="next" href="../verify/">
+        <link rel="next" href="../query/">
       
       
         
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -1004,17 +1004,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pydsf.DSFService.find" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        find
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#pydsf.DSFService.list_all_metadata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1029,18 +1018,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        聚合视图
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#pydsf.DSFService.group" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        group
+        视图
       
     </span>
   </a>
@@ -1081,6 +1059,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pydsf.DSFService.view_delete" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1095,6 +1095,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1616,17 +1644,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pydsf.DSFService.find" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        find
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#pydsf.DSFService.list_all_metadata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1641,18 +1658,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        聚合视图
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#pydsf.DSFService.group" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        group
+        视图
       
     </span>
   </a>
@@ -1686,6 +1692,28 @@
     <span class="md-ellipsis">
       
         view_show
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view_files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pydsf.DSFService.view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        view
       
     </span>
   </a>
@@ -1745,8 +1773,8 @@
     <span class="n">force_heal</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">overwrite</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">deps_check</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span>
-        <span class="s2">&quot;none&quot;</span><span class="p">,</span> <span class="s2">&quot;recorded&quot;</span><span class="p">,</span> <span class="s2">&quot;quick&quot;</span><span class="p">,</span> <span class="s2">&quot;full&quot;</span>
-    <span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;full&quot;</span><span class="p">,</span>
+        <span class="s2">"none"</span><span class="p">,</span> <span class="s2">"recorded"</span><span class="p">,</span> <span class="s2">"quick"</span><span class="p">,</span> <span class="s2">"full"</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="n">script_commit</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">extra</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">jobs</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -1754,6 +1782,8 @@
         <span class="n"><span title="typing.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span>
     <span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sha256</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">files</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span> <span class="o">|</span> <span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">measure</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -1917,6 +1947,29 @@
 更新基线会沿用此设置，覆盖登记时需重新指定。默认关闭。</p>
           </div>
         </li>
+        <li class="doc-section-item field-body">
+            <b><code>files</code></b>
+              (<code><span title="list">list</span>[<span title="dict">dict</span>] or <span title="str">str</span></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>数据集内全部普通文件的清单，或保存该清单的 JSONL 文件路径。每项含 <code>path</code>（相对路径）和
+<code>size</code>，可选 <code>sha256</code>（小写十六进制）和 <code>source</code>（来源说明，原样保存）。带 <code>sha256</code> 的文件
+不读取内容，其余文件由 DSF 读取并计算。清单必须与目录一致，多一项、少一项或大小不符都会拒绝。
+这样登记的数据集以各文件的 SHA-256 构造根哈希，<code>merkle_version</code> 为 3。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>measure</code></b>
+              (<code><span title="bool">bool</span></code>, 默认：
+                  <code>False</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>仅与 <code>files</code> 一起使用。为 True 时读取全部文件，并与清单中的 <code>sha256</code> 逐个比对。</p>
+          </div>
+        </li>
     </ul>
 
 
@@ -1978,14 +2031,14 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;v2&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">script</span><span class="p">),</span>
-<span class="gp">... </span>             <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">],</span> <span class="n">deps_check</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">,</span>
-<span class="gp">... </span>             <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">},</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">sha256</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;archive@v2&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">],</span> <span class="n">m</span><span class="o">.</span><span class="n">last_verified_at</span>
-<span class="go">(&#39;archive@v2&#39;, 1, 8, None)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">&quot;archive@v2&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">sha256</span>
-<span class="go">&#39;7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c&#39;</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"archive"</span><span class="p">,</span> <span class="s2">"v2"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">script</span><span class="p">),</span>
+<span class="gp">... </span>             <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">"raw@v1"</span><span class="p">],</span> <span class="n">deps_check</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
+<span class="gp">... </span>             <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"batch"</span><span class="p">:</span> <span class="mi">8</span><span class="p">},</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">sha256</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"archive@v2"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">"batch"</span><span class="p">],</span> <span class="n">m</span><span class="o">.</span><span class="n">last_verified_at</span>
+<span class="go">('archive@v2', 1, 8, None)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">"archive@v2"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">sha256</span>
+<span class="go">'7e4b29da6821d0313f04aed4be7ba26a6b37bd1082bb219550bd5c6076b7b75c'</span>
 </code></pre></div>
     <p>新 ID 引用同一数据目录，没有复制文件。None 表示还没有独立校验记录。最后一行可与供应商清单比对。</p>
 
@@ -2005,7 +2058,7 @@
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">promote</span><span class="p">(</span>
     <span class="n">ids</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]],</span>
     <span class="n">keep</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">check</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;none&quot;</span><span class="p">,</span> <span class="s2">&quot;quick&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;quick&quot;</span><span class="p">,</span>
+    <span class="n">check</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"none"</span><span class="p">,</span> <span class="s2">"quick"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"quick"</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span>
 </code></pre></div>
@@ -2105,14 +2158,14 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span> <span class="o">=</span> <span class="n">demo</span><span class="o">.</span><span class="n">with_global</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">,</span> <span class="s2">&quot;raw@v1&quot;</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"clean@v1"</span><span class="p">,</span> <span class="s2">"raw@v1"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">preview</span> <span class="o">=</span> <span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;outcome&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">preview</span><span class="p">]</span>
-<span class="go">[(&#39;raw@v1&#39;, &#39;moved&#39;), (&#39;clean@v1&#39;, &#39;moved&#39;)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"outcome"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">preview</span><span class="p">]</span>
+<span class="go">[('raw@v1', 'moved'), ('clean@v1', 'moved')]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">==</span> <span class="n">preview</span>
 <span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">([</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">])[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;outcome&quot;</span><span class="p">]</span>
-<span class="go">&#39;already_global&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shared</span><span class="o">.</span><span class="n">promote</span><span class="p">([</span><span class="s2">"raw@v1"</span><span class="p">])[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"outcome"</span><span class="p">]</span>
+<span class="go">'already_global'</span>
 </code></pre></div>
     <p>输入先写了派生集，执行时仍先转移原始登记。最后一次重跑没有重复写入。</p>
 
@@ -2199,101 +2252,12 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">BackendAddr</span><span class="o">.</span><span class="n">private</span><span class="p">())</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">BackendAddr</span><span class="o">.</span><span class="n">private</span><span class="p">())</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">]</span>
-<span class="go">(&#39;raw@v1&#39;, 1, 11, 7)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">"batch"</span><span class="p">]</span>
+<span class="go">('raw@v1', 1, 11, 7)</span>
 </code></pre></div>
     <p>11 是登记时普通文件的字节总数。读取此字段不会扫描目录。</p>
-
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h2 id="pydsf.DSFService.find" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">find</span>
-
-
-<a href="#pydsf.DSFService.find" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">find</span><span class="p">(</span>
-    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
-    <span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="ScopedMetaData (pydsf.pydsf.ScopedMetaData)" href="../types/#pydsf.ScopedMetaData">ScopedMetaData</a></span><span class="p">]</span>
-</code></pre></div>
-
-    <div class="doc doc-contents first">
-
-        <p>按多个条件筛选登记，无需分组。</p>
-
-
-<p><span class="doc-section-title">参数：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-            <b><code>where</code></b>
-              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>同时满足的条件，空列表选中全部登记。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>scope</code></b>
-              (<code>(<span title="all">all</span>, <span title="private">private</span>, &#39;global&#39;)</code>, 默认：
-                  <code>&#34;all&#34;</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>默认保留两库中的每条登记，包括同名 ID。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>prefix</code></b>
-              (<code><span title="str">str</span></code>, 默认：
-                  <code>None</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>ID 前缀。</p>
-          </div>
-        </li>
-    </ul>
-
-
-<p><span class="doc-section-title">返回：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-              <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="ScopedMetaData (pydsf.pydsf.ScopedMetaData)" href="../types/#pydsf.ScopedMetaData">ScopedMetaData</a>]</code>
-          –
-          <div class="doc-md-description">
-            <p>按 ID 排序的登记及来源。</p>
-          </div>
-        </li>
-    </ul>
-
-
-<p><span class="doc-section-title">引发：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-              <code><span title="ValueError">ValueError</span></code>
-            –
-          <div class="doc-md-description">
-            <p>条件语法、比较类型或范围无效。</p>
-          </div>
-        </li>
-    </ul>
-
-
-<p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">find</span><span class="p">([</span><span class="s2">&quot;extra.batch &gt;= 5&quot;</span><span class="p">,</span> <span class="s2">&quot;extra.source in (lab, field)&quot;</span><span class="p">],</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">&quot;ra&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
-<span class="go">[&#39;raw@v1&#39;]</span>
-</code></pre></div>
-    <p>raw 的批次号为 7，来源为 lab，同时满足两个条件。</p>
 
 
     </div>
@@ -2347,93 +2311,16 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_all_metadata</span><span class="p">())</span>
-<span class="go">[&#39;clean@v1&#39;, &#39;raw@v1&#39;]</span>
+<span class="go">['clean@v1', 'raw@v1']</span>
 </code></pre></div>
     <p>列表元素通过属性访问。需要区分同名登记时同时检查 <code>item.backend</code>。</p>
 
 
     </div>
 
-</div><h2 id="_2">聚合视图<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p><a href="../../views/">分组规则与完整示例</a></p>
+</div><h2 id="_2">视图<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p><a href="../../views/">面板的含义与完整示例</a>。查询的写法见<a href="../../query/">查询算子</a>。</p>
 
-
-<div class="doc doc-object doc-function">
-
-
-<h2 id="pydsf.DSFService.group" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">group</span>
-
-
-<a href="#pydsf.DSFService.group" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">group</span><span class="p">(</span>
-    <span class="n">group_by</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
-    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
-</code></pre></div>
-
-    <div class="doc doc-contents first">
-
-        <p>按元数据临时分组，不保存规则。</p>
-
-
-<p><span class="doc-section-title">参数：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-            <b><code>group_by</code></b>
-              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>按层级排列的表达式。数组元素或跨月区间可以进入多个分组。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>where</code></b>
-              (<code><span title="list">list</span>[<span title="str">str</span>]</code>, 默认：
-                  <code>None</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>筛选条件，多个条件同时满足时才纳入。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>scope</code></b>
-              (<code><span title="str">str</span></code>, 默认：
-                  <code>&#39;all&#39;</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>默认合并两个注册中心，同名登记私有优先。</p>
-          </div>
-        </li>
-    </ul>
-
-
-<p><span class="doc-section-title">返回：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-              <code><span title="dict">dict</span></code>
-          –
-          <div class="doc-md-description">
-            <p>完整分组树。每层的 dataset_count 和 total_bytes 按成员去重。</p>
-          </div>
-        </li>
-    </ul>
-
-
-<p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">group</span><span class="p">([</span><span class="s2">&quot;tag&quot;</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;extra.source = lab&quot;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">&quot;groups&quot;</span><span class="p">][</span><span class="s2">&quot;v1&quot;</span><span class="p">][</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">]</span>
-<span class="go">11</span>
-</code></pre></div>
-    <p>只有原始登记的来源为 lab，因此结果为 11 字节。</p>
-
-
-    </div>
-
-</div>
 
 <div class="doc doc-object doc-function">
 
@@ -2445,9 +2332,7 @@
 <a href="#pydsf.DSFService.view_create" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_create</span><span class="p">(</span>
     <span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-    <span class="n">group_by</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
-    <span class="n">where</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;private&quot;</span><span class="p">,</span> <span class="s2">&quot;global&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="../query/#pydsf.query.Query">Query</a></span><span class="p">,</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]],</span>
     <span class="n">description</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">overwrite</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2456,7 +2341,7 @@
 
     <div class="doc doc-contents first">
 
-        <p>校验表达式并保存视图，返回覆盖情况。</p>
+        <p>把一条查询保存为视图，返回它当前选中的数据。</p>
 
 
 <p><span class="doc-section-title">参数：</span></p>
@@ -2470,29 +2355,11 @@
           </div>
         </li>
         <li class="doc-section-item field-body">
-            <b><code>group_by</code></b>
-              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
+            <b><code>plan</code></b>
+              (<code><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="../query/#pydsf.query.Query">Query</a> or <span title="dict">dict</span></code>)
           –
           <div class="doc-md-description">
-            <p>分组键和可选的筛选条件。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>where</code></b>
-              (<code><span title="list">list</span>[<span title="str">str</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>分组键和可选的筛选条件。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>scope</code></b>
-              (<code><span title="str">str</span></code>, 默认：
-                  <code>&#39;all&#39;</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>数据来源。全局定义必须显式指定 global。</p>
+            <p>要保存的查询。其中的 <code>check</code> 步骤不保存。第一个 <code>group_by</code> 的键是浏览时的分组层级。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -2522,7 +2389,7 @@
 )
           –
           <div class="doc-md-description">
-            <p>定义保存位置，默认私有库。全局库需要管理组权限。</p>
+            <p>定义保存位置，默认私有库。保存到全局库需要管理组权限，并且查询的范围必须是 global。</p>
           </div>
         </li>
     </ul>
@@ -2534,15 +2401,36 @@
               <code><span title="dict">dict</span></code>
           –
           <div class="doc-md-description">
-            <p>dataset_count 表示纳入的登记数，missing 按分组键列出缺值数。</p>
+            <p>dataset_count 是选中的登记数，missing 按分组键列出没有值的登记数。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">引发：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="ValueError">ValueError</span></code>
+            –
+          <div class="doc-md-description">
+            <p>查询有错。此时不保存。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="FileExistsError">FileExistsError</span></code>
+            –
+          <div class="doc-md-description">
+            <p>已有同名视图，且没有传 overwrite。</p>
           </div>
         </li>
     </ul>
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;sources&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;extra.source&quot;</span><span class="p">])[</span><span class="s2">&quot;missing&quot;</span><span class="p">]</span>
-<span class="go">{&#39;extra.source&#39;: 1}</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span><span class="p">,</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">by_source</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">col</span><span class="p">(</span><span class="s2">"extra.source"</span><span class="p">))</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"sources"</span><span class="p">,</span> <span class="n">by_source</span><span class="p">)[</span><span class="s2">"missing"</span><span class="p">]</span>
+<span class="go">{'source': 1}</span>
 </code></pre></div>
     <p>派生登记没有来源键，查看时归入未设置组。</p>
 
@@ -2567,12 +2455,14 @@
     <div class="doc doc-contents first">
 
         <p>列出可见视图和来源。省略目标时保留两个库的同名定义。</p>
+<p>每项有 name、description、plan、分组键 keys、每一步的可读写法 steps、owner 和 source。</p>
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">v</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_list</span><span class="p">()]</span>
-<span class="go">[(&#39;tags&#39;, &#39;private&#39;)]</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">()))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">v</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="s2">"keys"</span><span class="p">])</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_list</span><span class="p">()]</span>
+<span class="go">[('tags', 'private', ['tag'])]</span>
 </code></pre></div>
 
 
@@ -2598,7 +2488,8 @@
 
     <div class="doc doc-contents first">
 
-        <p>按当前元数据展开视图。重名时私有优先。</p>
+        <p>按当前元数据统计视图选中的数据。重名时私有优先。</p>
+<p>每一组的数据集数、文件数和字节数按登记去重，与查询里的聚合无关。</p>
 
 
 <p><span class="doc-section-title">参数：</span></p>
@@ -2645,9 +2536,141 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_show</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">&quot;v1&quot;</span><span class="p">,</span> <span class="n">members</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">&quot;members&quot;</span><span class="p">]</span>
-<span class="go">[&#39;clean@v1&#39;, &#39;raw@v1&#39;]</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">()))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_show</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">"v1"</span><span class="p">,</span> <span class="n">members</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">"members"</span><span class="p">]</span>
+<span class="go">['clean@v1', 'raw@v1']</span>
+</code></pre></div>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view_files" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view_files</span>
+
+
+<a href="#pydsf.DSFService.view_files" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view_files</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">search</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">offset</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">1000</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>分页列出视图选中的文件，按数据集 ID 和相对路径排序。</p>
+<p>从 <code>datasets()</code> 开始的视图列出成员登记的全部文件，从 <code>files()</code> 开始的视图只列出查询选中的文件。</p>
+
+
+<p><span class="doc-section-title">参数：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>name</code></b>
+              (<code><span title="str">str</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>已保存的视图名。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>at</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>以斜杠分隔的组路径，只列这一组的文件。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>search</code></b>
+              (<code><span title="str">str</span></code>, 默认：
+                  <code>&#39;&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>只保留“数据集 ID/相对路径”里含有这段文字的文件，不分大小写。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>offset</code></b>
+              (<code><span title="int">int</span></code>, 默认：
+                  <code>0</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>跳过的文件数和本页最多返回的文件数。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>limit</code></b>
+              (<code><span title="int">int</span></code>, 默认：
+                  <code>0</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>跳过的文件数和本页最多返回的文件数。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">返回：</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="dict">dict</span></code>
+          –
+          <div class="doc-md-description">
+            <p>total 是符合条件的文件总数。files 的每项有 dataset_id、registry、rel_path、path、size、sha256 和 extra。</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">()))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_files</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">"v1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">page</span><span class="p">[</span><span class="s2">"total"</span><span class="p">],</span> <span class="p">[</span><span class="n">f</span><span class="p">[</span><span class="s2">"rel_path"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">page</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]]</span>
+<span class="go">(2, ['train.csv', 'day.csv'])</span>
+</code></pre></div>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="pydsf.DSFService.view" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">view</span>
+
+
+<a href="#pydsf.DSFService.view" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">view</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="../query/#pydsf.query.Query">Query</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>取回视图保存的查询，可以执行，也可以接着写算子。重名时私有优先。</p>
+
+
+<p><span class="doc-section-title">示例：</span></p>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span><span class="p">,</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">()))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{'tag': 'v1', 'n': 2}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"n"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">5</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[]</span>
 </code></pre></div>
 
 
@@ -2674,8 +2697,9 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;tag&quot;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_delete</span><span class="p">(</span><span class="s2">&quot;tags&quot;</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">,</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">()))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_delete</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">view_list</span><span class="p">()</span>
 <span class="go">[]</span>
 </code></pre></div>
@@ -2736,13 +2760,13 @@
         
         
           
-          <a href="../verify/" class="md-footer__link md-footer__link--next" aria-label="下一页: 校验与基线">
+          <a href="../query/" class="md-footer__link md-footer__link--next" aria-label="下一页: 查询算子">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 下一页
               </span>
               <div class="md-ellipsis">
-                校验与基线
+                查询算子
               </div>
             </div>
             <div class="md-footer__button md-icon">

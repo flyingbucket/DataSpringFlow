@@ -6,14 +6,14 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
         <link rel="canonical" href="https://flyingbucket.github.io/DataSpringFlow/views/">
       
       
-        <link rel="prev" href="../filters/">
+        <link rel="prev" href="../query/">
       
       
         <link rel="next" href="../profiles/">
@@ -27,7 +27,7 @@
     
     
       
-        <title>聚合视图 - DataSpringFlow</title>
+        <title>视图 - DataSpringFlow</title>
       
     
     
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              聚合视图
+              视图
             
           </span>
         </div>
@@ -545,14 +545,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -589,7 +589,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -607,7 +607,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -636,35 +636,18 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        先试算，再保存
+        创建和查看
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="先试算，再保存">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        支持的表达式
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#python" class="md-nav__link">
+  <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Python 示例
+        面板和查询结果
       
     </span>
   </a>
@@ -673,6 +656,17 @@
       
         <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        命令行
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         分享与权限
@@ -1027,6 +1021,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1526,35 +1548,18 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        先试算，再保存
+        创建和查看
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="先试算，再保存">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        支持的表达式
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#python" class="md-nav__link">
+  <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Python 示例
+        面板和查询结果
       
     </span>
   </a>
@@ -1563,6 +1568,17 @@
       
         <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        命令行
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         分享与权限
@@ -1600,93 +1616,90 @@
 
 
 
-<h1 id="_1">按元数据分组<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h1 id="_1">视图<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">从 v0.4.0 开始支持</p>
-<p>请先<a href="../start/">安装 v0.5.0 的 CLI 和 Python 包</a>，打开可写库前先看<a href="../upgrade/">数据库升级说明</a>。</p>
+<p>v0.5.2 起，视图保存的是一条<a href="../query/">查询</a>。此前用 <code>--group-by</code> 和 <code>--where</code> 创建的视图需要重新创建，见<a href="../upgrade/">升级说明</a>。</p>
 </div>
-<p>视图保存筛选和分组规则。每次查看时都从注册中心读取最新元数据，不扫描数据目录。它没有内容哈希，不能作为依赖。删除视图只移除规则。</p>
-<h2 id="_2">先试算，再保存<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>假设每个交付目录单独登记，登记时写入 <code>extra.vendor</code>、<code>extra.dataset</code>、<code>extra.schema</code>、<code>extra.start</code> 和 <code>extra.end</code>。可以先看来源，再按市场、数据格式和月份保存视图。</p>
-<div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>list<span class="w"> </span>--group-by<span class="w"> </span>extra.vendor
-dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>by-month<span class="w"> </span>--where<span class="w"> </span><span class="s1">&#39;extra.vendor = databento&#39;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--group-by<span class="w"> </span>extra.dataset<span class="w"> </span>--group-by<span class="w"> </span>extra.schema<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--group-by<span class="w"> </span><span class="s1">&#39;months(extra.start, extra.end)&#39;</span><span class="w"> </span>--scope<span class="w"> </span>all
+<p>视图是起了名字的查询。它像一个虚拟的数据集：选中一批登记和文件，有总量、健康状况和成员列表。每次查看都读取注册中心里最新的元数据，不扫描数据目录。视图没有根哈希，不能作为依赖；删除视图只移除这条查询。</p>
+<h2 id="_2">创建和查看<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p>在<a href="../examples/">示例环境</a>中运行。</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">date_range</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">query</span> <span class="k">as</span> <span class="n">q</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"start"</span><span class="p">:</span> <span class="s2">"2026-03-31"</span><span class="p">,</span> <span class="s2">"end"</span><span class="p">:</span> <span class="s2">"2026-05-01"</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">by_month</span> <span class="o">=</span> <span class="p">(</span>
+<span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"extra.source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"lab"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">month</span><span class="o">=</span><span class="n">date_range</span><span class="p">(</span><span class="s2">"extra.start"</span><span class="p">,</span> <span class="s2">"extra.end"</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">))</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">explode</span><span class="p">(</span><span class="s2">"month"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"month"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">(),</span> <span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">"total_bytes"</span><span class="p">))</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">"by-month"</span><span class="p">,</span> <span class="n">by_month</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"lab data by month"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="p">[</span><span class="s2">"dataset_count"</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">"missing"</span><span class="p">]</span>
+<span class="go">(1, {'month': 0})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_show</span><span class="p">(</span><span class="s2">"by-month"</span><span class="p">,</span> <span class="n">members</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">"groups"</span><span class="p">])</span>
+<span class="go">['2026-03', '2026-04']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">"dataset_count"</span><span class="p">],</span> <span class="n">tree</span><span class="p">[</span><span class="s2">"total_bytes"</span><span class="p">]</span>
+<span class="go">(1, 11)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">"groups"</span><span class="p">][</span><span class="s2">"2026-04"</span><span class="p">][</span><span class="s2">"members"</span><span class="p">]</span>
+<span class="go">['raw@v1']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">f</span><span class="p">[</span><span class="s2">"rel_path"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_files</span><span class="p">(</span><span class="s2">"by-month"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">"2026-04"</span><span class="p">)[</span><span class="s2">"files"</span><span class="p">]]</span>
+<span class="go">['day.csv']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">((</span><span class="n">r</span><span class="p">[</span><span class="s2">"month"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"bytes"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"by-month"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">())</span>
+<span class="go">[('2026-03', 11), ('2026-04', 11)]</span>
+</code></pre></div>
+<p>创建时返回选中的数据集数，以及每个分组键上没有值的数据集数，便于发现登记遗漏。没有值的归到 <code>(未设置)</code> 组，改正元数据后再查看即可。<code>svc.view(名称)</code> 取回保存的查询，可以直接执行，也可以接着写算子。</p>
+<h2 id="_3">面板和查询结果<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>一个视图有两种读法，数字的含义不同。</p>
+<p><strong>面板</strong>回答“这个视图里有哪些数据”。<code>view_show</code>、<code>view_files</code> 和网页的主体都是面板。它取查询里第一个 <code>group_by</code> 之前的行，这些行所属的登记就是视图的成员；没有 <code>group_by</code> 时取全部的行。分组层级是这个 <code>group_by</code> 的键，按书写顺序排列。每一组的数据集数、文件数和字节数都按登记去重：上例的登记同时出现在三月和四月，两个月各算一次，顶层也只算一次，所以是 11 字节。</p>
+<p><strong>查询结果</strong>是 <code>svc.view(名称).collect()</code> 和 <code>dsf collect --view</code> 返回的行，<a href="../query/#rows">聚合按行计算</a>，不做任何额外的去重。</p>
+<p>每层的统计包括数据集数、文件数、字节数、四种校验状态的数量、最早的校验时间 <code>oldest_verified_at</code> 和最近的登记时间 <code>latest_created_at</code>。<code>never_verified</code> 表示有成员从未校验。时间是 UTC 的 Unix 秒。</p>
+<p>从 <code>svc.files()</code> 开始的视图选中的是文件：文件数和字节数只算查询选中的那些文件，<code>view_files</code> 列出的也是它们。从 <code>svc.datasets()</code> 开始的视图列出成员登记的全部文件。</p>
+<p>一次查看最多处理 200 万条成员与分组的对应关系。很大的视图可以用 <code>at</code> 和 <code>depth</code> 分段查看。</p>
+<h2 id="_4">命令行<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<p>视图文件有 <code>name</code>、可选的 <code>description</code> 和 <code>plan</code>，<code>plan</code> 的写法见<a href="../query/#cli">查询的文件格式</a>。</p>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">by-month</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lab data by month</span>
+<span class="nt">plan</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">datasets</span>
+<span class="w">  </span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">eq</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="nv">extra.source</span><span class="p p-Indicator">},</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">lit</span><span class="p">:</span><span class="w"> </span><span class="nv">lab</span><span class="p p-Indicator">}]}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">with_columns</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">month</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">date_range</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="nv">extra.start</span><span class="p p-Indicator">},</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="nv">extra.end</span><span class="p p-Indicator">},</span><span class="w"> </span><span class="nv">month</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">explode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">month</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">group_by</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">month</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="nv">month</span><span class="p p-Indicator">}}</span>
+<span class="w">      </span><span class="nt">agg</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">n</span><span class="p">:</span><span class="w"> </span><span class="nv">count</span><span class="p p-Indicator">,</span><span class="nt"> bytes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">sum</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="nv">total_bytes</span><span class="p p-Indicator">}}}</span>
+</code></pre></div>
+<div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>--file<span class="w"> </span>by-month.yaml
 dsf<span class="w"> </span>view<span class="w"> </span>list<span class="w"> </span>--json
 dsf<span class="w"> </span>view<span class="w"> </span>show<span class="w"> </span>by-month<span class="w"> </span>--depth<span class="w"> </span><span class="m">2</span>
-dsf<span class="w"> </span>view<span class="w"> </span>show<span class="w"> </span>by-month<span class="w"> </span>--at<span class="w"> </span><span class="s1">&#39;XNAS.ITCH/mbo/2026-04&#39;</span><span class="w"> </span>--members<span class="w"> </span>--json
+dsf<span class="w"> </span>view<span class="w"> </span>show<span class="w"> </span>by-month<span class="w"> </span>--at<span class="w"> </span><span class="s1">'2026-04'</span><span class="w"> </span>--members<span class="w"> </span>--json
+dsf<span class="w"> </span>view<span class="w"> </span>files<span class="w"> </span>by-month<span class="w"> </span>--at<span class="w"> </span><span class="s1">'2026-04'</span>
+dsf<span class="w"> </span>collect<span class="w"> </span>--view<span class="w"> </span>by-month<span class="w"> </span>--json
 </code></pre></div>
-<p>创建时会显示命中的数据集数和每个分组键的缺值数，便于发现登记遗漏。缺少的键归到 <code>(未设置)</code>。建议统一约定时间单位和键名，把交付类型、批次编号分别放进 <code>kind</code> 和 <code>job_id</code>。改正元数据后再查看即可。</p>
-<p><code>view show</code> 默认展开一层。<code>--json</code> 在没有指定深度时返回完整树。<code>--at</code> 以斜杠分层，值里的 <code>~</code> 写成 <code>~0</code>，<code>/</code> 写成 <code>~1</code>。<code>--members</code> 添加成员 ID 列表。每层统计数据集数、文件数、字节数、四种历史校验状态的计数、最早已知校验时间及最近登记时间。<code>never_verified</code> 表示存在从未校验的成员。时间戳是 UTC Unix 秒。</p>
-<h3 id="_3">支持的表达式<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>写法</th>
-<th>结果</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>name</code>、<code>tag</code>、<code>owner</code>、<code>path</code>、<code>status</code></td>
-<td>固定字段，缺少校验结果时为 <code>unverified</code></td>
-</tr>
-<tr>
-<td><code>created_at</code>、<code>updated_at</code>、<code>last_verified_at</code></td>
-<td>时间戳，适合配合日期函数</td>
-</tr>
-<tr>
-<td><code>extra.query.schema</code>、<code>extra."a.b"</code></td>
-<td>读取嵌套字段，双引号可保留键里的点和空格</td>
-</tr>
-<tr>
-<td><code>segment(name, 2)</code></td>
-<td>名称按点切分，从 1 开始编号</td>
-</tr>
-<tr>
-<td><code>year(X)</code>、<code>month(X)</code>、<code>day(X)</code></td>
-<td>解析 ISO 8601 时间、日期或 Unix 秒，取 UTC 日历值</td>
-</tr>
-<tr>
-<td><code>months(X, Y)</code></td>
-<td>展开从 X 开始到 Y 之前的月份，缺少 Y 时只取起始月</td>
-</tr>
-</tbody>
-</table>
-<p>v0.5.0 支持<a href="../filters/">不分组的查询</a>、数值与时间比较、<code>in</code> 和 <code>overlaps</code>。可用 <code>dsf view create --from DIR</code> <a href="../profiles/">批量导入</a>。</p>
-<p>多次使用 <code>--where</code> 表示全部满足。支持字符串比较 <code>=</code>、<code>!=</code>、前缀 <code>^=</code>、<code>exists</code> 和 <code>missing</code>。包含空格的值用双引号。数组按元素展开，相等和前缀只需一个元素匹配，不等要求有值且所有元素均不同。普通比较遇到缺值不会命中。</p>
-<p>同一成员可同时出现在多个组，父组按成员去重。每个视图最多 32 层，单次计算最多累计 200 万个成员与分组的对应关系。很大的多值视图可用 <code>--at</code> 和 <code>--depth</code> 分段查看。</p>
-<h2 id="python">Python 示例<a class="headerlink" href="#python" title="Permanent link">&para;</a></h2>
-<p>在<a href="../examples/">示例环境</a>中运行。</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;start&quot;</span><span class="p">:</span> <span class="s2">&quot;2026-03-31&quot;</span><span class="p">,</span> <span class="s2">&quot;end&quot;</span><span class="p">:</span> <span class="s2">&quot;2026-05-01&quot;</span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_create</span><span class="p">(</span><span class="s2">&quot;by-month&quot;</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;months(extra.start, extra.end)&quot;</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;extra.source = lab&quot;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="p">[</span><span class="s2">&quot;dataset_count&quot;</span><span class="p">]</span>
-<span class="go">1</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">view_show</span><span class="p">(</span><span class="s2">&quot;by-month&quot;</span><span class="p">,</span> <span class="n">members</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">tree</span><span class="p">[</span><span class="s2">&quot;groups&quot;</span><span class="p">])</span>
-<span class="go">[&#39;2026-03&#39;, &#39;2026-04&#39;]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">&quot;dataset_count&quot;</span><span class="p">],</span> <span class="n">tree</span><span class="p">[</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">]</span>
-<span class="go">(1, 11)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tree</span><span class="p">[</span><span class="s2">&quot;groups&quot;</span><span class="p">][</span><span class="s2">&quot;2026-04&quot;</span><span class="p">][</span><span class="s2">&quot;members&quot;</span><span class="p">]</span>
-<span class="go">[&#39;raw@v1&#39;]</span>
-</code></pre></div>
-<p>结束时间恰好落在五月一日零点，五月不计入。这个 11 字节的登记出现在三月和四月，顶层仍只算一次。详细参数见 <a href="../reference/registry/">Python API</a>。</p>
-<h2 id="_4">分享与权限<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
-<p>默认保存到私有库。<code>scope</code> 决定选取哪些登记，<code>all</code> 合并两个库并优先使用同名私有登记。只看全局登记时选 <code>global</code>。全局视图只允许 <code>scope: global</code>，创建、覆盖或删除需要管理组成员身份和写权限。<code>view list</code> 会列出两个来源，<code>show</code> 和 <code>export</code> 默认私有优先，可用 <code>--global</code> 指定全局定义。</p>
+<p><code>view show</code> 默认展开一层，<code>--json</code> 在没有指定深度时返回完整的树。<code>--at</code> 以斜杠分层，值里的 <code>~</code> 写成 <code>~0</code>，<code>/</code> 写成 <code>~1</code>。<code>--members</code> 附上成员 ID。<code>view files</code> 每行输出一个绝对路径，<code>--json</code> 输出包含大小、SHA-256 和附加字段的记录。同名覆盖需加 <code>--overwrite</code>。<code>dsf view create --from DIR</code> 可以<a href="../profiles/">批量导入</a>。</p>
+<h2 id="_5">分享与权限<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<p>视图默认保存到私有库。查询的 <code>scope</code> 决定读哪些登记：<code>all</code> 合并两个库并优先使用同名的私有登记，<code>global</code> 只看全局登记。保存到全局库的视图必须是 <code>scope: global</code>，创建、覆盖或删除需要管理组成员身份和写权限。<code>view list</code> 会列出两个来源，<code>show</code>、<code>files</code>、<code>export</code> 默认私有优先，可用 <code>--global</code> 指定全局定义。</p>
 <div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>view<span class="w"> </span><span class="nb">export</span><span class="w"> </span>by-month<span class="w"> </span>&gt;<span class="w"> </span>by-month.yaml
-<span class="c1"># 共享前检查字段，将 YAML 中的 scope 改为 global</span>
+<span class="c1"># 共享前检查字段，在 plan 下写上 scope: global</span>
 dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>--file<span class="w"> </span>by-month.yaml<span class="w"> </span>--global
 dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </span>by-month
 </code></pre></div>
-<p>同名覆盖需加 <code>--overwrite</code>。<code>promote</code> 不会复制视图。</p>
+<p><code>promote</code> 不会复制视图。</p>
 <h2 id="web-views">在 Web 工作台浏览视图<a class="headerlink" href="#web-views" title="Permanent link">&para;</a></h2>
-<p>运行 <code>dsf serve</code> 后打开 <code>http://127.0.0.1:8080/views</code>。v0.4.1 将每个已保存视图显示为一张卡片，列出分组规则、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组字段搜索视图。页面只读，浏览不会触发重新校验。</p>
+<p>运行 <code>dsf serve</code> 后打开 <code>http://127.0.0.1:8080/views</code>。每个已保存的视图是一张卡片，列出分组键、数据集数、文件数、总容量和最近一次校验为健康的成员占比。可以按名称、所有者或分组键搜索。页面只读，浏览不会触发重新校验。</p>
+<p>点开一个视图后，页面从上到下是：</p>
 <ol>
-<li>点击 <code>by-month</code> 卡片即可查看全部匹配成员。点击顶部的 <strong>Datasets</strong> 数量可直接跳到成员区。</li>
-<li>要缩小范围，依次点击分组卡片，例如 <code>XNAS.ITCH</code>、<code>mbo</code>、<code>2026-04</code>。统计和成员随选择更新。点击上方路径可返回任意一级，也可以复制当前网址保存筛选位置。</li>
-<li>在 <strong>Search datasets</strong> 输入名称或标签。点击成员卡片打开数据集工作台，查看登记、说明和依赖。条目较多时可搜索完整列表，或点击 <strong>Show more</strong> 分批显示。</li>
+<li><strong>概览</strong>：说明、数据集数、文件数、总容量、校验状态的分布、最早的校验时间和最近的登记时间。</li>
+<li><strong>Datasets</strong>：成员登记。可搜索，点击卡片打开该数据集的工作台。</li>
+<li><strong>Files</strong>：选中的文件，每次载入 100 个。搜索在注册中心里按“数据集 ID/相对路径”匹配，不受已载入数量的限制。</li>
+<li><strong>Group by</strong>：下一层的分组卡片。点击进入该组，上面三部分随之只显示这一组的数据。点击页面顶部的路径可返回任意一级，当前网址可以保存和分享。</li>
+<li><strong>Query</strong>：这个视图的每一步。带 <code>group_by</code> 的视图还在这里显示查询结果的前 200 行。</li>
 </ol>
-<p>接口为 <code>GET /api/views</code> 和 <code>GET /api/view?name=by-month&amp;depth=1</code>，后者还支持 <code>at</code>、<code>global=true</code> 和 <code>members=true</code>。</p>
+<p>接口为 <code>GET /api/views</code>、<code>GET /api/view?name=by-month&amp;depth=1</code>（另有 <code>at</code>、<code>global=true</code>、<code>members=true</code>）、<code>GET /api/view/files?name=by-month</code>（另有 <code>at</code>、<code>search</code>、<code>offset</code>、<code>global=true</code>）和 <code>GET /api/view/result?name=by-month</code>。</p>
 
 
 
@@ -1722,7 +1735,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </
       <nav class="md-footer__inner md-grid" aria-label="页脚" >
         
           
-          <a href="../filters/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 筛选登记和文件">
+          <a href="../query/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 查询算子">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1732,7 +1745,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>delete<span class="w"> </
                 上一页
               </span>
               <div class="md-ellipsis">
-                筛选登记和文件
+                查询算子
               </div>
             </div>
           </a>

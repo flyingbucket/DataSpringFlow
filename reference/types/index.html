@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -939,6 +939,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../verify/" class="md-nav__link">
         
   
@@ -1135,17 +1163,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#pydsf.FileHit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        FileHit
-      
-    </span>
-  </a>
   
 </li>
       
@@ -1673,17 +1690,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pydsf.FileHit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        FileHit
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#pydsf.FileRow" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2056,105 +2062,14 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span>
-<span class="go">&#39;raw@v1&#39;</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span>
+<span class="go">'raw@v1'</span>
 </code></pre></div>
 
 
     </div>
 
 </div>
-
-
-
-  </div>
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-class">
-
-
-
-<h2 id="pydsf.FileHit" class="doc doc-heading">
-            <span class="doc doc-object-name doc-class-name">FileHit</span>
-
-
-<a href="#pydsf.FileHit" class="headerlink" title="Permanent link">&para;</a></h2>
-
-
-    <div class="doc doc-contents first">
-
-
-
-        <p>一次文件查询命中的普通文件。路径和摘要来自登记快照。</p>
-
-
-<p><span class="doc-section-title">属性：</span></p>
-    <ul>
-        <li class="doc-section-item field-body">
-          <b><code><span title="pydsf.FileHit.dataset_id">dataset_id</span></code></b>
-              (<code><span title="str">str</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>所属登记的 ID。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="pydsf.FileHit.path, rel_path">path, rel_path</span></code></b>
-              (<code><span title="pathlib.Path">Path</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>绝对路径和登记内的相对路径。单文件的相对路径为 <code>.</code>。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="pydsf.FileHit.size">size</span></code></b>
-              (<code><span title="int">int</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>文件字节数。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="pydsf.FileHit.content_hash, sha256">content_hash, sha256</span></code></b>
-              (<code>(<span title="str">str</span>, <span title="optional">optional</span>)</code>)
-          –
-          <div class="doc-md-description">
-            <p>BLAKE3 十六进制摘要始终存在。未计算 SHA-256 时 sha256 为 None。</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="pydsf.FileHit.extra">extra</span></code></b>
-              (<code><span title="dict">dict</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>文件附加字段。</p>
-          </div>
-        </li>
-    </ul>
-
-
-
-
-
-
-
-
-
-
-
-<div class="doc doc-children">
-
-
-
-
-
-
-
-
-
 
 
 
@@ -2221,7 +2136,8 @@
               (<code><span title="str">str</span></code>)
           –
           <div class="doc-md-description">
-            <p>BLAKE3 摘要的 64 位十六进制编码。</p>
+            <p>参与根哈希的文件摘要，64 位十六进制编码。默认是 BLAKE3；按文件清单登记的数据集
+（<code>merkle_version</code> 为 3）是 SHA-256，与 <code>sha256</code> 相同。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -2229,7 +2145,24 @@
               (<code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>)
           –
           <div class="doc-md-description">
-            <p>普通文件实测的 SHA-256 小写十六进制串。未启用、目录和符号链接返回 None。</p>
+            <p>普通文件的 SHA-256 小写十六进制串。未启用和目录返回 None；默认规则下符号链接也返回 None。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileRow.digest_origin">digest_origin</span></code></b>
+              (<code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>仅按文件清单登记的数据集有值。<code>provided</code> 表示摘要由登记方给出、未读取内容；
+<code>measured</code> 表示由 DSF 读取计算，或已通过一次完整校验。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.FileRow.digest_source">digest_source</span></code></b>
+              (<code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>登记方在清单里填写的来源说明，原样保存。</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -2330,9 +2263,9 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">dep_status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">diff</span>
-<span class="go">(Healthy, [Healthy], &#39;full&#39;, None)</span>
+<span class="go">(Healthy, [Healthy], 'full', None)</span>
 </code></pre></div>
 
 
@@ -2753,7 +2686,7 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">addr</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">private</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">addr</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">addr</span><span class="p">))</span>
 <span class="go">1</span>
 </code></pre></div>
 
@@ -2861,9 +2794,9 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">remote</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">remote_global</span><span class="p">(</span><span class="s2">&quot;https://example.invalid&quot;</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">remote</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">remote_global</span><span class="p">(</span><span class="s2">"https://example.invalid"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
-<span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">remote</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">remote</span><span class="p">)</span>
 <span class="gp">... </span><span class="k">except</span> <span class="ne">NotImplementedError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
 <span class="go">NotImplementedError</span>

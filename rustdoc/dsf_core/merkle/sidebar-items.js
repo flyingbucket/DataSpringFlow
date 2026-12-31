@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["VERSION"],"enum":["EntryType","VerifyMode"],"fn":["default_jobs","hash_entries","reduce","scan"],"struct":["FileMerkleTree","FileRow","HashOptions","ProgressEvent","ScanEntry"],"type":["Extra","HashRes","Progress"]};
+window.SIDEBAR_ITEMS = {"constant":["SHA256_LEAVES","VERSION"],"enum":["EntryType","Origin","VerifyMode"],"fn":["default_jobs","hash_entries","reduce","scan","supported"],"struct":["FileMerkleTree","FileRow","HashOptions","ListedFile","ProgressEvent","ScanEntry"],"type":["Extra","HashRes","Progress"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["PyDataSetBusyStatus"],"fn":["json_object"],"struct":["PyDSFDataSet","PyDataSetStatus","PyDataSetVerifyRes","PyFileHit","PyFileRow","PyMetaData"]};
+window.SIDEBAR_ITEMS = {"enum":["PyDataSetBusyStatus"],"fn":["json_object"],"struct":["PyDSFDataSet","PyDataSetStatus","PyDataSetVerifyRes","PyFileRow","PyMetaData"]};

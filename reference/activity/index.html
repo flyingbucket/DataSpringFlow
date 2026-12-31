@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../filters/" class="md-nav__link">
+      <a href="../../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -919,6 +919,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1637,11 +1665,11 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Modifying</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">DatasetStatus</span><span class="o">.</span><span class="n">Busy</span><span class="p">(</span><span class="n">BusyStatus</span><span class="o">.</span><span class="n">Modifying</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Modifying</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">DatasetStatus</span><span class="o">.</span><span class="n">Busy</span><span class="p">(</span><span class="n">BusyStatus</span><span class="o">.</span><span class="n">Modifying</span><span class="p">)</span>
 <span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Free</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">busy_owner</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Free</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">busy_owner</span> <span class="ow">is</span> <span class="kc">None</span>
 <span class="go">True</span>
 </code></pre></div>
     <p>释放占用会清空占用者和起始时间，原有的哈希基线不变。</p>
@@ -1736,9 +1764,9 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Creating</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">unlock</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">busy_status</span> <span class="o">==</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Free</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">mark_status</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Creating</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">unlock</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">busy_status</span> <span class="o">==</span> <span class="n">BusyStatus</span><span class="o">.</span><span class="n">Free</span>
 <span class="go">True</span>
 </code></pre></div>
     <p>这里清除的是刚刚模拟的标记。真实事故中还需要检查有没有写到一半的文件。</p>
@@ -1845,8 +1873,8 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">delete_metadata</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">),</span> <span class="p">(</span><span class="n">clean</span> <span class="o">/</span> <span class="s2">&quot;train.csv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">delete_metadata</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">),</span> <span class="p">(</span><span class="n">clean</span> <span class="o">/</span> <span class="s2">"train.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
 <span class="go">([], True)</span>
 </code></pre></div>
     <p>派生登记已经移除，原始文件仍在磁盘上。</p>

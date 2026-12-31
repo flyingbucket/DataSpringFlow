@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,14 +545,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -580,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -999,6 +999,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1567,7 +1595,7 @@
 dsf<span class="w"> </span>profile<span class="w"> </span>list
 dsf<span class="w"> </span>profile<span class="w"> </span>show<span class="w"> </span>lab.sample/1
 dsf<span class="w"> </span>profile<span class="w"> </span>require<span class="w"> </span>raw.<span class="w"> </span>lab.sample
-<span class="nb">printf</span><span class="w"> </span><span class="s1">&#39;%s\n&#39;</span><span class="w"> </span><span class="s1">&#39;{&quot;meta_schema&quot;:&quot;lab.sample/1&quot;,&quot;source&quot;:&quot;lab&quot;,&quot;batch&quot;:7}&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>metadata.json
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s1">'{"meta_schema":"lab.sample/1","source":"lab","batch":7}'</span><span class="w"> </span>&gt;<span class="w"> </span>metadata.json
 dsf<span class="w"> </span>register<span class="w"> </span>--name<span class="w"> </span>raw.demo<span class="w"> </span>--tag<span class="w"> </span>v1<span class="w"> </span>--path<span class="w"> </span>./raw<span class="w"> </span>--script-path<span class="w"> </span>./prepare.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--extra-file<span class="w"> </span>metadata.json
 dsf<span class="w"> </span>profile<span class="w"> </span>check<span class="w"> </span>--prefix<span class="w"> </span>raw.<span class="w"> </span>--json
@@ -1587,11 +1615,11 @@ dsf<span class="w"> </span>describe<span class="w"> </span>--regenerate<span cla
 <p>初始说明的标题是 <code>lab</code>，重新生成后变为 <code>field</code>。自动说明的末行带正文的 BLAKE3 摘要。手工修改正文、移除标记或指定自有文件后，命令输出 <code>skipped</code> 并保留文件。</p>
 <h2 id="_4">批量分发<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>每个目录的第一层放置 <code>.yaml</code>、<code>.yml</code> 或 <code>.json</code> 文件，每份文件一条定义。规范文件可在上述示例顶层增加 <code>name: lab.sample</code> 和 <code>version: 1</code>，也可以使用下列封装。</p>
-<div class="language-json highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;lab.sample/2&quot;</span><span class="p">,</span><span class="nt">&quot;schema&quot;</span><span class="p">:{</span><span class="nt">&quot;dataset&quot;</span><span class="p">:{</span><span class="nt">&quot;required&quot;</span><span class="p">:[</span><span class="s2">&quot;source&quot;</span><span class="p">]}}}</span>
+<div class="language-json highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"lab.sample/2"</span><span class="p">,</span><span class="nt">"schema"</span><span class="p">:{</span><span class="nt">"dataset"</span><span class="p">:{</span><span class="nt">"required"</span><span class="p">:[</span><span class="s2">"source"</span><span class="p">]}}}</span>
 </code></pre></div>
-<p>视图文件使用 <code>dsf view export</code> 输出的格式。<code>--scope</code> 可以统一指定来源。批量导入全局视图默认使用 <code>global</code> 范围。</p>
+<p>视图文件使用 <code>dsf view export</code> 输出的格式。批量导入全局视图时，查询的范围一律改为 <code>global</code>。</p>
 <div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>profile<span class="w"> </span>add<span class="w"> </span>--from<span class="w"> </span>./profiles<span class="w"> </span>--global
-dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>--from<span class="w"> </span>./views<span class="w"> </span>--global<span class="w"> </span>--scope<span class="w"> </span>global
+dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </span>--from<span class="w"> </span>./views<span class="w"> </span>--global
 </code></pre></div>
 <p>按文件名顺序输出 JSONL，每行有 <code>file</code> 和 <code>outcome</code>。新建为 <code>created</code>，相同内容为 <code>skipped</code>，失败为 <code>failed</code> 并附带 <code>reason</code>。遇错继续，存在失败项时最终退出码为 1。视图内容不同时可传 <code>--overwrite</code>，规范不支持覆盖。</p>
 
@@ -1629,7 +1657,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </
       <nav class="md-footer__inner md-grid" aria-label="页脚" >
         
           
-          <a href="../views/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 聚合视图">
+          <a href="../views/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 视图">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1639,7 +1667,7 @@ dsf<span class="w"> </span>view<span class="w"> </span>create<span class="w"> </
                 上一页
               </span>
               <div class="md-ellipsis">
-                聚合视图
+                视图
               </div>
             </div>
           </a>

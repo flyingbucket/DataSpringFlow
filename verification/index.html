@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,14 +545,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -580,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -1027,6 +1027,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1657,12 +1685,12 @@
 <p>在<a href="../examples/">示例环境</a>中对同一份数据执行两种模式。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span><span class="n">mode</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>                             <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">last</span> <span class="o">=</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="s2">&quot;completed_bytes&quot;</span><span class="p">],</span> <span class="n">last</span><span class="p">[</span><span class="s2">&quot;bytes_read&quot;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">measure</span><span class="p">(</span><span class="s2">&quot;quick&quot;</span><span class="p">),</span> <span class="n">measure</span><span class="p">(</span><span class="s2">&quot;full&quot;</span><span class="p">)</span>
-<span class="go">((&#39;quick&#39;, 11, 0), (&#39;full&#39;, 11, 11))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="s2">"completed_bytes"</span><span class="p">],</span> <span class="n">last</span><span class="p">[</span><span class="s2">"bytes_read"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">measure</span><span class="p">(</span><span class="s2">"quick"</span><span class="p">),</span> <span class="n">measure</span><span class="p">(</span><span class="s2">"full"</span><span class="p">)</span>
+<span class="go">(('quick', 11, 0), ('full', 11, 11))</span>
 </code></pre></div>
 <p>两次都处理了 11 字节，只有 Full 读取了全部内容。生产回调应只保留最新计数或按时间采样。CLI 将进度写入标准错误，非交互环境约每 30 秒输出一次，并报告起止进度。</p>
 <h2 id="_3">读懂返回状态<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>

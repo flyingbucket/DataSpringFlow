@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["backend","config","convert_api","core","dag","merkle","service","utils","view"]};
+window.SIDEBAR_ITEMS = {"mod":["backend","config","convert_api","core","dag","merkle","query","service","utils","view"]};

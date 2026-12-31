@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -540,14 +540,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -575,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -914,6 +914,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1547,22 +1575,22 @@
 <h1 id="_1">复现实验环境<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>本节的所有示例使用同一份微型数据。你可以改名、删文件、模拟上游损坏，退出后由 Python 清理临时目录。脚本只连接自己创建的 SQLite 库，不加载本机的私有库和全局库。</p>
 <h2 id="_2">启动示例<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>先<a href="../start/">安装 v0.5.0 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
+<p>先<a href="../start/">安装 v0.5.4 的 Python 包</a>，再下载 <a href="registry_demo.py">registry_demo.py</a>。在下载目录启动交互式解释器。</p>
 <div class="language-bash highlight"><pre><span></span><code>python<span class="w"> </span>-i<span class="w"> </span>registry_demo.py
 </code></pre></div>
 <p><strong>启动输出</strong></p>
-<div class="language-text highlight"><pre><span></span><code>[&#39;clean@v1&#39;, &#39;raw@v1&#39;]
+<div class="language-text highlight"><pre><span></span><code>['clean@v1', 'raw@v1']
 11
-[&#39;train.csv&#39;]
+['train.csv']
 </code></pre></div>
 <p>两个登记各包含一个 11 字节的 CSV。派生集只改了文件名，所以第三行能按内容找到 <code>train.csv</code>。为了观察 Quick 的复用行为，脚本给两个文件设置了相同的历史修改时间，并在登记派生集时仅检查依赖结构。</p>
 <div class="relations"><b>raw@v1<small>day.csv · 11 B</small></b><span aria-label="生成">⟶</span><b>clean@v1<small>train.csv · 11 B</small></b></div>
 
 <h2 id="_3">在解释器中操作<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">&quot;day.csv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-<span class="go">[&#39;id,qty&#39;, &#39;1,2&#39;]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">dependencies</span>
-<span class="go">[&#39;raw@v1&#39;]</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">raw</span> <span class="o">/</span> <span class="s2">"day.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+<span class="go">['id,qty', '1,2']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">dependencies</span>
+<span class="go">['raw@v1']</span>
 </code></pre></div>
 <p><code>raw</code>、<code>clean</code> 是两个 <code>pathlib.Path</code> 目录。<code>svc</code> 是已连接的服务。<code>demo.db</code> 指向临时数据库，<code>demo.script</code> 指向示例脚本。示例还预先导入了 <code>BackendAddr</code>、<code>BusyStatus</code> 和 <code>DatasetStatus</code>。</p>
 <p><strong>重置方法</strong>　每个案例或 API 方法都从初始状态开始。切换案例前按 Ctrl+D 退出，再运行 <code>python -i registry_demo.py</code>。同一案例中的各个步骤按顺序执行。</p>
@@ -1574,7 +1602,7 @@
 </ul>
 <details class="example">
 <summary>查看初始化脚本的完整源码</summary>
-<div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Run with python -i registry_demo.py. Requires DataSpringFlow 0.5.0.&quot;&quot;&quot;</span>
+<div class="language-python highlight"><pre><span></span><code><span class="sd">"""Run with python -i registry_demo.py. Requires DataSpringFlow 0.5.4."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">grp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
@@ -1585,88 +1613,88 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">BackendAddr</span><span class="p">,</span> <span class="n">BusyStatus</span><span class="p">,</span> <span class="n">DSFService</span><span class="p">,</span> <span class="n">DatasetStatus</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;BackendAddr&quot;</span><span class="p">,</span> <span class="s2">&quot;BusyStatus&quot;</span><span class="p">,</span> <span class="s2">&quot;DSFService&quot;</span><span class="p">,</span> <span class="s2">&quot;DatasetStatus&quot;</span><span class="p">,</span> <span class="s2">&quot;Demo&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"BackendAddr"</span><span class="p">,</span> <span class="s2">"BusyStatus"</span><span class="p">,</span> <span class="s2">"DSFService"</span><span class="p">,</span> <span class="s2">"DatasetStatus"</span><span class="p">,</span> <span class="s2">"Demo"</span><span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">Demo</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Own the temporary registry and files for one documentation example.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Own the temporary registry and files for one documentation example."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">&quot;dsf-example-&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"dsf-example-"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_tmp</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">db</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;registry.db&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;raw&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">clean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;clean&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">script</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;prepare.py&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">script</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">&quot;# copy day.csv to train.csv</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">db</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"registry.db"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"raw"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"clean"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">script</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"prepare.py"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">script</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"# copy day.csv to train.csv</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
 
-        <span class="c1"># JSON is valid YAML. Do not connect to a workstation&#39;s global registry.</span>
-        <span class="n">config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;config&quot;</span> <span class="o">/</span> <span class="s2">&quot;dataspringflow&quot;</span> <span class="o">/</span> <span class="s2">&quot;config.yaml&quot;</span>
+        <span class="c1"># JSON is valid YAML. Do not connect to a workstation's global registry.</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"config"</span> <span class="o">/</span> <span class="s2">"dataspringflow"</span> <span class="o">/</span> <span class="s2">"config.yaml"</span>
         <span class="n">config</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">config</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
             <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
                 <span class="p">{</span>
-                    <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;private_sqlite_cfg&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;db_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">)},</span>
-                        <span class="s2">&quot;global_repos&quot;</span><span class="p">:</span> <span class="p">[],</span>
+                    <span class="s2">"backend"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"private_sqlite_cfg"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"db_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">)},</span>
+                        <span class="s2">"global_repos"</span><span class="p">:</span> <span class="p">[],</span>
                     <span class="p">}</span>
                 <span class="p">}</span>
             <span class="p">),</span>
-            <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">,</span>
+            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config_home</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
         <span class="k">with</span> <span class="n">patch</span><span class="o">.</span><span class="n">dict</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">XDG_CONFIG_HOME</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">svc</span> <span class="o">=</span> <span class="n">DSFService</span><span class="p">()</span>
 
-        <span class="k">for</span> <span class="n">folder</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="s2">&quot;day.csv&quot;</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clean</span><span class="p">,</span> <span class="s2">&quot;train.csv&quot;</span><span class="p">)]:</span>
+        <span class="k">for</span> <span class="n">folder</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"day.csv"</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clean</span><span class="p">,</span> <span class="s2">"train.csv"</span><span class="p">)]:</span>
             <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">()</span>
             <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">name</span>
-            <span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;id,qty</span><span class="se">\n</span><span class="s2">1,2</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"id,qty</span><span class="se">\n</span><span class="s2">1,2</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
             <span class="c1"># Use a fixed, old timestamp so Quick can reuse the hash immediately.</span>
             <span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="mi">1704067200</span><span class="p">,</span> <span class="mi">1704067200</span><span class="p">))</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">svc</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-            <span class="s2">&quot;raw&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;v1&quot;</span><span class="p">,</span>
+            <span class="s2">"raw"</span><span class="p">,</span>
+            <span class="s2">"v1"</span><span class="p">,</span>
             <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="p">),</span>
             <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">script</span><span class="p">),</span>
-            <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;source&quot;</span><span class="p">:</span> <span class="s2">&quot;lab&quot;</span><span class="p">,</span> <span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="mi">7</span><span class="p">},</span>
+            <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"lab"</span><span class="p">,</span> <span class="s2">"batch"</span><span class="p">:</span> <span class="mi">7</span><span class="p">},</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">svc</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-            <span class="s2">&quot;clean&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;v1&quot;</span><span class="p">,</span>
+            <span class="s2">"clean"</span><span class="p">,</span>
+            <span class="s2">"v1"</span><span class="p">,</span>
             <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clean</span><span class="p">),</span>
             <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">script</span><span class="p">),</span>
-            <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">],</span>
-            <span class="n">deps_check</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">,</span>
+            <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">"raw@v1"</span><span class="p">],</span>
+            <span class="n">deps_check</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">with_global</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Attach a second disposable SQLite registry, without changing OS groups.&quot;&quot;&quot;</span>
-        <span class="n">shared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;global.yaml&quot;</span>
+<span class="w">        </span><span class="sd">"""Attach a second disposable SQLite registry, without changing OS groups."""</span>
+        <span class="n">shared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"global.yaml"</span>
         <span class="n">shared</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
             <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
                 <span class="p">{</span>
-                    <span class="s2">&quot;groups&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;admin&quot;</span><span class="p">:</span> <span class="n">grp</span><span class="o">.</span><span class="n">getgrgid</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getegid</span><span class="p">())</span><span class="o">.</span><span class="n">gr_name</span><span class="p">,</span>
-                        <span class="s2">&quot;auditor&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="s2">"groups"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"admin"</span><span class="p">:</span> <span class="n">grp</span><span class="o">.</span><span class="n">getgrgid</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getegid</span><span class="p">())</span><span class="o">.</span><span class="n">gr_name</span><span class="p">,</span>
+                        <span class="s2">"auditor"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;private_sqlite_cfg&quot;</span><span class="p">:</span> <span class="p">{</span>
-                            <span class="s2">&quot;db_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;shared&quot;</span> <span class="o">/</span> <span class="s2">&quot;registry.db&quot;</span><span class="p">)</span>
+                    <span class="s2">"backend"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"private_sqlite_cfg"</span><span class="p">:</span> <span class="p">{</span>
+                            <span class="s2">"db_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"shared"</span> <span class="o">/</span> <span class="s2">"registry.db"</span><span class="p">)</span>
                         <span class="p">},</span>
-                        <span class="s2">&quot;global_repos&quot;</span><span class="p">:</span> <span class="p">[],</span>
+                        <span class="s2">"global_repos"</span><span class="p">:</span> <span class="p">[],</span>
                     <span class="p">},</span>
                 <span class="p">}</span>
             <span class="p">),</span>
-            <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">,</span>
+            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">&quot;dataspringflow&quot;</span> <span class="o">/</span> <span class="s2">&quot;config.yaml&quot;</span>
-        <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
-        <span class="n">config</span><span class="p">[</span><span class="s2">&quot;backend&quot;</span><span class="p">][</span><span class="s2">&quot;global_repos&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;sqlite&quot;</span><span class="p">,</span> <span class="s2">&quot;config_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">shared</span><span class="p">)}</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"dataspringflow"</span> <span class="o">/</span> <span class="s2">"config.yaml"</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+        <span class="n">config</span><span class="p">[</span><span class="s2">"backend"</span><span class="p">][</span><span class="s2">"global_repos"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"sqlite"</span><span class="p">,</span> <span class="s2">"config_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">shared</span><span class="p">)}</span>
         <span class="p">]</span>
-        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
         <span class="k">with</span> <span class="n">patch</span><span class="o">.</span><span class="n">dict</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">XDG_CONFIG_HOME</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">config_home</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">DSFService</span><span class="p">()</span>
 
@@ -1674,12 +1702,12 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_tmp</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
 
 
-<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">&quot;__main__&quot;</span><span class="p">:</span>
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
     <span class="n">demo</span> <span class="o">=</span> <span class="n">Demo</span><span class="p">()</span>
     <span class="n">svc</span><span class="p">,</span> <span class="n">raw</span><span class="p">,</span> <span class="n">clean</span> <span class="o">=</span> <span class="n">demo</span><span class="o">.</span><span class="n">svc</span><span class="p">,</span> <span class="n">demo</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="n">demo</span><span class="o">.</span><span class="n">clean</span>
     <span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_all_metadata</span><span class="p">()))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="s2">&quot;clean@v1&quot;</span><span class="p">)[</span><span class="s2">&quot;shared&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;b&quot;</span><span class="p">])</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="s2">"clean@v1"</span><span class="p">)[</span><span class="s2">"shared"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"b"</span><span class="p">])</span>
 </code></pre></div>
 </details>
 

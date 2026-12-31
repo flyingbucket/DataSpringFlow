@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,14 +545,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -580,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -743,6 +743,61 @@
       目录
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v050-v054" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.0 直接升级到 v0.5.4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v053-v054" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.3 升级到 v0.5.4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v052-v053" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.2 升级到 v0.5.3
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v051-v052" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.1 升级到 v0.5.2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v050-v051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.0 升级到 v0.5.1
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v04x-v050" class="md-nav__link">
@@ -1071,6 +1126,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1567,6 +1650,61 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v050-v054" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.0 直接升级到 v0.5.4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v053-v054" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.3 升级到 v0.5.4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v052-v053" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.2 升级到 v0.5.3
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v051-v052" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.1 升级到 v0.5.2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v050-v051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        从 v0.5.0 升级到 v0.5.1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v04x-v050" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1689,6 +1827,74 @@
 
 
 <h1 id="_1">升级与备份<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h2 id="v050-v054">从 v0.5.0 直接升级到 v0.5.4<a class="headerlink" href="#v050-v054" title="Permanent link">&para;</a></h2>
+<p>v0.5.0 之后的公开发布是 v0.5.4，中间三个版本的改动都包含在内，下面几节逐一说明。先停止旧客户端和服务并备份每个库，再运行 <code>dsf self-update --version v0.5.4</code>，全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update --version v0.5.4</code>。然后逐个更新 Python 环境，见<a href="../start/#venv-install">虚拟环境安装</a>。</p>
+<p>需要处理的有两件事：首次打开可写库会迁移到 Schema v11，v0.5.0 之后打不开；旧的查询写法已删除，已保存的视图要重新创建。</p>
+<h2 id="v053-v054">从 v0.5.3 升级到 v0.5.4<a class="headerlink" href="#v053-v054" title="Permanent link">&para;</a></h2>
+<p>Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 <code>dsf serve</code>，Python 接口没有变化。</p>
+<p>这一版让 <code>dsf serve</code> 在 <code>/docs/</code> 下提供用户手册和 API 参考，导航栏多了 <strong>Docs</strong> 入口。手册随安装包一起放到数据目录的 <code>docs/</code> 下：全局安装是 <code>/var/lib/dataspringflow/docs</code>，个人安装是 <code>~/.local/share/dataspringflow/docs</code>。安装包里没有手册时，<code>/docs/</code> 会说明如何补上，其余页面不受影响。</p>
+<h2 id="v052-v053">从 v0.5.2 升级到 v0.5.3<a class="headerlink" href="#v052-v053" title="Permanent link">&para;</a></h2>
+<p>Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 <code>dsf serve</code> 即可，Python 接口没有变化。</p>
+<p>这一版只改 Web 工作台，让它在上万个数据集的注册中心里仍然可用：概览和工作台的列表每次只取一页，搜索交给服务端；依赖图可以按一个已保存的视图把数据集合并成分组节点。</p>
+<h2 id="v051-v052">从 v0.5.1 升级到 v0.5.2<a class="headerlink" href="#v051-v052" title="Permanent link">&para;</a></h2>
+<p>Schema 仍是 v11，不迁移数据库，也不生成备份。CLI、Web 服务和 Python 包需要一起换成 v0.5.2。</p>
+<p>这一版用<a href="../query/">查询算子</a>取代了字符串条件，旧写法已删除，没有兼容层：</p>
+<table>
+<thead>
+<tr>
+<th>v0.5.1</th>
+<th>v0.5.2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dsf list --where …</code>、<code>svc.find([...])</code></td>
+<td><code>svc.datasets().filter(...)</code>，命令行用 <code>dsf collect</code></td>
+</tr>
+<tr>
+<td><code>dsf files --where … --file-where …</code>、<code>svc.find_files(...)</code></td>
+<td><code>svc.files().filter(...)</code>，数据集的列写作 <code>dataset.名称</code></td>
+</tr>
+<tr>
+<td><code>dsf list --group-by …</code>、<code>svc.group([...])</code></td>
+<td><code>svc.datasets().group_by(...).agg(...)</code></td>
+</tr>
+<tr>
+<td><code>dsf view create NAME --group-by … --where … --scope …</code></td>
+<td><code>dsf view create --file F</code>，或 <code>svc.view_create(名称, 查询)</code></td>
+</tr>
+<tr>
+<td><code>extra.a = x</code>、<code>^=</code>、<code>exists</code>、<code>missing</code>、<code>in (…)</code></td>
+<td><code>col("extra.a") == "x"</code>、<code>.starts_with()</code>、<code>~….is_null()</code>、<code>.is_null()</code>、<code>.is_in([…])</code></td>
+</tr>
+<tr>
+<td><code>months(X, Y)</code> 作分组键</td>
+<td><code>with_columns(month=date_range(X, Y, "month")).explode("month")</code></td>
+</tr>
+<tr>
+<td><code>year(X)</code>、<code>month(X)</code>、<code>day(X)</code></td>
+<td><code>date_trunc("year" \| "month" \| "day", X)</code></td>
+</tr>
+<tr>
+<td><code>overlaps(A, B, C, D)</code></td>
+<td><code>(to_timestamp(A) &lt; D) &amp; (to_timestamp(B) &gt; C)</code></td>
+</tr>
+<tr>
+<td>数组字段自动按元素匹配</td>
+<td><code>.contains(值)</code>，或先 <code>explode</code></td>
+</tr>
+</tbody>
+</table>
+<p>有三处行为不同：</p>
+<ul>
+<li><strong>值有类型。</strong> 数字 <code>7</code> 和文本 <code>"7"</code> 不再相等，比较大小不再自动猜测是时间还是数字。日期请统一写成 ISO 8601 文本，或用 <code>to_timestamp</code> 换算。</li>
+<li><strong>聚合不自动去重。</strong> <code>sum</code> 按行相加，一条登记展开成几行就加几次，需要时写 <code>unique()</code>。视图面板上每一组的数据集数、文件数和字节数仍按登记去重，与以前一致。</li>
+<li><strong>文件查询包含符号链接。</strong> 只要普通文件时加上 <code>col("entry_type") == "file"</code>。</li>
+</ul>
+<p>v0.5.1 保存的视图无法读取：<code>view list</code> 会跳过它们并在日志里给出名称，<code>view show</code> 会提示重新创建。请用 <code>dsf view delete 名称</code> 删除后按新写法创建。</p>
+<h2 id="v050-v051">从 v0.5.0 升级到 v0.5.1<a class="headerlink" href="#v050-v051" title="Permanent link">&para;</a></h2>
+<p><code>files</code> 表增加 <code>digest_origin</code> 和 <code>digest_source</code> 两列，用于<a href="../manifests/#file-list">按文件清单登记</a>。首次打开可写库会自动生成 <code>dsf.db.bak-v10</code> 并迁移，也可以主动执行 <code>dsf migrate</code>。已有登记、文件摘要、依赖、视图和规范不变，无需重算哈希，已有文件行的两列为空。</p>
+<p>v0.5.0 无法打开 v11。共享库请协调所有读写者，CLI、Web 服务和 Python 包使用同一份新代码。回退方法与下一节相同，恢复的是 v10 备份。</p>
 <h2 id="v04x-v050">从 v0.4.x 升级到 v0.5.0<a class="headerlink" href="#v04x-v050" title="Permanent link">&para;</a></h2>
 <p><strong>v0.5.0 将 Schema 从 v9 升级到 v10。</strong> 先停止旧客户端和服务，对每个库单独备份。共享库应协调所有读写者，CLI、Web 服务和 Python 包需使用同一份新代码。使用官方个人安装包时运行 <code>dsf self-update --version v0.5.0</code>，全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update --version v0.5.0</code>。自更新会跳过初始化。请在打开注册中心前，逐个激活 Python 环境并运行 <code>dsf venv-install</code> 或 <code>dsf venv-install --uv</code>。</p>
 <p>首次打开可写库会自动生成同目录的 <code>dsf.db.bak-v9</code> 并迁移。也可以主动执行 <code>dsf migrate</code>，管理员对全局库执行 <code>dsf migrate --global</code>。重复执行输出 <code>Schema v10 -&gt; v10</code>，不重建备份。只读用户需等待管理员完成升级。新增的两张<a href="../schema/">规范表</a>初始为空，原有登记、文件摘要、依赖和视图不变，无需重算哈希。</p>
@@ -1716,9 +1922,9 @@
 <p>用旧版 <code>dsf show-config</code> 确认库路径。列出要保留的 ID、实际数据挂载点和依赖顺序。名称含斜杠、空格或非 ASCII 字符的旧记录，需要事先规划<a href="../registry/">合法的新 ID</a>和对应依赖。新版迁移会告警并保留原值，不自动改名。</p>
 <p>停止服务和所有写入者，逐个备份私有及全局数据库。可以使用 SQLite 的在线备份接口。下面示例适用于默认私有库，需已安装 <code>sqlite3</code> 命令行工具，并在安全目录执行。</p>
 <div class="language-bash highlight"><pre><span></span><code><span class="nb">umask</span><span class="w"> </span><span class="m">077</span>
-<span class="nv">db</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/dsf.db&quot;</span>
-<span class="nb">test</span><span class="w"> </span>-f<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sqlite3<span class="w"> </span>-readonly<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$db</span><span class="s2">&quot;</span><span class="w"> </span><span class="s2">&quot;.backup &#39;dsf-before-v031.db&#39;&quot;</span>
-sqlite3<span class="w"> </span>-readonly<span class="w"> </span>dsf-before-v031.db<span class="w"> </span><span class="s1">&#39;PRAGMA integrity_check;&#39;</span>
+<span class="nv">db</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/dsf.db"</span>
+<span class="nb">test</span><span class="w"> </span>-f<span class="w"> </span><span class="s2">"</span><span class="nv">$db</span><span class="s2">"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sqlite3<span class="w"> </span>-readonly<span class="w"> </span><span class="s2">"</span><span class="nv">$db</span><span class="s2">"</span><span class="w"> </span><span class="s2">".backup 'dsf-before-v031.db'"</span>
+sqlite3<span class="w"> </span>-readonly<span class="w"> </span>dsf-before-v031.db<span class="w"> </span><span class="s1">'PRAGMA integrity_check;'</span>
 </code></pre></div>
 <p>预期完整性检查输出 <code>ok</code>。另外保存配置、说明文件和旧版 <code>merkle/</code> 快照目录。使用 WAL 的库不能只复制运行中的主数据库文件。数据库备份不会备份数据集本身。</p>
 <h3 id="2">2. 升级结构<a class="headerlink" href="#2" title="Permanent link">&para;</a></h3>

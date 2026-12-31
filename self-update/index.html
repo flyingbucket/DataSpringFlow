@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.0使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -545,14 +545,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../filters/" class="md-nav__link">
+      <a href="../query/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    筛选登记和文件
+    查询算子
   
 
     
@@ -580,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    聚合视图
+    视图
   
 
     
@@ -1010,6 +1010,34 @@
     
   
     登记与查询
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    查询算子
   
 
     
@@ -1574,7 +1602,7 @@
 <h2 id="_1">检查和安装<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>self-update<span class="w"> </span>--check
 dsf<span class="w"> </span>self-update
-dsf<span class="w"> </span>self-update<span class="w"> </span>--version<span class="w"> </span>v0.5.0
+dsf<span class="w"> </span>self-update<span class="w"> </span>--version<span class="w"> </span>v0.5.4
 </code></pre></div>
 <p>默认查看 GitHub 最新正式版，检查时有新版返回 10，已是最新返回 0。指定精确版本可选择预发布版，不能降级。仅支持 Linux x86-64 安装器的标准位置。个人安装使用 <code>~/.local/bin/dsf</code>。全局安装由管理员运行 <code>sudo /usr/local/bin/dsf self-update</code>。其他渠道安装请用相应包管理器更新。</p>
 <p>更新前会显示版本和目标路径。<code>--yes</code> 跳过确认。出现占用标记、续跑记录或同一程序的其他进程时，先结束相关操作或安排维护窗口。<code>--force</code> 只忽略这些活动提示，无法跳过验签、版本和结构检查。全局更新只能检查当前可见的注册中心和进程，请协调其他用户停止写入。</p>
@@ -1593,7 +1621,7 @@ dsf<span class="w"> </span>self-update<span class="w"> </span>--version<span cla
 <p>自更新传递 <code>--no-init</code>，不会打开可写注册中心。此时先按输出提示逐个更新 Python 环境。从 v0.4.1 起可直接<a href="../start/#venv-install">安装到当前虚拟环境</a>，uv 项目使用 <code>dsf venv-install --uv</code>。全局安装在 <code>/var/lib/dataspringflow/py</code> 放置 wheel，并记录 <code>/var/lib/dataspringflow/VERSION</code>。挂载了全局库的 <code>pydsf</code> 发现版本不同时会发出一次 <code>DsfVersionWarning</code>，可用 <code>warnings.simplefilter("error", DsfVersionWarning)</code> 将其变为异常。数据库高于客户端支持的结构时仍然拒绝访问。</p>
 <p><code>dsf self-update --rollback</code> 只恢复程序，不恢复数据库和虚拟环境。首次打开旧版可写库时会先生成 <code>dsf.db.bak-v旧结构号</code> 再迁移。若结构已超出旧程序支持范围，回退会被拒绝。恢复备份会丢失备份后的修改，请先另存当前库并阅读<a href="../upgrade/">升级与备份</a>。</p>
 <h2 id="_4">发布维护者<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
-<p>打包脚本默认从 <code>scripts/release.pub</code> 读取正式公钥。测试构建可通过 <code>DSF_UPDATE_PUBLIC_KEY</code> 指定其他公钥，不能将这种构建发布为正式版本。<code>DSF_SIGNING_KEY</code> 指向源码目录之外的私钥文件，不要在终端输出私钥内容。安装 minisign 或兼容的 rsign 后运行 <code>./scripts/release.sh</code>，成功时生成安装器、<code>SHA256SUMS</code>、<code>SHA256SUMS.minisig</code> 三个文件，签名的可信注释为 <code>dsf v版本号</code>。仅在标签已推送且准备正式发布时使用 <code>--publish</code>。未启用 <code>self-update</code> 特性的 CLI 仍保留命令并提示功能不可用。</p>
+<p>打包脚本默认从 <code>scripts/release.pub</code> 读取正式公钥。测试构建可通过 <code>DSF_UPDATE_PUBLIC_KEY</code> 指定其他公钥，不能将这种构建发布为正式版本。<code>DSF_SIGNING_KEY</code> 指向源码目录之外的私钥文件，不要在终端输出私钥内容。安装 minisign 或兼容的 rsign 后运行 <code>./scripts/release.sh</code>，成功时生成安装器、<code>SHA256SUMS</code>、<code>SHA256SUMS.minisig</code> 三个文件，签名的可信注释为 <code>dsf v版本号</code>。安装器内含手册，由脚本在容器里构建，其中的链接都留在本机。只想试装时用 <code>--unsigned</code>，不需要私钥，也不生成签名，不能用于发布。仅在标签已推送且准备正式发布时使用 <code>--publish</code>。未启用 <code>self-update</code> 特性的 CLI 仍保留命令并提示功能不可用。</p>
 <p>开发者可使用 Python 3.11+、rsign、openssl、strip 及已缓存的 Cargo 依赖运行 <code>python3 scripts/check_self_update.py</code>。它会临时生成测试密钥和两个测试版本，使用本机 HTTPS 镜像验证更新流程。</p>
 
 

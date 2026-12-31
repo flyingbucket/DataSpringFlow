@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["VERSION"],"struct":["DatasetWorkspaceView","DetailedMetaView","DetailedPanelView","GraphView","IndexView","ReferrersView"]};
+window.SIDEBAR_ITEMS = {"constant":["LIST_PAGE","VERSION"],"struct":["DatasetList","DatasetWorkspaceView","DetailedMetaView","DetailedPanelView","GraphView","IndexView","ReferrersView"]};

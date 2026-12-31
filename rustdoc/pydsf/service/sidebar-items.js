@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["DsfVersionWarning","PyDSFService"]};
+window.SIDEBAR_ITEMS = {"struct":["CheckError","DsfVersionWarning","PyDSFService"]};
