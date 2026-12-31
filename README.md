@@ -8,6 +8,13 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 ---
 
+## v0.5.4 新功能
+
+- **手册随服务提供**：`dsf serve` 在 `/docs/` 下提供用户手册、Python API 和 Rust API 参考，导航栏有 **Docs** 入口。内容随安装包放在数据目录的 `docs/` 下，与运行中的版本一致，页面不向外部网站发请求。`dsf serve --docs DIR` 可改用另一个 `mkdocs build` 的输出目录。
+- **大注册中心下的工作台**（v0.5.3）：概览和工作台的数据集列表每次只显示 60 个，搜索和筛选交给服务端，页面大小不再随登记数量增长。
+- **按视图分组的依赖图**（v0.5.3）：在 `/graph` 选一个已保存的[视图](docs/views.md)，每个节点是该视图的一个分组，连线是两组成员之间直接依赖的条数；双击分组进入下一层，最后一层显示数据集本身。一张图最多 300 个节点。
+- 从 v0.5.2 升级无需迁移，Schema 仍是 v11，参阅[升级与备份](docs/upgrade.md)。
+
 ## v0.5.0 新功能
 
 `svc.datasets()` 和 `svc.files()` 用链式[算子查询登记与文件](docs/query.md)，命令行对应 `dsf collect`。查询可以保存为[视图](docs/views.md)。文件附加字段可用 `--merge` 合并。`dsf profile` 支持[版本化 JSON Schema、前缀规则和说明模板](docs/profiles.md)，规范与视图都可从目录导入。
@@ -455,6 +462,9 @@ dsf serve
 
 # 指定地址和端口
 dsf serve --host 127.0.0.1 --port 3000
+
+# 用指定目录里的手册代替安装的那份（mkdocs build 的输出目录）
+dsf serve --docs site
 ```
 
 ---
@@ -462,6 +472,12 @@ dsf serve --host 127.0.0.1 --port 3000
 ### 3. Web UI 界面
 
 启动 Web 服务后，访问 `http://localhost:8080` 即可使用图形界面。
+
+#### 手册 `/docs/`
+
+- 用户手册、Python API 和 Rust API 参考，与运行中的版本一致。安装包把它放在数据目录的 `docs/` 下：全局安装是 `/var/lib/dataspringflow/docs`，个人安装是 `~/.local/share/dataspringflow/docs`。
+- 全局安装的 `dsf` 只读取全局目录里的手册；个人安装的先找个人目录，再找全局目录。
+- 没有安装手册时，页面会说明如何补上。从源码运行时可用 `dsf serve --docs site` 指向 `mkdocs build` 的输出。
 
 #### 全局概览 `/`
 
@@ -574,7 +590,7 @@ cargo doc --manifest-path rust/Cargo.toml --workspace --no-deps --locked
 mkdocs build --strict
 ```
 
-检查脚本在临时注册中心执行快速入门、Markdown 会话及 `src/pydsf/pydsf.pyi` 中的 NumPy 风格示例，并核对输出。构建产物位于 `site/`，可运行 `mkdocs serve` 在本机预览。
+检查脚本在临时注册中心执行快速入门、Markdown 会话及 `src/pydsf/pydsf.pyi` 中的 NumPy 风格示例，并核对输出。构建产物位于 `site/`，可运行 `mkdocs serve` 在本机预览，也可用 `dsf serve --docs site` 在工作台的 `/docs/` 下查看。要让手册里的链接全部留在本机，构建时设置 `DSF_DOCS_SITE_URL=` 和 `DSF_DOCS_RUSTDOC_URL=/docs/rustdoc/dsf_core/`。
 
 ## 许可证
 

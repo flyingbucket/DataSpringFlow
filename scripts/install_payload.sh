@@ -19,6 +19,18 @@ atomic_install() (
   mv -fT -- "$tmp" "$2"
 )
 
+# Replace a directory as a whole, so no file of the previous version remains.
+install_tree() (
+  set -e
+  local new="${2}.new" old="${2}.old"
+  rm -rf -- "$new" "$old"
+  cp -r -- "$1" "$new"
+  chmod -R u=rwX,go=rX -- "$new"
+  if [[ -e $2 ]]; then mv -T -- "$2" "$old"; fi
+  mv -T -- "$new" "$2"
+  rm -rf -- "$old"
+)
+
 echo "========================================="
 echo "    DataSpringFlow (DSF) Setup Wizard"
 echo "========================================="
@@ -65,6 +77,8 @@ if [ "$IS_SUDO" -eq 1 ]; then
   version=$("$BIN_DEST" --version)
   printf '%s\n' "${version#dsf }" > "$TMP_DIR/VERSION"
   atomic_install "$TMP_DIR/VERSION" "$DATA_DIR/VERSION" 0644
+  # The manual that dsf serve hosts under /docs/, when the payload carries one.
+  if [[ -d $TMP_DIR/docs ]]; then install_tree "$TMP_DIR/docs" "$DATA_DIR/docs"; fi
 
   # Preserve the registry's setgid bit, reader restrictions and inherited ACLs.
 
@@ -106,6 +120,7 @@ else
   for wheel in "$TMP_DIR"/*.whl; do
     atomic_install "$wheel" "$PY_DIR/$(basename "$wheel")" 0644
   done
+  if [[ -d $TMP_DIR/docs ]]; then install_tree "$TMP_DIR/docs" "$DATA_DIR/docs"; fi
   # dsf init handles private permissions and any explicitly enabled audit ACL.
 
   echo ""

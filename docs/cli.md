@@ -30,7 +30,7 @@
 | `dsf unlock ID` | 查看并确认解除占用，`--yes` 跳过确认 |
 | `dsf delete ID` | 删除登记，`--yes` 跳过用户确认，`--force` 跳过引用检查 |
 | `dsf grant USER --role reader` · `dsf revoke-audit` | [管理角色与撤销授权](permissions.md) |
-| `dsf serve --host 127.0.0.1 --port 8080` | 启动本地工作台 |
+| `dsf serve --host 127.0.0.1 --port 8080` | 启动本地工作台，`--docs DIR` 改用指定目录里的手册 |
 
 读写共享登记时显式加 `--global`。`query` 默认只查元数据。`verify` 默认完整校验自身，`--jobs 2` 可限制同时读取的文件数。注册的 `--extra k=v` 会把值写为字符串，需要数字或嵌套对象时可传 `--extra-file metadata.json`。同名键由命令行键值覆盖。
 
@@ -93,6 +93,7 @@ dsf verify manual_demo@v1 --show-diff --json
 - **概览** `/` 汇总可见 ID。同名记录按私有优先展示。可按名称、版本或所有者搜索。列表每次显示 60 个，搜索在全部登记中进行。
 - **[聚合视图](views.md#web-views)** `/views` 展示已保存的视图卡片，点击后可浏览分组、查找成员和打开数据集详情。
 - **全局力图** `/graph` 按直接依赖连接节点。点击节点聚焦邻居，按 Esc 解除聚焦。滚轮缩放，右上角可调标签密度。箭头指向派生集。数据集超过 300 个时，在标题旁选一个[视图](views.md)，图上每个节点就是该视图的一个分组，双击进入下一层。
+- **手册** `/docs/` 是本手册和 Python、Rust API 参考，内容来自安装时放进数据目录的 `docs/`，与运行中的版本一致，页面不向外部网站发请求。没有安装手册时这里会给出说明。`dsf serve --docs DIR` 改用另一个 `mkdocs build` 的输出目录。
 - **工作台** `/workspace?id=manual_demo@v1` 展示元数据、依赖、引用和说明。打开时读取已存结果，点击 **Verify** 后执行深度校验。只有启动时开放 Full 才能切换模式。上游有问题时，进入对应节点查看它自身的差异。
 
 ### 说明文件

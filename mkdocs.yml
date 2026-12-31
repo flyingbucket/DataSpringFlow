@@ -1,6 +1,8 @@
 site_name: DataSpringFlow
-site_url: https://flyingbucket.github.io/DataSpringFlow/
-site_description: DataSpringFlow v0.5.3使用指南、元数据结构与 Python API 参考
+# A build that dsf serve hosts under /docs/ sets these two, so that no page
+# points at the public site.
+site_url: !ENV [DSF_DOCS_SITE_URL, 'https://flyingbucket.github.io/DataSpringFlow/']
+site_description: DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考
 repo_url: https://github.com/flyingbucket/DataSpringFlow
 repo_name: flyingbucket/DataSpringFlow
 edit_uri: ""
@@ -107,4 +109,4 @@ nav:
   - 权限与部署:
       - 权限模型与配置: permissions.md
       - CLI 与 Web 工作台: cli.md
-  - Rust API: https://flyingbucket.github.io/DataSpringFlow/rustdoc/dsf_core/
+  - Rust API: !ENV [DSF_DOCS_RUSTDOC_URL, 'https://flyingbucket.github.io/DataSpringFlow/rustdoc/dsf_core/']

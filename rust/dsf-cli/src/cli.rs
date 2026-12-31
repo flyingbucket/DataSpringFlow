@@ -312,6 +312,10 @@ pub enum Commands {
         /// Port to listen on
         #[arg(short, long, default_value_t = 8080)]
         port: u16,
+        /// Serve the manual under /docs/ from this mkdocs output directory
+        /// instead of the installed one
+        #[arg(long, value_name = "DIR")]
+        docs: Option<PathBuf>,
     },
 }
 
@@ -690,8 +694,17 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             host,
             port,
             allow_full_verify,
+            docs,
         } => {
-            handle_serve(host, port, allow_full_verify, cli.jobs.map(|n| n.get())).await?;
+            let manual = manual_dir(docs)?;
+            handle_serve(
+                host,
+                port,
+                allow_full_verify,
+                cli.jobs.map(|n| n.get()),
+                manual,
+            )
+            .await?;
             Ok(())
         }
     }
@@ -853,11 +866,38 @@ fn handle_delete(id: &str, force: bool, yes: bool, global: bool) -> Result<()> {
     Ok(())
 }
 
+/// The manual `dsf serve` hosts: the given directory, or the one the installer
+/// placed beside the registry. The system CLI never serves pages out of a home
+/// directory.
+fn manual_dir(explicit: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    let built = |dir: &std::path::Path| dir.join("index.html").is_file();
+    if let Some(dir) = explicit {
+        if !built(&dir) {
+            bail!(
+                "{} holds no index.html. Pass the output of mkdocs build.",
+                dir.display()
+            );
+        }
+        return Ok(Some(dir));
+    }
+    let global = PathBuf::from("/var/lib/dataspringflow/docs");
+    let own = directories::BaseDirs::new().map(|b| b.data_dir().join("dataspringflow/docs"));
+    let system =
+        std::env::current_exe().is_ok_and(|exe| exe == PathBuf::from("/usr/local/bin/dsf"));
+    let candidates = if system {
+        vec![global]
+    } else {
+        own.into_iter().chain([global]).collect()
+    };
+    Ok(candidates.into_iter().find(|dir| built(dir)))
+}
+
 async fn handle_serve(
     host: IpAddr,
     port: u16,
     allow_full_verify: bool,
     jobs: Option<usize>,
+    manual: Option<PathBuf>,
 ) -> anyhow::Result<()> {
     let mut backend = build_backend_auto()?;
     if let Some(n) = jobs {
@@ -871,7 +911,11 @@ async fn handle_serve(
             "Warning: {host} exposes an unauthenticated registry. Restrict access with a firewall or authenticated proxy."
         );
     }
-    run_server(service, host, port, allow_full_verify).await?;
+    match &manual {
+        Some(dir) => println!("Manual under /docs/ from {}", dir.display()),
+        None => println!("No manual installed: /docs/ explains how to add one"),
+    }
+    run_server(service, host, port, allow_full_verify, manual).await?;
 
     Ok(())
 }

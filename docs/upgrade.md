@@ -1,5 +1,11 @@
 # 升级与备份
 
+## 从 v0.5.3 升级到 v0.5.4
+
+Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 `dsf serve`，Python 接口没有变化。
+
+这一版让 `dsf serve` 在 `/docs/` 下提供用户手册和 API 参考，导航栏多了 **Docs** 入口。手册随安装包一起放到数据目录的 `docs/` 下：全局安装是 `/var/lib/dataspringflow/docs`，个人安装是 `~/.local/share/dataspringflow/docs`。安装包里没有手册时，`/docs/` 会说明如何补上，其余页面不受影响。
+
 ## 从 v0.5.2 升级到 v0.5.3
 
 Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 `dsf serve` 即可，Python 接口没有变化。

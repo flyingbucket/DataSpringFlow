@@ -1,10 +1,12 @@
+import os
 import shutil
 from pathlib import Path
 
 
 def on_post_build(config, **kwargs):
     site_dir = Path(config["site_dir"])
-    rustdoc_src = Path("rust/target/doc")
+    # cargo doc writes below CARGO_TARGET_DIR when a build sets it.
+    rustdoc_src = Path(os.environ.get("CARGO_TARGET_DIR", "rust/target")) / "doc"
     rustdoc_dst = site_dir / "rustdoc"
 
     if rustdoc_src.exists():

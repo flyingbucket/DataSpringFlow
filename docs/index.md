@@ -4,9 +4,11 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">v0.5.0　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">v0.5.4　/　PYTHON 3.9+　/　LINUX</p>
 
 # DataSpringFlow 用户手册
+
+v0.5.4 起，`dsf serve` 在 `/docs/` 下提供本手册，与运行中的版本一致，不需要访问外部网站。v0.5.3 让 [Web 工作台](cli.md)在上万个数据集的注册中心里保持可用，依赖图可以按视图分组。
 
 v0.5.2 用链式[查询算子](query.md)取代了字符串条件，[视图](views.md)保存的是一条查询。v0.5.0 新增[附加字段规范](profiles.md)，支持批量导入视图与规范，还可根据元数据自动生成说明。
 
