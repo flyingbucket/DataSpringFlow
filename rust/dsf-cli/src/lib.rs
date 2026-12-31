@@ -1,5 +1,6 @@
 mod batch;
 pub mod cli;
+mod definitions;
 mod permissions;
 mod profiles;
 mod report;

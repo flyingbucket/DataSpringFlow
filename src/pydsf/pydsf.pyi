@@ -101,7 +101,7 @@ class FileHit:
     rel_path: Path
     size: int
     content_hash: str
-    sha256: Optional[str]
+    sha256: str | None
     extra: dict[str, Any]
 
 class FileRow:
@@ -867,7 +867,7 @@ class DSFService:
         self,
         where: list[str],
         scope: Literal["all", "private", "global"] = "all",
-        prefix: Optional[str] = None,
+        prefix: str | None = None,
     ) -> list[ScopedMetaData]:
         """按多个条件筛选登记，无需分组。
 

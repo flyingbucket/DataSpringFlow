@@ -101,6 +101,24 @@ class PromoteTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stderr[:500])
         return result
 
+    @unittest.skipUnless(CLI.is_file(), "build dsf or set DSF_TEST_CLI")
+    def test_target_profile_checked_before_copy(self):
+        schema = self.root / "profile.json"
+        schema.write_text('{"dataset":{"required":["batch"]}}')
+        add = ("profile", "add", "sample/1", "--schema", schema)
+        self.cli(*add)
+        self.register("data")
+        self.svc.set_extra("data@v1", {"meta_schema": "sample/1"})
+        for preview in [True, False]:
+            result = self.svc.promote(["data@v1"], dry_run=preview)[0]
+            self.assertEqual(result["outcome"], "rejected")
+            self.assertIn("unknown profile", result["reason"])
+            self.assertEqual(self.ids(self.private), ["data@v1"])
+            self.assertEqual(self.ids(self.shared), [])
+            self.assertFalse((self.shared.parent / "descriptions/data@v1.md").exists())
+        self.cli(*add, "--global")
+        self.assertEqual(self.svc.promote(["data@v1"])[0]["outcome"], "moved")
+
     def test_preserves_snapshot_and_never_opens_payload(self):
         self.register("source", owner_nickname="test")
         self.svc.set_file_extra("source@v1", [{"path": "a", "extra": {"rows": 3}}])

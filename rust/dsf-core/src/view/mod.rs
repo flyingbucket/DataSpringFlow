@@ -30,7 +30,7 @@ impl std::str::FromStr for Scope {
 fn version() -> u8 {
     1
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default = "version")]

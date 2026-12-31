@@ -105,6 +105,14 @@ pub enum Commands {
         group: Option<String>,
     },
 
+    /// Refresh a generated description if it still has its original contents
+    Describe {
+        #[arg(long, required = true)]
+        regenerate: bool,
+        id: String,
+        #[arg(long)]
+        global: bool,
+    },
     /// Manage versioned JSON Schemas and prefix requirements
     Profile {
         #[command(subcommand)]
@@ -233,11 +241,7 @@ pub enum Commands {
     Files {
         #[arg(long)]
         global: bool,
-        #[arg(
-            long = "where",
-            required_unless_present = "all",
-            conflicts_with = "all"
-        )]
+        #[arg(long = "where", conflicts_with = "all")]
         filters: Vec<String>,
         #[arg(long)]
         all: bool,
@@ -408,6 +412,12 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             args.json,
             options(args.quick),
         ),
+        Commands::Describe { id, global, .. } => {
+            let updated =
+                service()?.regenerate_description(&id, get_target_addr(global).as_ref())?;
+            println!("{} {id}", if updated { "regenerated" } else { "skipped" });
+            Ok(())
+        }
         Commands::Profile { command } => crate::profiles::run(&service()?, command),
         Commands::View { command } => crate::views::run(&service()?, command),
         Commands::List {
@@ -576,8 +586,14 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             filters,
             file_where,
             json,
-            ..
+            all,
         } => {
+            if !all && filters.is_empty() {
+                eprintln!(
+                    "Use --where to limit the datasets, or --all to scan every file in the registry."
+                );
+                return Err(CommandExit(2).into());
+            }
             let hits = service()?.find_files(&filters, &file_where, query_scope(global))?;
             if json {
                 println!("{}", serde_json::to_string(&hits)?);
@@ -698,6 +714,15 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             handle_serve(host, port, allow_full_verify, cli.jobs.map(|n| n.get())).await?;
             Ok(())
         }
+    }
+}
+
+fn query_scope(global: bool) -> dsf_core::view::Scope {
+    use dsf_core::view::Scope;
+    if global {
+        Scope::Global
+    } else {
+        Scope::Private
     }
 }
 
@@ -928,14 +953,5 @@ mod tests {
         let err = ensure_exists(&missing, "--path").unwrap_err().to_string();
         assert!(err.contains("--path"));
         assert!(err.contains("doesn't exist"));
-    }
-}
-
-fn query_scope(global: bool) -> dsf_core::view::Scope {
-    use dsf_core::view::Scope;
-    if global {
-        Scope::Global
-    } else {
-        Scope::Private
     }
 }

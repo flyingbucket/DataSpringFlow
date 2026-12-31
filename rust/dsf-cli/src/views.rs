@@ -11,11 +11,14 @@ use std::path::PathBuf;
 pub enum ViewCommand {
     /// Save a grouping rule, or import a definition exported as YAML
     Create {
-        #[arg(required_unless_present = "file")]
+        #[arg(required_unless_present_any = ["file","from"])]
         name: Option<String>,
         #[arg(long,conflicts_with_all=["name","group_by","filters","description","scope"])]
         file: Option<PathBuf>,
-        #[arg(long, required_unless_present = "file")]
+        /// Import each JSON or YAML view in a directory
+        #[arg(long,conflicts_with_all=["file","name","group_by","filters","description"])]
+        from: Option<PathBuf>,
+        #[arg(long, required_unless_present_any = ["file","from"])]
         group_by: Vec<String>,
         #[arg(long = "where")]
         filters: Vec<String>,
@@ -68,6 +71,7 @@ pub fn run(service: &DSFService, command: ViewCommand) -> Result<()> {
         ViewCommand::Create {
             name,
             file,
+            from,
             group_by,
             filters,
             scope,
@@ -75,6 +79,16 @@ pub fn run(service: &DSFService, command: ViewCommand) -> Result<()> {
             overwrite,
             global,
         } => {
+            if let Some(dir) = from {
+                let target = get_target_addr(global);
+                return crate::definitions::import(&dir, |doc| {
+                    let mut def: Definition = serde_json::from_value(doc)?;
+                    if let Some(scope) = scope.or(global.then_some(Scope::Global)) {
+                        def.scope = scope;
+                    }
+                    Ok(service.view_import(&def, overwrite, target.as_ref())?)
+                });
+            }
             let def = if let Some(file) = file {
                 serde_yaml::from_reader(std::fs::File::open(file)?)?
             } else {

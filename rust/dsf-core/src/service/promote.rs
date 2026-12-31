@@ -507,6 +507,7 @@ impl Promotion<'_> {
                     }
                 }
                 let rows = read_rows()?;
+                global.preflight_profile(id, &meta.name, &meta.extra, &rows)?;
                 if opts.check == PromoteCheck::Quick {
                     match_manifest(&merkle::scan(&meta.path)?, &rows, true)?;
                 }

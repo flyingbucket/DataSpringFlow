@@ -4,8 +4,9 @@ import json
 import sqlite3
 from pathlib import Path
 
-from pydsf import FileHit
 from test_views import RegistryCase
+
+from pydsf import FileHit
 
 
 class Queries(RegistryCase):
@@ -47,6 +48,7 @@ class Queries(RegistryCase):
     def test_files(self):
         self.cli("files", code=2)
         self.assertIn("--where", self.stderr)
+        self.assertIn("--all", self.stderr)
         self.file.write_bytes(b"abc")
         (single,) = self.s.find_files(["name = first"])
         self.assertIsInstance(single, FileHit)
@@ -137,6 +139,16 @@ class Profiles(RegistryCase):
         self.valid = {"meta_schema": "acme.data/1", "level": "a"}
         self.file.write_bytes(b"abc")
 
+    def test_reject_invalid_definitions(self):
+        for schema in [
+            {"dataset": {"required": "wrong"}},
+            {"dataset": {"$ref": "file:///missing.json"}},
+            {"description_template": "{{unclosed"},
+        ]:
+            self.spec.write_text(json.dumps(schema))
+            self.cli("profile", "add", "broken/1", "--schema", self.spec, code=1)
+        self.assertNotIn("broken", self.cli("profile", "list"))
+
     def test_atomic_validation(self):
         self.assertEqual(
             json.loads(self.cli("profile", "show", "acme.data/1")), self.schema
@@ -195,13 +207,13 @@ class Profiles(RegistryCase):
         manifest.write_text(
             "".join(
                 json.dumps(
-                    dict(
-                        name=name,
-                        tag="v1",
-                        path=str(self.file),
-                        script_path=str(self.root),
-                        extra=extra,
-                    )
+                    {
+                        "name": name,
+                        "tag": "v1",
+                        "path": str(self.file),
+                        "script_path": str(self.root),
+                        "extra": extra,
+                    }
                 )
                 + "\n"
                 for name, extra in [
@@ -280,3 +292,81 @@ class Profiles(RegistryCase):
                     db.execute("PRAGMA integrity_check").fetchone(), ("ok",)
                 )
             db.close()
+
+    def test_bulk(self):
+        def outcomes(*args, code=0):
+            return [
+                json.loads(line)["outcome"]
+                for line in self.cli(*args, code=code).splitlines()
+            ]
+
+        views = self.root / "views"
+        views.mkdir()
+        a = views / "a.yaml"
+        a.write_text("name: by-tag\ngroup_by: [tag]\n")
+        (views / "b.json").write_text(
+            json.dumps({"name": "by-name", "group_by": ["name"]})
+        )
+        (views / "ignored.txt").write_text("unrelated")
+        create = ("view", "create", "--from", views, "--scope", "private")
+        self.assertEqual(outcomes(*create), ["created", "created"])
+        self.assertEqual(outcomes(*create), ["skipped", "skipped"])
+        a.write_text("name: by-tag\ngroup_by: [owner]\n")
+        self.assertEqual(outcomes(*create, code=1), ["failed", "skipped"])
+        self.assertEqual(outcomes(*create, "--overwrite"), ["created", "skipped"])
+        self.assertEqual(self.s.view_list()[1]["group_by"], ["owner"])
+        self.assertEqual(
+            outcomes("view", "create", "--from", views, "--global"),
+            ["created", "created"],
+        )
+        profiles = self.root / "profiles"
+        profiles.mkdir()
+        (profiles / "a.yml").write_text(
+            "name: lab\nversion: 1\ndataset:\n  required: [value]\n"
+        )
+        (profiles / "b.json").write_text(
+            json.dumps({"id": "acme.data/1", "schema": self.schema})
+        )
+        bulk = ("profile", "add", "--from", profiles)
+        self.assertEqual(outcomes(*bulk), ["created", "skipped"])
+        self.assertEqual(outcomes(*bulk), ["skipped", "skipped"])
+        (profiles / "a.yml").write_text("id: lab/1\nschema: {}\n")
+        (profiles / "error.json").write_text("[")
+        (profiles / "last.json").write_text(
+            json.dumps({"id": "acme.data/2", "schema": self.schema})
+        )
+        self.assertEqual(
+            outcomes(*bulk, code=1), ["failed", "skipped", "failed", "created"]
+        )
+
+    def test_descriptions(self):
+        schema = dict(
+            self.schema,
+            description_template="# {{extra.level}} {{extra.loc.name}} {{extra.count}}",
+        )
+        self.spec.write_text(json.dumps(schema))
+        self.cli("profile", "add", "acme.data/2", "--schema", self.spec)
+        fields = dict(
+            self.valid, meta_schema="acme.data/2", loc={"name": "lab"}, count=3
+        )
+        self.s.register("doc", "v1", str(self.file), str(self.root), extra=fields)
+        path = Path(self.s.query_meta("doc@v1")[0].metadata.description_path)
+        self.assertTrue(path.read_text().startswith("# a lab 3\n<!-- dsf-generated"))
+        self.s.set_extra("doc@v1", {"level": "b"})
+        regen = ("describe", "--regenerate", "doc@v1")
+        self.assertIn("regenerated", self.cli(*regen))
+        self.assertIn("# b lab 3", path.read_text())
+        for edited in ("manual\n" + path.read_text(), "no marker"):
+            path.write_text(edited)
+            self.assertIn("skipped", self.cli(*regen))
+            self.assertEqual(path.read_text(), edited)
+        self.s.register(
+            "custom",
+            "v1",
+            str(self.file),
+            str(self.root),
+            extra=fields,
+            description_path=str(self.file),
+        )
+        self.assertIn("skipped", self.cli("describe", "--regenerate", "custom@v1"))
+        self.assertEqual(self.file.read_bytes(), b"abc")

@@ -64,6 +64,22 @@ impl DSFService {
         }
         Ok(rows.into_values().collect())
     }
+    pub fn view_import(
+        &self,
+        def: &Definition,
+        overwrite: bool,
+        target: Option<&BackendAddr>,
+    ) -> Result<bool> {
+        let db = self.definition_writer(target)?;
+        if db
+            .get_view(&def.name)?
+            .is_some_and(|v| v.definition == *def)
+        {
+            return Ok(false);
+        }
+        self.view_create(def, overwrite, target)?;
+        Ok(true)
+    }
     pub fn view_create(
         &self,
         def: &Definition,

@@ -1,5 +1,5 @@
 use crate::cli::get_target_addr;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use dsf_core::service::DSFService;
 use std::path::PathBuf;
@@ -8,9 +8,13 @@ use std::path::PathBuf;
 pub enum ProfileCommand {
     /// Register an immutable name/version with a JSON or YAML schema
     Add {
-        id: String,
-        #[arg(long)]
-        schema: PathBuf,
+        #[arg(required_unless_present = "from")]
+        id: Option<String>,
+        #[arg(long, required_unless_present = "from")]
+        schema: Option<PathBuf>,
+        /// Directory of JSON or YAML profiles
+        #[arg(long,conflicts_with_all=["id","schema"])]
+        from: Option<PathBuf>,
         #[arg(long)]
         global: bool,
     },
@@ -52,8 +56,20 @@ pub enum ProfileCommand {
 }
 pub fn run(svc: &DSFService, command: ProfileCommand) -> Result<()> {
     match command {
-        ProfileCommand::Add { id, schema, global } => {
-            let schema = serde_yaml::from_reader(std::fs::File::open(schema)?)?;
+        ProfileCommand::Add {
+            id,
+            schema,
+            from,
+            global,
+        } => {
+            if let Some(dir) = from {
+                return crate::definitions::import(&dir, |doc| {
+                    let (id, schema) = crate::definitions::profile(doc)?;
+                    Ok(svc.profile_add(&id, &schema, get_target_addr(global).as_ref())?)
+                });
+            }
+            let id = id.context("missing profile ID")?;
+            let schema = crate::definitions::read(&schema.context("missing schema path")?)?;
             let created = svc.profile_add(&id, &schema, get_target_addr(global).as_ref())?;
             println!("{} {id}", if created { "created" } else { "skipped" });
         }

@@ -16,6 +16,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod description;
 mod find;
 mod profiles;
 mod promote;
@@ -27,10 +28,10 @@ fn initial_description(id: &str) -> String {
     format!("# {id}\n\n<!-- TODO: add dataset description -->\n")
 }
 fn remove_template(path: &Path, id: &str) {
-    if path
-        .symlink_metadata()
-        .is_ok_and(|m| m.is_file() && m.len() == initial_description(id).len() as u64)
-        && fs::read(path).is_ok_and(|bytes| bytes == initial_description(id).as_bytes())
+    if path.symlink_metadata().is_ok_and(|m| m.is_file())
+        && fs::read(path).is_ok_and(|bytes| {
+            bytes == initial_description(id).as_bytes() || description::intact(&bytes)
+        })
     {
         if let Err(e) = fs::remove_file(path) {
             log::warn!("Could not remove {}: {e}", path.display());
@@ -223,7 +224,8 @@ impl DSFService {
         target: Option<&BackendAddr>,
         options: HashOptions<'_>,
     ) -> Result<()> {
-        let be = self.backend.get_backend_by_addr(target)?;
+        use crate::backend::DatasetBackend;
+        let be = self.backend.sqlite_by_addr(target)?;
         validate_name_tag(&opts.name, &opts.tag)?;
         let id = format!("{}@{}", opts.name, opts.tag);
         match be.get_metadata(&id) {
@@ -237,6 +239,7 @@ impl DSFService {
             Ok(_) | Err(DsfError::DatasetNotFound { .. }) => {}
             Err(e) => return Err(e),
         }
+        be.preflight_profile(&id, &opts.name, &opts.extra, &[])?;
         ensure_exists(&opts.path, "dataset path")?;
         ensure_exists(&opts.script_path, "script path")?;
         if let Some(path) = &opts.description_path {
@@ -265,11 +268,14 @@ impl DSFService {
             MetaData::new_with_registry(opts, description, options, Some(be.db_path()?))?;
         let mut created = false;
         if auto {
+            let content = self
+                .generated_description(&meta, target)?
+                .unwrap_or_else(|| initial_description(&id));
             let path = &meta.description_path;
             fs::create_dir_all(path.parent().unwrap())?;
             match fs::File::create_new(path) {
                 Ok(mut f) => {
-                    if let Err(e) = f.write_all(initial_description(&id).as_bytes()) {
+                    if let Err(e) = f.write_all(content.as_bytes()) {
                         let _ = fs::remove_file(path);
                         return Err(e.into());
                     }

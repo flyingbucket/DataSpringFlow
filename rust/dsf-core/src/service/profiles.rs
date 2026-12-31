@@ -9,7 +9,11 @@ impl DSFService {
         schema: &Value,
         target: Option<&BackendAddr>,
     ) -> Result<bool> {
-        self.definition_writer(target)?.profile_add(id, schema)
+        let db = self.definition_writer(target)?;
+        if let Some(text) = schema.get("description_template").and_then(Value::as_str) {
+            super::description::render(text, &super::Extra::new())?;
+        }
+        db.profile_add(id, schema)
     }
     pub fn profile_list(&self, target: Option<&BackendAddr>) -> Result<Vec<Profile>> {
         self.backend.sqlite_by_addr(target)?.profile_list()

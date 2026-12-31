@@ -1,4 +1,5 @@
 use super::{SqliteBackend, missing};
+use crate::merkle::{Extra, FileRow};
 use crate::{
     DsfError,
     backend::BackendResult as Result,
@@ -41,6 +42,12 @@ impl Compiled {
         let invalid = |why: String| DsfError::InvalidInput(format!("invalid profile: {why}"));
         if !schema.is_object() {
             return Err(invalid("expected a JSON Schema object".into()));
+        }
+        if schema
+            .get("description_template")
+            .is_some_and(|v| !v.is_string())
+        {
+            return Err(invalid("description_template must be a string".into()));
         }
         let section = |key: &str| {
             schema
@@ -102,8 +109,13 @@ impl<'a> Audit<'a> {
             compiled: HashMap::new(),
         })
     }
-    fn check(&mut self, id: &str, name: &str, raw: &str) -> Result<Vec<String>> {
-        let value: Value = serde_json::from_str(raw)?;
+    fn check(
+        &mut self,
+        id: &str,
+        name: &str,
+        value: &Value,
+        incoming: Option<&[FileRow]>,
+    ) -> Result<Vec<String>> {
         let mut errors = vec![];
         let key = value.get("meta_schema");
         for (prefix, required) in &self.rules {
@@ -137,21 +149,28 @@ impl<'a> Audit<'a> {
             }
         }
         let profile = &self.compiled[key];
-        for e in profile.dataset.iter_errors(&value) {
+        for e in profile.dataset.iter_errors(value) {
             errors.push(format!("dataset{}: {e}", e.instance_path()));
         }
         if let Some(file) = &profile.file {
-            let mut stmt=self.db.prepare_cached("SELECT rel_path,extra_json FROM files WHERE dataset_id=? AND extra_json IS NOT NULL")?;
-            let mut rows = stmt.query([id])?;
-            while let Some(row) = rows.next()? {
-                let extra: Value = serde_json::from_str(&row.get::<_, String>(1)?)?;
-                for e in file.iter_errors(&extra) {
+            let mut check_file = |path: &OsStr, extra: &Value| {
+                for e in file.iter_errors(extra) {
+                    errors.push(format!("file {path:?}{}: {e}", e.instance_path()));
+                }
+            };
+            if let Some(files) = incoming {
+                for f in files.iter().filter(|f| !f.extra.is_empty()) {
+                    check_file(f.rel_path.as_os_str(), &Value::Object(f.extra.clone()));
+                }
+            } else {
+                let mut stmt=self.db.prepare_cached(
+                    "SELECT rel_path,extra_json FROM files WHERE dataset_id=? AND extra_json IS NOT NULL"
+                )?;
+                let mut rows = stmt.query([id])?;
+                while let Some(row) = rows.next()? {
+                    let extra: Value = serde_json::from_str(&row.get::<_, String>(1)?)?;
                     let path = row.get::<_, Vec<u8>>(0)?;
-                    errors.push(format!(
-                        "file {:?}{}: {e}",
-                        OsStr::from_bytes(&path),
-                        e.instance_path()
-                    ));
+                    check_file(OsStr::from_bytes(&path), &extra);
                 }
             }
         }
@@ -167,7 +186,10 @@ pub(super) fn validate(db: &Connection, id: &str) -> Result<()> {
         )
         .optional()?
         .ok_or_else(|| missing(id))?;
-    let errors = Audit::new(db)?.check(id, &name, &raw)?;
+    let errors = Audit::new(db)?.check(id, &name, &serde_json::from_str(&raw)?, None)?;
+    require_valid(id, errors)
+}
+fn require_valid(id: &str, errors: Vec<String>) -> Result<()> {
     if !errors.is_empty() {
         return Err(DsfError::InvalidInput(format!(
             "{id}: {}",
@@ -178,6 +200,20 @@ pub(super) fn validate(db: &Connection, id: &str) -> Result<()> {
 }
 
 impl SqliteBackend {
+    // Reject invalid inputs before hashing or copying descriptions. The write
+    // transaction checks again in case the registry changed in the meantime.
+    pub(crate) fn preflight_profile(
+        &self,
+        id: &str,
+        name: &str,
+        extra: &Extra,
+        files: &[FileRow],
+    ) -> Result<()> {
+        let db = self.conn()?;
+        let errors =
+            Audit::new(&db)?.check(id, name, &Value::Object(extra.clone()), Some(files))?;
+        require_valid(id, errors)
+    }
     pub(crate) fn profile_add(&self, id: &str, schema: &Value) -> Result<bool> {
         let (name, version) = split(id)?;
         Compiled::new(schema)?;
@@ -266,7 +302,12 @@ impl SqliteBackend {
         let mut reports = vec![];
         while let Some(r) = rows.next()? {
             let id = r.get::<_, String>(0)?;
-            for reason in audit.check(&id, &r.get::<_, String>(1)?, &r.get::<_, String>(2)?)? {
+            for reason in audit.check(
+                &id,
+                &r.get::<_, String>(1)?,
+                &serde_json::from_str(&r.get::<_, String>(2)?)?,
+                None,
+            )? {
                 reports.push(Violation {
                     id: id.clone(),
                     reason,
