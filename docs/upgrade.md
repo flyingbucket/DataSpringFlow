@@ -1,6 +1,6 @@
 # 升级与备份
 
-## v0.5.0 之后的开发版：Schema v11
+## 从 v0.5.0 升级到 v0.5.1
 
 `files` 表增加 `digest_origin` 和 `digest_source` 两列，用于[按文件清单登记](manifests.md#file-list)。首次打开可写库会自动生成 `dsf.db.bak-v10` 并迁移，也可以主动执行 `dsf migrate`。已有登记、文件摘要、依赖、视图和规范不变，无需重算哈希，已有文件行的两列为空。
 
