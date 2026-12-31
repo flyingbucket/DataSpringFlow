@@ -224,9 +224,28 @@ pub enum Commands {
         #[arg(long)]
         global: bool,
     },
-    /// Replace each file’s entire extra object using JSONL rows (one transaction)
+    /// Query saved regular files. Use --where to limit datasets, or explicitly opt into --all
+    Files {
+        #[arg(long)]
+        global: bool,
+        #[arg(
+            long = "where",
+            required_unless_present = "all",
+            conflicts_with = "all"
+        )]
+        filters: Vec<String>,
+        #[arg(long)]
+        all: bool,
+        #[arg(long)]
+        file_where: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Replace each file’s extra object using JSONL. Use --merge to retain unspecified keys
     SetFileExtra {
         id: String,
+        #[arg(long)]
+        merge: bool,
         #[arg(long)]
         from: PathBuf,
         #[arg(long)]
@@ -392,7 +411,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             prefix,
             json,
         } => {
-            if !group_by.is_empty() || !filters.is_empty() {
+            if !group_by.is_empty() {
                 return crate::views::temporary(
                     &service()?,
                     group_by,
@@ -402,8 +421,13 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
                     json,
                 );
             }
-            let rows =
-                service()?.list_registry(get_target_addr(global).as_ref(), prefix.as_deref())?;
+            let rows: Vec<_> = service()?
+                .find_with_warnings(&filters, query_scope(global), prefix.as_deref(), |key| {
+                    eprintln!("{key}: 这个键在 0 个数据集上有值")
+                })?
+                .into_iter()
+                .map(|row| dsf_core::service::RegistryEntry::from(row.1))
+                .collect();
             if json {
                 println!("{}", serde_json::to_string(&rows)?);
             } else {
@@ -541,7 +565,38 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
             report::extras(pairs, None)?,
             get_target_addr(global).as_ref(),
         )?),
-        Commands::SetFileExtra { id, from, global } => {
+        Commands::Files {
+            global,
+            filters,
+            file_where,
+            json,
+            ..
+        } => {
+            let hits = service()?.find_files(&filters, &file_where, query_scope(global))?;
+            if json {
+                println!("{}", serde_json::to_string(&hits)?);
+            } else {
+                println!("ID\tPATH\tBYTES\tBLAKE3\tSHA256\tEXTRA");
+                for f in hits {
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}\t{}",
+                        f.dataset_id,
+                        f.path.display(),
+                        f.size,
+                        f.content_hash,
+                        f.sha256.as_deref().unwrap_or("-"),
+                        serde_json::to_string(&f.extra)?
+                    );
+                }
+            }
+            Ok(())
+        }
+        Commands::SetFileExtra {
+            id,
+            from,
+            global,
+            merge,
+        } => {
             #[derive(serde::Deserialize)]
             struct Row {
                 path: PathBuf,
@@ -553,7 +608,13 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
                     .with_context(|| format!("Invalid manifest line {}", i + 1))?;
                 changes.push((item.path, item.extra));
             }
-            Ok(service()?.set_file_extra(&id, &changes, get_target_addr(global).as_ref())?)
+            let target = get_target_addr(global);
+            if merge {
+                service()?.merge_file_extra(&id, &changes, target.as_ref())?;
+            } else {
+                service()?.set_file_extra(&id, &changes, target.as_ref())?;
+            }
+            Ok(())
         }
         Commands::Export {
             id,
@@ -861,5 +922,14 @@ mod tests {
         let err = ensure_exists(&missing, "--path").unwrap_err().to_string();
         assert!(err.contains("--path"));
         assert!(err.contains("doesn't exist"));
+    }
+}
+
+fn query_scope(global: bool) -> dsf_core::view::Scope {
+    use dsf_core::view::Scope;
+    if global {
+        Scope::Global
+    } else {
+        Scope::Private
     }
 }

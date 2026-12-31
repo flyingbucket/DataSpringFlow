@@ -580,23 +580,34 @@ impl DatasetBackend for SqliteBackend {
         let c = self.conn()?;
         read_files(&c, id)
     }
-    fn set_file_extra(&self, id: &str, changes: &[(PathBuf, Extra)]) -> BackendResult<()> {
+    fn write_file_extra(
+        &self,
+        id: &str,
+        changes: &[(PathBuf, Extra)],
+        merge: bool,
+    ) -> BackendResult<()> {
         let mut c = self.writable()?;
-        let tx = c.transaction()?;
+        let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         {
+            let mut read =
+                tx.prepare("SELECT extra_json FROM files WHERE dataset_id=? AND rel_path=?")?;
             let mut stmt =
                 tx.prepare("UPDATE files SET extra_json=? WHERE dataset_id=? AND rel_path=?")?;
-            for (path, extra) in changes {
-                if stmt.execute(params![
-                    serde_json::to_string(extra)?,
-                    id,
-                    path.as_os_str().as_bytes()
-                ])? == 0
-                {
-                    return Err(BackendError::InvalidInput(format!(
-                        "Unknown file in {id}: {path:?}"
-                    )));
-                }
+            for (path, change) in changes {
+                let key = path.as_os_str().as_bytes();
+                let prior = read
+                    .query_row(params![id, key], |r| r.get::<_, Option<String>>(0))
+                    .optional()?
+                    .ok_or_else(|| {
+                        BackendError::InvalidInput(format!("Unknown file in {id}: {path:?}"))
+                    })?;
+                let mut extra = if merge {
+                    serde_json::from_str::<Extra>(prior.as_deref().unwrap_or("{}"))?
+                } else {
+                    Extra::new()
+                };
+                extra.extend(change.clone());
+                stmt.execute(params![serde_json::to_string(&extra)?, id, key])?;
             }
         }
         updated(

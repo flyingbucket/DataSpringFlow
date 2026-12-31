@@ -1,5 +1,5 @@
 use crate::cli::get_target_addr;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use dsf_core::{
     service::DSFService,
@@ -148,7 +148,6 @@ pub fn temporary(
     prefix: Option<&str>,
     json: bool,
 ) -> Result<()> {
-    ensure!(!group_by.is_empty(), "--where requires --group-by");
     let def = Definition::new(
         "preview".into(),
         group_by,

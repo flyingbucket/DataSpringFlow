@@ -19,7 +19,7 @@ CLI = Path(
 )
 
 
-class Views(unittest.TestCase):
+class RegistryCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -90,8 +90,11 @@ class Views(unittest.TestCase):
             check=False,
         )
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+        self.stderr = p.stderr
         return p.stdout
 
+
+class Views(RegistryCase):
     def test_dynamic_members_and_counts(self):
         self.register("ignored", {"vendor": "unrelated"})
         self.register("no_schema", {"vendor": "databento", "dataset": "XNYS"})

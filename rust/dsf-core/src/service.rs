@@ -16,8 +16,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod find;
 mod promote;
 mod views;
+pub use find::FileHit;
 pub use promote::{KEEP_WARNING, PromoteCheck, PromoteOptions, PromoteOutcome, PromoteResult};
 
 fn initial_description(id: &str) -> String {
@@ -114,6 +116,7 @@ fn recorded() -> DepsCheck {
 }
 #[derive(serde::Serialize)]
 pub struct RegistryEntry {
+    pub extra: Extra,
     pub id: String,
     pub path: PathBuf,
     pub file_count: Option<u64>,
@@ -130,23 +133,17 @@ impl DSFService {
         target: Option<&BackendAddr>,
         prefix: Option<&str>,
     ) -> Result<Vec<RegistryEntry>> {
-        let mut rows: Vec<_> = self
-            .backend
-            .get_backend_by_addr(target)?
-            .list_all_metadata()?
+        let scope = if matches!(target, Some(BackendAddr::Global { .. })) {
+            crate::view::Scope::Global
+        } else {
+            crate::view::Scope::Private
+        };
+        self.backend.get_backend_by_addr(target)?;
+        Ok(self
+            .find(&[], scope, prefix)?
             .into_iter()
-            .filter(|m| m.id().starts_with(prefix.unwrap_or("")))
-            .map(|m| RegistryEntry {
-                id: m.id(),
-                path: m.path,
-                file_count: m.file_count,
-                total_bytes: m.total_bytes,
-                last_verified_at: m.last_verified_at,
-                last_verify_status: m.last_verify_status,
-            })
-            .collect();
-        rows.sort_unstable_by(|a, b| a.id.cmp(&b.id));
-        Ok(rows)
+            .map(|m| RegistryEntry::from(m.1))
+            .collect())
     }
     pub fn relocate(
         &self,
@@ -531,6 +528,17 @@ impl DSFService {
         let be = self.backend.get_backend_by_addr(target)?;
         be.get_metadata(id)?.require_current()?;
         be.set_file_extra(id, changes)
+    }
+    pub fn merge_file_extra(
+        &self,
+        id: &str,
+        changes: &[(PathBuf, Extra)],
+        target: Option<&BackendAddr>,
+    ) -> Result<()> {
+        validate_dataset_id(id)?;
+        let be = self.backend.get_backend_by_addr(target)?;
+        be.get_metadata(id)?.require_current()?;
+        be.write_file_extra(id, changes, true)
     }
     pub fn compare(&self, a: &str, b: &str) -> Result<Comparison> {
         let mut groups = BTreeMap::new();
