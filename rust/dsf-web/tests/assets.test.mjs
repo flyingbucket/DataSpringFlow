@@ -77,6 +77,8 @@ function page({ suggestions = [] } = {}) {
         "#theme": element(), "#search": element(), "#kind": element(), "#datasets": list,
         ".counter": element(), "#empty": element(), "#reset": element(), "#active-count": element({ hidden: true }),
     };
+    // The totals of roots and derived datasets above the list.
+    const cards = ["root", "derived"].map(kind => element({ dataset: { kind } }));
     const requests = [];
     const timers = [];
     const sandbox = {
@@ -88,7 +90,7 @@ function page({ suggestions = [] } = {}) {
             addEventListener: (type, handler) => listeners.set(type, handler),
             dispatchEvent() {},
             querySelector: selector => found[selector] ?? null,
-            querySelectorAll: () => [],
+            querySelectorAll: selector => selector === ".metric[data-kind]" ? cards : [],
             createElement: () => element(),
         },
         setTimeout: handler => timers.push(handler),
@@ -106,7 +108,7 @@ function page({ suggestions = [] } = {}) {
     const settle = () => new Promise(resolve => setImmediate(resolve));
     // Everything that was waiting for a pause in typing.
     const pause = () => timers.splice(0).forEach(handler => handler());
-    return { found, list, requests, timers, settle, pause, offers: () => holder.children[0] };
+    return { found, list, cards, requests, timers, settle, pause, offers: () => holder.children[0] };
 }
 
 test("typing in the search box replaces the list and the dataset count", async () => {
@@ -125,6 +127,34 @@ test("typing in the search box replaces the list and the dataset count", async (
     assert.equal(asked.searchParams.get("q"), "venue:XNAS");
     assert.match(list.innerHTML, /dataset-card/);
     assert.equal(found[".counter"].textContent, "3");
+});
+
+test("a total above the list filters it, and pressing it again shows every type", async () => {
+    const { found, cards: [root, derived], requests, settle } = page();
+    const asked = () => new URL(requests.findLast(url => url.startsWith("/ui/datasets")), "http://localhost").searchParams.get("kind");
+
+    root.onclick();
+    await settle();
+    assert.equal(found["#kind"].value, "root");
+    assert.equal(asked(), "root");
+    assert.deepEqual([root.attributes["aria-pressed"], derived.attributes["aria-pressed"]], ["true", "false"]);
+
+    // The type menu and the totals show the same choice.
+    found["#kind"].value = "derived";
+    found["#kind"].events.change();
+    assert.deepEqual([root.attributes["aria-pressed"], derived.attributes["aria-pressed"]], ["false", "true"]);
+
+    derived.onclick();
+    await settle();
+    assert.equal(asked(), "");
+    assert.equal(derived.attributes["aria-pressed"], "false");
+
+    // Which totals are entries: roots and derived filter, dependencies open the graph.
+    const overview = template("index.html");
+    assert.match(overview, /<button type="button" class="metric roots" data-kind="root"/);
+    assert.match(overview, /<button type="button" class="metric derived" data-kind="derived"/);
+    assert.match(overview, /<a class="metric links" href="\/graph"/);
+    assert.match(overview, /<article class="metric total">/);
 });
 
 test("the navigation mark comes with the page, and no page asks for it", async () => {

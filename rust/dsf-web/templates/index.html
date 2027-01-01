@@ -6,9 +6,9 @@
 </div>
 <section class="metrics" aria-label="Registry totals">
     <article class="metric total"><span>Total datasets</span><strong>{{ registry.datasets.len() }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#total"/></svg></article>
-    <article class="metric roots"><span>Root datasets</span><strong>{{ registry.roots }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#root"/></svg></article>
-    <article class="metric derived"><span>Derived datasets</span><strong>{{ registry.datasets.len() - registry.roots }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#derived"/></svg></article>
-    <article class="metric links"><span>Dependencies</span><strong>{{ registry.links }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#links"/></svg></article>
+    <button type="button" class="metric roots" data-kind="root" aria-pressed="false" title="Show root datasets only"><span>Root datasets</span><strong>{{ registry.roots }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#root"/></svg></button>
+    <button type="button" class="metric derived" data-kind="derived" aria-pressed="false" title="Show derived datasets only"><span>Derived datasets</span><strong>{{ registry.datasets.len() - registry.roots }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#derived"/></svg></button>
+    <a class="metric links" href="/graph" title="Open the dependency graph"><span>Dependencies</span><strong>{{ registry.links }}</strong><svg><use href="{{ crate::views::assets() }}/metrics.svg#links"/></svg></a>
 </section>
 <section aria-labelledby="datasets-heading">
     <div class="toolbar">

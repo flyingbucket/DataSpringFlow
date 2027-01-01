@@ -162,10 +162,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     shown();
     search.addEventListener("input", filter);
-    kind?.addEventListener("change", filter);
+    // The totals of roots and derived datasets filter the list like the type
+    // menu does. Pressing the one that is on shows every type again.
+    const cards = document.querySelectorAll(".metric[data-kind]");
+    const press = () => {
+        for (const card of cards) card.setAttribute("aria-pressed", card.dataset.kind === kind.value);
+    };
+    for (const card of cards) {
+        card.onclick = () => {
+            kind.value = kind.value === card.dataset.kind ? "" : card.dataset.kind;
+            press();
+            load();
+        };
+    }
+    kind?.addEventListener("change", () => { press(); filter(); });
     document.querySelector("#reset").onclick = () => {
         search.value = "";
         if (kind) kind.value = "";
+        press();
         load();
         search.focus();
     };
@@ -176,7 +190,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
     // The browser restores the search box when coming back to the page.
-    window.addEventListener("pageshow", () => { if (search.value || kind?.value) load(); });
+    window.addEventListener("pageshow", () => { press(); if (search.value || kind?.value) load(); });
     const layouts = document.querySelectorAll("[data-view]");
     for (const button of layouts) {
         button.onclick = () => {

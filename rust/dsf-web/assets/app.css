@@ -83,6 +83,9 @@ h3 { font-size: 16px; font-weight: 600 }
 .roots { color: var(--lime) }
 .derived { color: var(--teal) }
 .links { color: var(--amber) }
+button.metric, a.metric { display: block; width: 100%; min-height: 0; text-align: left; transition: border-color .15s }
+button.metric:hover, a.metric:hover, button.metric[aria-pressed=true] { border-color: color-mix(in srgb, currentColor 55%, var(--line)) }
+button.metric:hover, button.metric[aria-pressed=true] { background: radial-gradient(ellipse 70% 140% at 85% 80%, color-mix(in srgb, currentColor 14%, transparent), transparent), var(--surface) }
 .metric span { font-size: 14px; color: var(--muted); font-weight: 500 }
 .metric strong { display: block; font-size: 37px; line-height: 1.12; letter-spacing: -.04em; margin-top: 10px; font-weight: 600; color: var(--text) }
 .metric svg { position: absolute; width: 46%; height: 98%; right: 2%; top: 2%; stroke: none; z-index: -1 }
