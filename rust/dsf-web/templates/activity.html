@@ -1,0 +1,12 @@
+{% extends "layouts/base.html" %}
+{% block title %}Activity{% endblock %}
+{% block page %}activity{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Activity</h1>
+    <span class="hint">Operations that hold a dataset now. Updated every few seconds.</span>
+</div>
+<section class="panel" id="activity" aria-live="polite">
+    {{ rows|safe }}
+</section>
+{% endblock %}

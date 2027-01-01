@@ -12,6 +12,44 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     document.querySelector("#refresh")?.addEventListener("click", () => location.reload());
 
+    // Times arrive as Unix seconds and are shown in the reader's own zone.
+    const date = seconds => new Date(seconds * 1000).toLocaleString();
+    function stamp(scope) {
+        for (const time of scope.querySelectorAll("time[data-epoch]")) {
+            if (+time.dataset.epoch) time.textContent = date(+time.dataset.epoch);
+        }
+        for (const mark of scope.querySelectorAll(".busy[data-since]")) {
+            const since = +mark.dataset.since;
+            if (since && !mark.dataset.stamped) mark.title += ` · since ${date(since)}`;
+            mark.dataset.stamped = "true";
+        }
+    }
+    stamp(document);
+    const running = document.querySelector("#active-count");
+    function count(held) {
+        running.textContent = held;
+        running.hidden = !held;
+    }
+    const activity = document.querySelector("#activity");
+    if (activity) {
+        const rows = () => activity.querySelector("#activity-rows");
+        count(+rows().dataset.count);
+        setInterval(async () => {
+            // A tab nobody looks at does not keep reading the registry.
+            if (document.hidden) return;
+            const response = await fetch("/ui/activity").catch(() => null);
+            if (!response?.ok) return;
+            activity.innerHTML = await response.text();
+            stamp(activity);
+            count(+rows().dataset.count);
+        }, 5000);
+    } else {
+        fetch("/api/activity")
+            .then(response => response.ok ? response.json() : null)
+            .then(held => held && count(held.count))
+            .catch(() => { /* The mark is optional. */ });
+    }
+
     const search = document.querySelector("#search");
     if (!search) return;
     // The server holds the list. A page shows one slice of it and asks for the
@@ -45,6 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
             list.insertAdjacentHTML("beforeend", html);
         } else list.innerHTML = html;
         window.htmx?.process(list);
+        stamp(list);
         shown();
     }
     function filter() {

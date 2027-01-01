@@ -133,7 +133,18 @@ h1 .tag { white-space: normal; overflow-wrap: anywhere }
 .kind, .legend span { display: inline-flex; align-items: center; gap: 7px }
 .kind { color: var(--type) }
 .kind::before, .legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--type) }
-.busy { color: var(--amber); text-transform: capitalize }
+.busy { display: inline-flex; align-items: center; gap: 5px; color: var(--amber); text-transform: capitalize; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 20px; padding: 0 8px; font-size: 12px; font-weight: 500; white-space: nowrap }
+.busy i { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.busy.reading { color: var(--teal) }
+.busy.creating { color: var(--mint) }
+.busy.deleting { color: var(--red) }
+.sidebar-item .busy { margin-left: auto }
+#active-count { color: var(--amber); padding: 0 7px; font-size: 12px }
+.activity-table { width: 100%; border-collapse: collapse; font-size: 14px }
+.activity-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 0 12px 10px }
+.activity-table td { padding: 11px 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.activity-table a { display: inline-flex; align-items: center; gap: 8px }
+.long-held { color: var(--red); font-size: 12px; white-space: nowrap }
 .counts { margin-left: auto; gap: 15px; font-size: 12px }
 .counts span { gap: 4px }
 .counts b { color: var(--text); font-weight: 550 }

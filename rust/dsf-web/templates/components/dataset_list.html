@@ -6,7 +6,7 @@
    hx-push-url="/workspace?id={{ dataset.id|urlencode_strict }}" hx-sync="#detailed-panel:replace"
    {% if active_id.as_deref().unwrap_or("") == dataset.id %}aria-current="true"{% endif %}>
     <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
-    <div class="owner"><span>{{ dataset.owner }}</span></div>
+    <div class="owner"><span>{{ dataset.owner }}</span>{% include "components/busy.html" %}</div>
 </a>
 {% else %}
 <a class="dataset-card" href="/workspace?id={{ dataset.id|urlencode_strict }}">
@@ -20,7 +20,7 @@
     </div>
     <div class="card-meta">
         <span class="kind">{% if root %}Root{% else %}Derived{% endif %}</span>
-        {% if dataset.status != "free" %}<span class="busy">{{ dataset.status }}</span>{% endif %}
+        {% include "components/busy.html" %}
         <span class="counts">
             <span><svg><use href="/assets/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
             <span><svg><use href="/assets/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>

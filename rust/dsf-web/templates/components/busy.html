@@ -1,0 +1,1 @@
+{% if dataset.status != "free" %}<span class="busy {{ dataset.status }}" data-since="{{ dataset.busy_since.unwrap_or(0) }}" title="{{ dataset.status }}{% if let Some(owner) = dataset.busy_owner %} · held by {{ owner }}{% endif %}"><i></i>{{ dataset.status }}</span>{% endif %}

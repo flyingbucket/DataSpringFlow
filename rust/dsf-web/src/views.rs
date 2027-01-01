@@ -87,3 +87,41 @@ pub struct ReferrersView {
     pub warning: Option<&'static str>,
     pub referrers: Vec<ReferrerDto>,
 }
+
+/// A hold this old is pointed out: a process that stopped without releasing
+/// its dataset leaves the mark behind, and nothing clears it.
+pub const LONG_HELD_SECS: i64 = 12 * 60 * 60;
+
+pub struct Active {
+    pub dataset: Dataset,
+    pub long: bool,
+}
+
+/// What is running now: one row per dataset an operation holds.
+#[derive(Template, WebTemplate)]
+#[template(path = "components/activity_rows.html")]
+pub struct ActivityRows {
+    pub items: Vec<Active>,
+}
+impl ActivityRows {
+    /// `now` is in Unix seconds, like the start of a hold.
+    pub fn new(registry: &Registry, now: i64) -> Self {
+        let items = registry
+            .active()
+            .into_iter()
+            .map(|dataset| Active {
+                long: dataset
+                    .busy_since
+                    .is_some_and(|since| now - since > LONG_HELD_SECS),
+                dataset,
+            })
+            .collect();
+        Self { items }
+    }
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "activity.html")]
+pub struct ActivityView {
+    pub rows: ActivityRows,
+}

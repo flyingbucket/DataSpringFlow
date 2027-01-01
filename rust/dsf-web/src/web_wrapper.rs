@@ -15,7 +15,8 @@ use dsf_core::service::DSFService;
 use crate::description;
 use crate::registry::{Find, Registry};
 use crate::views::{
-    DatasetList, DatasetWorkspaceView, DetailedPanelView, GraphView, IndexView, ReferrersView,
+    ActivityRows, ActivityView, DatasetList, DatasetWorkspaceView, DetailedPanelView, GraphView,
+    IndexView, ReferrersView,
 };
 
 #[derive(RustEmbed)]
@@ -63,6 +64,9 @@ pub async fn run_server(
         .route("/graph", get(graph_ui_handler))
         .route("/api/graph", get(crate::graph::show))
         .route("/workspace", get(workspace_ui_handler))
+        .route("/activity", get(activity_ui_handler))
+        .route("/ui/activity", get(activity_rows_ui_handler))
+        .route("/api/activity", get(activity_count_handler))
         .route("/ui/datasets", get(dataset_list_ui_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))
         .route("/ui/referrers", get(referrers_ui_handler))
@@ -118,6 +122,44 @@ async fn dataset_list_ui_handler(
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetList, (StatusCode, &'static str)> {
     Ok(DatasetList::new(&registry(&service)?, &find))
+}
+
+/// What is running now. The registry is read on a blocking thread: the page
+/// asks again every few seconds while it is open.
+async fn activity(service: Arc<DSFService>) -> Result<ActivityRows, (StatusCode, &'static str)> {
+    tokio::task::spawn_blocking(move || {
+        registry(&service).map(|registry| ActivityRows::new(&registry, dsf_core::utils::now()))
+    })
+    .await
+    .map_err(|err| {
+        log::error!("Activity lookup: {err}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not load the registry.",
+        )
+    })?
+}
+
+async fn activity_ui_handler(
+    State(service): State<Arc<DSFService>>,
+) -> Result<ActivityView, (StatusCode, &'static str)> {
+    Ok(ActivityView {
+        rows: activity(service).await?,
+    })
+}
+
+async fn activity_rows_ui_handler(
+    State(service): State<Arc<DSFService>>,
+) -> Result<ActivityRows, (StatusCode, &'static str)> {
+    activity(service).await
+}
+
+/// How many datasets are held, for the mark in the navigation.
+async fn activity_count_handler(
+    State(service): State<Arc<DSFService>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
+    let rows = activity(service).await?;
+    Ok(Json(serde_json::json!({ "count": rows.items.len() })))
 }
 
 async fn graph_ui_handler(

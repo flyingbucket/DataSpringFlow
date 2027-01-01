@@ -11,6 +11,9 @@ pub struct Dataset {
     pub owner: String,
     pub scope: &'static str,
     pub status: &'static str,
+    /// Who holds the dataset while it is not free, and since when (Unix seconds).
+    pub busy_owner: Option<String>,
+    pub busy_since: Option<i64>,
     pub dependencies: Vec<String>,
     pub downstream: usize,
 }
@@ -52,6 +55,8 @@ impl Registry {
                     BackendAddr::Global { .. } => "Global",
                 },
                 status: meta.busy_status.as_str(),
+                busy_owner: meta.busy_owner,
+                busy_since: meta.busy_since,
                 dependencies: meta.dependencies,
                 downstream: 0,
             });
@@ -64,6 +69,23 @@ impl Registry {
             roots,
             links,
         }
+    }
+
+    /// The datasets an operation holds right now, the most recent first. One
+    /// without a start time comes last: nothing says how long it has been held.
+    pub fn active(&self) -> Vec<Dataset> {
+        let mut held: Vec<Dataset> = self
+            .datasets
+            .iter()
+            .filter(|d| d.status != "free")
+            .cloned()
+            .collect();
+        held.sort_by(|a, b| {
+            b.busy_since
+                .cmp(&a.busy_since)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        held
     }
 
     /// One page of the datasets whose ID or owner contains `term`, in registry
@@ -142,6 +164,78 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+
+    fn held(name: &str, status: DataSetBusyStatus, since: Option<i64>) -> ScopedMetaData {
+        let mut row = row(name, &[]);
+        row.1.busy_status = status;
+        row.1.busy_owner = Some("bob".into());
+        row.1.busy_since = since;
+        row
+    }
+
+    #[test]
+    fn activity_lists_only_held_datasets_newest_first_and_marks_long_holds() {
+        use crate::views::{ActivityRows, LONG_HELD_SECS};
+        let now = 1_000_000;
+        let registry = Registry::new(vec![
+            row("free", &[]),
+            held(
+                "old",
+                DataSetBusyStatus::Modifying,
+                Some(now - LONG_HELD_SECS - 1),
+            ),
+            held("undated", DataSetBusyStatus::Deleting, None),
+            held("new", DataSetBusyStatus::Reading, Some(now - 5)),
+            held(
+                "edge",
+                DataSetBusyStatus::Creating,
+                Some(now - LONG_HELD_SECS),
+            ),
+        ]);
+        let rows = ActivityRows::new(&registry, now);
+        let seen: Vec<_> = rows
+            .items
+            .iter()
+            .map(|item| (item.dataset.name.as_str(), item.long))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("new", false),
+                ("edge", false),
+                ("old", true),
+                ("undated", false)
+            ]
+        );
+        let page = rows.render().unwrap();
+        assert!(page.contains(r#"data-count="4""#));
+        assert!(page.contains(r#"class="busy reading""#));
+        assert!(page.contains("bob"));
+        assert!(!page.contains("free@v1"));
+
+        let idle = ActivityRows::new(&Registry::new(vec![row("free", &[])]), now);
+        let page = idle.render().unwrap();
+        assert!(page.contains(r#"data-count="0""#));
+        assert!(page.contains("Nothing is running"));
+    }
+
+    #[test]
+    fn a_held_dataset_carries_a_marker_in_the_overview_and_the_sidebar() {
+        let registry = Registry::new(vec![
+            row("free", &[]),
+            held("busy", DataSetBusyStatus::Modifying, Some(42)),
+        ]);
+        for sidebar in [false, true] {
+            let find = Find {
+                sidebar,
+                ..Default::default()
+            };
+            let list = DatasetList::new(&registry, &find).render().unwrap();
+            assert_eq!(list.matches(r#"class="busy "#).count(), 1, "{list}");
+            assert!(list.contains(r#"class="busy modifying" data-since="42""#));
+            assert!(list.contains("held by bob"));
+        }
     }
 
     #[test]

@@ -1,0 +1,25 @@
+<div id="activity-rows" data-count="{{ items.len() }}">
+{% if items.is_empty() %}
+<div class="empty">
+    <svg><use href="/assets/icons.svg#layers"/></svg>
+    <strong>Nothing is running</strong>
+    <span>A dataset appears here while an operation reads, creates, modifies or deletes it.</span>
+</div>
+{% else %}
+<table class="activity-table">
+    <thead><tr><th>Operation</th><th>Dataset</th><th>Held by</th><th>Since</th><th>Scope</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+    {% let dataset = item.dataset %}
+    <tr>
+        <td>{% include "components/busy.html" %}</td>
+        <td><a href="/workspace?id={{ dataset.id|urlencode_strict }}"><strong>{{ dataset.name }}</strong><code class="tag">{{ dataset.tag }}</code></a></td>
+        <td>{{ dataset.busy_owner.as_deref().unwrap_or("Unknown") }}</td>
+        <td>{% if let Some(since) = dataset.busy_since %}<time data-epoch="{{ since }}">Unknown</time>{% else %}Unknown{% endif %}{% if item.long %} <span class="long-held" title="Held for more than 12 hours. A process that stopped without releasing its dataset leaves this mark behind.">long held</span>{% endif %}</td>
+        <td>{{ dataset.scope }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+</div>
