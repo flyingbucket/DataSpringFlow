@@ -111,22 +111,18 @@
             const list = row.querySelector("datalist");
             list.replaceChildren();
             if (!kinds.has(column) || ["array", "time"].includes(kinds.get(column))) return;
-            const query = `svc.datasets().group_by(v=col(${text(column)})).agg(n=count())`;
-            const answer = await fetch("/api/query", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: query }),
-            }).then(r => r.ok ? r.json() : null).catch(() => null);
+            // Its own endpoint, not the query box's: a lookup the page starts by
+            // itself must not take the turn of the query the reader runs next.
+            const values = await fetch("/api/query/values?" + new URLSearchParams({ column }))
+                .then(r => r.ok ? r.json() : []).catch(() => []);
             // The reader may have moved on to another field meanwhile.
-            if (!answer || row.querySelector(".field").value.trim() !== column) return;
-            const values = answer.rows.filter(([value]) => value !== null && typeof value !== "object");
-            values.sort((a, b) => b[1] - a[1]);
-            for (const [value, count] of values.slice(0, 50)) {
+            if (row.querySelector(".field").value.trim() !== column) return;
+            list.replaceChildren(...values.map(({ value, datasets }) => {
                 const option = document.createElement("option");
                 option.value = String(value);
-                option.label = `${count.toLocaleString()} datasets`;
-                list.append(option);
-            }
+                option.label = `${datasets.toLocaleString()} datasets`;
+                return option;
+            }));
         }
 
         function add() {

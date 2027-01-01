@@ -39,6 +39,81 @@ pub async fn page() -> Page {
 #[derive(Clone, Default)]
 pub struct Slot(Arc<tokio::sync::Mutex<()>>);
 
+/// Held while the values of a column are looked up for the condition builder.
+/// Separate from `Slot`: a lookup the page starts by itself must never be the
+/// reason a reader's own query is refused.
+#[derive(Clone, Default)]
+pub struct ValueSlot(Arc<tokio::sync::Mutex<()>>);
+
+/// Groups read for a value lookup, and values offered from them.
+const VALUE_GROUPS: usize = 20_000;
+const VALUES_OFFERED: usize = 50;
+/// A lookup is a convenience; it gives up long before a query would.
+const VALUE_TIME_LIMIT: Duration = Duration::from_secs(5);
+
+#[derive(serde::Deserialize)]
+pub struct ValuesOf {
+    column: String,
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Offered {
+    value: Value,
+    datasets: i64,
+}
+
+/// The values a column takes, the most used first. Anything that goes wrong
+/// answers with no values: the reader can still type one.
+pub async fn values(
+    Extension(slot): Extension<ValueSlot>,
+    State(service): State<Arc<DSFService>>,
+    axum::extract::Query(asked): axum::extract::Query<ValuesOf>,
+) -> Json<Vec<Offered>> {
+    use dsf_core::query::{Agg, Expr, GroupBy, Named, Plan, Source, Step};
+    let Ok(permit) = slot.0.try_lock_owned() else {
+        return Json(Vec::new());
+    };
+    // Built from the column name alone: no query text is involved.
+    let plan = Plan {
+        source: Source::Datasets,
+        scope: Default::default(),
+        steps: vec![Step::GroupBy(GroupBy {
+            keys: Named(vec![("v".into(), Expr::Col(asked.column))]),
+            agg: Named(vec![("n".into(), Agg::Count)]),
+        })],
+    };
+    let found = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        service.collect_first(&plan, VALUE_GROUPS, VALUE_TIME_LIMIT)
+    })
+    .await;
+    let Ok(Ok((table, _))) = found else {
+        return Json(Vec::new());
+    };
+    let mut offered: Vec<Offered> = table
+        .rows
+        .into_iter()
+        .filter_map(|mut row| {
+            let datasets = match row.pop()? {
+                Value::Int(n) => n,
+                _ => return None,
+            };
+            // Lists and objects cannot be typed into a value box.
+            match row.pop()? {
+                Value::Null | Value::Json(_) => None,
+                value => Some(Offered { value, datasets }),
+            }
+        })
+        .collect();
+    offered.sort_by(|a, b| {
+        b.datasets
+            .cmp(&a.datasets)
+            .then_with(|| a.value.to_string().cmp(&b.value.to_string()))
+    });
+    offered.truncate(VALUES_OFFERED);
+    Json(offered)
+}
+
 #[derive(serde::Deserialize)]
 pub struct Request {
     text: String,
@@ -225,6 +300,79 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!((status, refusal.line), (StatusCode::BAD_REQUEST, None));
+    }
+
+    #[tokio::test]
+    async fn the_values_of_a_column_are_looked_up_without_taking_a_querys_turn() {
+        let root = tempfile::tempdir().unwrap();
+        let cfg = SqliteConfig::new(root.path().join("registry.db"));
+        let service =
+            DSFService::new(StackedBackend::new(StackedBackendConfig::new(cfg, vec![])).unwrap());
+        for (name, venue) in [("a", "XNAS"), ("b", "XNYS"), ("c", "XNAS"), ("d", "")] {
+            let path = root.path().join(name);
+            std::fs::write(&path, "abc").unwrap();
+            let extra = if venue.is_empty() {
+                serde_json::json!({"tags": ["x"]})
+            } else {
+                serde_json::json!({"venue": venue, "tags": ["x"]})
+            };
+            let options = RegisterOptions {
+                name: name.into(),
+                tag: "v1".into(),
+                path,
+                script_path: root.path().into(),
+                extra: extra.as_object().cloned().unwrap(),
+                ..Default::default()
+            };
+            service.register(options, None).unwrap();
+        }
+        let service = Arc::new(service);
+        let lookups = ValueSlot::default();
+        let ask_values = |column: &str| {
+            values(
+                Extension(lookups.clone()),
+                State(service.clone()),
+                axum::extract::Query(ValuesOf {
+                    column: column.into(),
+                }),
+            )
+        };
+        let shown = |offered: Json<Vec<Offered>>| -> Vec<(String, i64)> {
+            offered
+                .0
+                .into_iter()
+                .map(|o| (o.value.to_string(), o.datasets))
+                .collect()
+        };
+        // Most used first; a dataset without the key and list values are left out.
+        assert_eq!(
+            shown(ask_values("extra.venue").await),
+            [("XNAS".into(), 2), ("XNYS".into(), 1)]
+        );
+        assert_eq!(shown(ask_values("extra.tags").await), []);
+        assert_eq!(shown(ask_values("tag").await), [("v1".into(), 4)]);
+        // A column that does not exist offers nothing; it is not an error for the page.
+        assert_eq!(shown(ask_values("nope").await), []);
+
+        // While a lookup holds its slot, a query still runs; and the other way round.
+        let queries = Slot::default();
+        let looking = lookups.0.clone().try_lock_owned().unwrap();
+        assert_eq!(
+            ask(&queries, &service, "svc.datasets()")
+                .await
+                .unwrap()
+                .total,
+            4
+        );
+        assert_eq!(
+            shown(ask_values("tag").await),
+            [],
+            "a second lookup gives way"
+        );
+        drop(looking);
+        let running = queries.0.clone().try_lock_owned().unwrap();
+        assert_eq!(shown(ask_values("tag").await), [("v1".into(), 4)]);
+        drop(running);
     }
 
     #[tokio::test]

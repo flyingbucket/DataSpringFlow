@@ -67,6 +67,8 @@ pub async fn run_server(
         .route("/query", get(crate::query::page))
         .route("/api/query", post(crate::query::run))
         .route("/api/query/fields", get(query_fields_handler))
+        .route("/api/query/values", get(crate::query::values))
+        .layer(axum::Extension(crate::query::ValueSlot::default()))
         .layer(axum::Extension(crate::query::Slot::default()))
         .route("/activity", get(activity_ui_handler))
         .route("/ui/activity", get(activity_rows_ui_handler))

@@ -805,7 +805,7 @@ checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
 name = "dsf-api"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "dsf-cli"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "dsf-core"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "backtrace",
  "blake3",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "dsf-web"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "anyhow",
  "askama",
@@ -1779,7 +1779,7 @@ checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
 
 [[package]]
 name = "pydsf"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "dsf-api",
  "dsf-core",
