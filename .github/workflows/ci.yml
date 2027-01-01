@@ -36,7 +36,7 @@ jobs:
           cargo check --locked -p dsf-cli --no-default-features
           cargo build --locked --bin dsf
       - name: Web graph
-        run: node --test rust/dsf-web/tests/graph.test.mjs
+        run: node --test rust/dsf-web/tests/*.test.mjs
       - name: Build and test the Python wheel
         run: |
           maturin build --locked -i python --out wheels

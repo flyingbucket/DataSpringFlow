@@ -139,7 +139,7 @@ h1 .tag { white-space: normal; overflow-wrap: anywhere }
 .busy.creating { color: var(--mint) }
 .busy.deleting { color: var(--red) }
 .sidebar-item .busy { margin-left: auto }
-#active-count { color: var(--amber); padding: 0 7px; font-size: 12px }
+#active-count { color: var(--amber); background: var(--raised); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; font-size: 12px; font-weight: 500 }
 .activity-table { width: 100%; border-collapse: collapse; font-size: 14px }
 .activity-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 0 12px 10px }
 .activity-table td { padding: 11px 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere }

@@ -18,22 +18,22 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const time of scope.querySelectorAll("time[data-epoch]")) {
             if (+time.dataset.epoch) time.textContent = date(+time.dataset.epoch);
         }
-        for (const mark of scope.querySelectorAll(".busy[data-since]")) {
-            const since = +mark.dataset.since;
-            if (since && !mark.dataset.stamped) mark.title += ` · since ${date(since)}`;
-            mark.dataset.stamped = "true";
+        for (const busy of scope.querySelectorAll(".busy[data-since]")) {
+            const since = +busy.dataset.since;
+            if (since && !busy.dataset.stamped) busy.title += ` · since ${date(since)}`;
+            busy.dataset.stamped = "true";
         }
     }
     stamp(document);
     const running = document.querySelector("#active-count");
-    function count(held) {
+    function mark(held) {
         running.textContent = held;
         running.hidden = !held;
     }
     const activity = document.querySelector("#activity");
     if (activity) {
         const rows = () => activity.querySelector("#activity-rows");
-        count(+rows().dataset.count);
+        mark(+rows().dataset.count);
         setInterval(async () => {
             // A tab nobody looks at does not keep reading the registry.
             if (document.hidden) return;
@@ -41,12 +41,12 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!response?.ok) return;
             activity.innerHTML = await response.text();
             stamp(activity);
-            count(+rows().dataset.count);
+            mark(+rows().dataset.count);
         }, 5000);
     } else {
         fetch("/api/activity")
             .then(response => response.ok ? response.json() : null)
-            .then(held => held && count(held.count))
+            .then(held => held && mark(held.count))
             .catch(() => { /* The mark is optional. */ });
     }
 
