@@ -19,8 +19,9 @@ pub struct DatasetList {
     pub active_id: Option<String>,
 }
 impl DatasetList {
-    pub fn new(registry: &Registry, find: &Find) -> Self {
-        let (items, total) = registry.page(find, LIST_PAGE);
+    /// `text` lets a search look through descriptions and extra metadata.
+    pub fn new(registry: &Registry, find: &Find, text: Option<&crate::search::Snapshot>) -> Self {
+        let (items, total) = registry.page(find, LIST_PAGE, text);
         let end = find.offset + items.len();
         Self {
             items,
@@ -40,7 +41,7 @@ pub struct IndexView {
 }
 impl IndexView {
     pub fn new(registry: Registry) -> Self {
-        let list = DatasetList::new(&registry, &Find::default());
+        let list = DatasetList::new(&registry, &Find::default(), None);
         Self { registry, list }
     }
 }

@@ -5,6 +5,8 @@
 //! Other packages add their own manual as `<extensions>/<name>/`, served under
 //! `/docs/x/<name>/`. The installer replaces the manual's directory as a whole
 //! on every upgrade, so those live beside it, not inside it.
+//! `/docs/x/` always means those manuals: a page of the main manual named `x`
+//! would not be reachable.
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::{

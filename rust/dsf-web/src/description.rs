@@ -38,6 +38,17 @@ fn read_regular(file: File, limit: usize) -> Result<Vec<u8>, &'static str> {
     Ok(bytes)
 }
 
+/// The text of a description as written, for searching. `None` when the file
+/// is not a Markdown or text file this server would preview.
+pub(crate) fn text(path: &Path) -> Option<String> {
+    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(extension.as_str(), "md" | "markdown" | "mdown" | "txt") {
+        return None;
+    }
+    let file = open(path, READ, Mode::empty()).ok()?;
+    String::from_utf8(read_regular(file.into(), MAX_SOURCE).ok()?).ok()
+}
+
 pub fn load(path: &Path, id: &str) -> Preview {
     if path.as_os_str().is_empty() {
         return Err(EMPTY);

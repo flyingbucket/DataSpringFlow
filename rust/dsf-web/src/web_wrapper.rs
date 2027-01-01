@@ -80,6 +80,7 @@ pub async fn run_server(
         .route("/docs/", get(crate::manual::serve))
         .route("/docs/{*page}", get(crate::manual::serve))
         .layer(axum::Extension(Arc::new(manual)))
+        .layer(axum::Extension(Arc::new(crate::search::Index::default())))
         // 静态资源路由
         .nest_service("/assets", get(static_handler))
         .layer(axum::Extension(VerifyPolicy {
@@ -118,10 +119,24 @@ async fn index_ui_handler(
 
 /// The next page of the overview or the sidebar, or the answer to a search.
 async fn dataset_list_ui_handler(
+    axum::Extension(index): axum::Extension<Arc<crate::search::Index>>,
     Query(find): Query<Find>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetList, (StatusCode, &'static str)> {
-    Ok(DatasetList::new(&registry(&service)?, &find))
+    // Off the async threads: a search may read description files that changed.
+    tokio::task::spawn_blocking(move || {
+        let registry = registry(&service)?;
+        let text = (!find.q.trim().is_empty()).then(|| index.snapshot(&registry.datasets));
+        Ok(DatasetList::new(&registry, &find, text.as_deref()))
+    })
+    .await
+    .map_err(|err| {
+        log::error!("Dataset search: {err}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not load the registry.",
+        )
+    })?
 }
 
 /// What is running now. The registry is read on a blocking thread: the page
@@ -186,7 +201,7 @@ async fn workspace_ui_handler(
     };
     Ok(DatasetWorkspaceView {
         dataset_count: registry.datasets.len(),
-        list: DatasetList::new(&registry, &find),
+        list: DatasetList::new(&registry, &find, None),
         active_id,
         global: params.get("global").is_some_and(|s| s == "true"),
     })

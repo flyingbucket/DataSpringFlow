@@ -16,6 +16,11 @@ pub struct Dataset {
     pub busy_since: Option<i64>,
     pub dependencies: Vec<String>,
     pub downstream: usize,
+    /// Searched, never sent to a page.
+    #[serde(skip)]
+    pub extra: dsf_core::merkle::Extra,
+    #[serde(skip)]
+    pub description_path: std::path::PathBuf,
 }
 
 pub struct Registry {
@@ -59,6 +64,8 @@ impl Registry {
                 busy_since: meta.busy_since,
                 dependencies: meta.dependencies,
                 downstream: 0,
+                extra: meta.extra,
+                description_path: meta.description_path,
             });
         }
         for dataset in &mut datasets {
@@ -88,37 +95,43 @@ impl Registry {
         held
     }
 
-    /// One page of the datasets whose ID or owner contains `term`, in registry
-    /// order, and how many match in all. `first` leads the list when it matches,
-    /// so the dataset that is open stays in view.
-    pub fn page(&self, find: &Find, limit: usize) -> (Vec<Dataset>, usize) {
-        let term = find.q.trim().to_lowercase();
-        let matches = |d: &&Dataset| {
-            (term.is_empty()
-                || d.id.to_lowercase().contains(&term)
-                || d.owner.to_lowercase().contains(&term))
-                && match find.kind.as_str() {
-                    "root" => d.dependencies.is_empty(),
-                    "derived" => !d.dependencies.is_empty(),
-                    _ => true,
-                }
+    /// One page of the datasets that answer the search, and how many do in
+    /// all. Every word must match the ID, the owner or, when `text` is given,
+    /// the extra metadata or the description. A search that finds nothing is
+    /// tried again with a typo allowed per word. Matches by ID or owner come
+    /// first, otherwise registry order is kept. `first` leads the list when it
+    /// matches, so the dataset that is open stays in view.
+    pub fn page(
+        &self,
+        find: &Find,
+        limit: usize,
+        text: Option<&crate::search::Snapshot>,
+    ) -> (Vec<Dataset>, usize) {
+        let kind = |d: &&Dataset| match find.kind.as_str() {
+            "root" => d.dependencies.is_empty(),
+            "derived" => !d.dependencies.is_empty(),
+            _ => true,
         };
-        let total = self.datasets.iter().filter(matches).count();
-        let lead = self
-            .datasets
-            .iter()
-            .filter(|d| find.first.as_deref() == Some(d.id.as_str()))
-            .filter(matches);
-        let rest = self
-            .datasets
-            .iter()
-            .filter(|d| find.first.as_deref() != Some(d.id.as_str()))
-            .filter(matches);
-        let items = lead
-            .chain(rest)
+        let answer = |query: &crate::search::Query| -> Vec<(u8, &Dataset)> {
+            self.datasets
+                .iter()
+                .filter(kind)
+                .filter_map(|d| query.rank(d, text).map(|rank| (rank, d)))
+                .collect()
+        };
+        let query = crate::search::Query::parse(&find.q);
+        let mut hits = answer(&query);
+        if let (true, false, Some(text)) = (hits.is_empty(), query.is_empty(), text) {
+            hits = answer(&query.tolerant(text));
+        }
+        // Stable: equal ranks stay in registry order.
+        hits.sort_by_key(|(rank, d)| (find.first.as_deref() != Some(d.id.as_str()), *rank));
+        let total = hits.len();
+        let items = hits
+            .into_iter()
             .skip(find.offset)
             .take(limit)
-            .cloned()
+            .map(|(_, d)| d.clone())
             .collect();
         (items, total)
     }
@@ -231,7 +244,7 @@ mod tests {
                 sidebar,
                 ..Default::default()
             };
-            let list = DatasetList::new(&registry, &find).render().unwrap();
+            let list = DatasetList::new(&registry, &find, None).render().unwrap();
             assert_eq!(list.matches(r#"class="busy "#).count(), 1, "{list}");
             assert!(list.contains(r#"class="busy modifying" data-since="42""#));
             assert!(list.contains("held by bob"));
@@ -310,7 +323,7 @@ mod tests {
             sidebar: false,
         };
         let ids = |f: Find| {
-            let (items, total) = registry.page(&f, 60);
+            let (items, total) = registry.page(&f, 60, None);
             (items.into_iter().map(|d| d.id).collect::<Vec<_>>(), total)
         };
         let (first_page, total) = ids(find("", "", 0, None));
@@ -342,7 +355,7 @@ mod tests {
             .unwrap();
         assert_eq!(page.matches("class=\"dataset-card\"").count(), 60);
         assert!(page.contains("data-total=\"500\""));
-        let more = DatasetList::new(&registry, &find("", "", 480, None))
+        let more = DatasetList::new(&registry, &find("", "", 480, None), None)
             .render()
             .unwrap();
         assert!(!more.contains("data-next"));
