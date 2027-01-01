@@ -13,7 +13,7 @@ use dsf_api::{DatasetMetaDto, IdQuery, MetaDetailDto, ReferrerDto, api::WebGraph
 use dsf_core::service::DSFService;
 
 use crate::description;
-use crate::registry::{Find, Registry};
+use crate::registry::{Find, Kept, Registry};
 use crate::views::{
     ActivityRows, ActivityView, DatasetList, DatasetWorkspaceView, DetailedPanelView, GraphView,
     IndexView, ReferrersView,
@@ -139,6 +139,7 @@ pub async fn run_server(
         .route("/docs/{*page}", get(crate::manual::serve))
         .layer(axum::Extension(Arc::new(manual)))
         .layer(axum::Extension(Arc::new(crate::search::Index::default())))
+        .layer(axum::Extension(Arc::new(Kept::default())))
         // 静态资源路由
         .nest_service("/assets", get(static_handler))
         .layer(axum::Extension(VerifyPolicy {
@@ -156,34 +157,37 @@ pub async fn run_server(
     Ok(())
 }
 
-pub(crate) fn registry(service: &DSFService) -> Result<Registry, (StatusCode, &'static str)> {
-    service
-        .list_all_metadata()
-        .map(Registry::new)
-        .map_err(|err| {
-            log::error!("Registry unavailable: {err}");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Could not load the registry.",
-            )
-        })
+/// The registry for a page: the one kept, or a new reading after a change.
+pub(crate) fn registry(
+    service: &DSFService,
+    kept: &Kept,
+) -> Result<Arc<Registry>, (StatusCode, &'static str)> {
+    kept.read(service).map_err(|err| {
+        log::error!("Registry unavailable: {err}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not load the registry.",
+        )
+    })
 }
 
 async fn index_ui_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<IndexView, (StatusCode, &'static str)> {
-    Ok(IndexView::new(registry(&service)?))
+    Ok(IndexView::new(registry(&service, &kept)?))
 }
 
 /// The next page of the overview or the sidebar, or the answer to a search.
 async fn dataset_list_ui_handler(
     axum::Extension(index): axum::Extension<Arc<crate::search::Index>>,
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     Query(find): Query<Find>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetList, (StatusCode, &'static str)> {
     // Off the async threads: a search may read description files that changed.
     tokio::task::spawn_blocking(move || {
-        let registry = registry(&service)?;
+        let registry = registry(&service, &kept)?;
         let text = (!find.q.trim().is_empty()).then(|| index.snapshot(&registry.datasets));
         Ok(DatasetList::new(&registry, &find, text.as_deref()))
     })
@@ -199,10 +203,11 @@ async fn dataset_list_ui_handler(
 
 /// The columns and metadata keys the condition builder offers.
 async fn query_fields_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<Json<Vec<crate::fields::Field>>, (StatusCode, &'static str)> {
     tokio::task::spawn_blocking(move || {
-        registry(&service).map(|registry| Json(crate::fields::fields(&registry)))
+        registry(&service, &kept).map(|registry| Json(crate::fields::fields(&registry)))
     })
     .await
     .map_err(|err| {
@@ -214,11 +219,15 @@ async fn query_fields_handler(
     })?
 }
 
-/// What is running now. The registry is read on a blocking thread: the page
-/// asks again every few seconds while it is open.
-async fn activity(service: Arc<DSFService>) -> Result<ActivityRows, (StatusCode, &'static str)> {
+/// What is running now. On a blocking thread: the page asks again every few
+/// seconds while it is open, and the registry is read again after each change.
+async fn activity(
+    service: Arc<DSFService>,
+    kept: Arc<Kept>,
+) -> Result<ActivityRows, (StatusCode, &'static str)> {
     tokio::task::spawn_blocking(move || {
-        registry(&service).map(|registry| ActivityRows::new(&registry, dsf_core::utils::now()))
+        registry(&service, &kept)
+            .map(|registry| ActivityRows::new(&registry, dsf_core::utils::now()))
     })
     .await
     .map_err(|err| {
@@ -231,24 +240,27 @@ async fn activity(service: Arc<DSFService>) -> Result<ActivityRows, (StatusCode,
 }
 
 async fn activity_ui_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<ActivityView, (StatusCode, &'static str)> {
     Ok(ActivityView {
-        rows: activity(service).await?,
+        rows: activity(service, kept).await?,
     })
 }
 
 async fn activity_rows_ui_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<ActivityRows, (StatusCode, &'static str)> {
-    activity(service).await
+    activity(service, kept).await
 }
 
 /// How many datasets are held, for the mark in the navigation.
 async fn activity_count_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
-    let rows = activity(service).await?;
+    let rows = activity(service, kept).await?;
     Ok(Json(serde_json::json!({ "count": rows.items.len() })))
 }
 
@@ -256,6 +268,7 @@ async fn activity_count_handler(
 /// text kept for searching; the registry is read only when that has aged.
 async fn suggest_handler(
     axum::Extension(index): axum::Extension<Arc<crate::search::Index>>,
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     Query(find): Query<Find>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<Json<Vec<crate::search::Suggestion>>, (StatusCode, &'static str)> {
@@ -263,7 +276,7 @@ async fn suggest_handler(
         return Ok(Json(snapshot.suggest(&find.q)));
     }
     tokio::task::spawn_blocking(move || {
-        let registry = registry(&service)?;
+        let registry = registry(&service, &kept)?;
         Ok(Json(index.snapshot(&registry.datasets).suggest(&find.q)))
     })
     .await
@@ -277,9 +290,10 @@ async fn suggest_handler(
 }
 
 async fn graph_ui_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<GraphView, (StatusCode, &'static str)> {
-    let registry = registry(&service)?;
+    let registry = registry(&service, &kept)?;
     Ok(GraphView {
         dataset_count: registry.datasets.len(),
         links: registry.links,
@@ -288,10 +302,11 @@ async fn graph_ui_handler(
 }
 
 async fn workspace_ui_handler(
+    axum::Extension(kept): axum::Extension<Arc<Kept>>,
     Query(params): Query<std::collections::HashMap<String, String>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetWorkspaceView, (StatusCode, &'static str)> {
-    let registry = registry(&service)?;
+    let registry = registry(&service, &kept)?;
     let active_id = params.get("id").cloned();
     let find = Find {
         first: active_id.clone(),
@@ -708,5 +723,49 @@ mod tests {
         let page = IndexView::new(Registry::new(vec![])).to_string();
         assert!(page.contains(&format!("{}/app.css", assets())));
         assert!(!page.contains("\"/assets/app"));
+    }
+
+    #[tokio::test]
+    async fn the_registry_is_read_again_only_after_it_was_written() {
+        let root = tempfile::tempdir().unwrap();
+        let open = || {
+            let cfg = SqliteConfig::new(root.path().join("registry.db"));
+            DSFService::new(StackedBackend::new(StackedBackendConfig::new(cfg, vec![])).unwrap())
+        };
+        let register = |service: &DSFService, name: &str| {
+            let path = root.path().join(name);
+            std::fs::write(&path, name).unwrap();
+            service
+                .register(
+                    RegisterOptions {
+                        name: name.into(),
+                        tag: "v1".into(),
+                        path,
+                        script_path: root.path().into(),
+                        ..Default::default()
+                    },
+                    None,
+                )
+                .unwrap();
+        };
+        let service = open();
+        let kept = Kept::default();
+        register(&service, "first");
+
+        let read = registry(&service, &kept).unwrap();
+        assert_eq!(read.datasets.len(), 1);
+        // Nothing was written: the same reading answers, without the rows.
+        assert!(Arc::ptr_eq(&read, &registry(&service, &kept).unwrap()));
+
+        // Written by this server.
+        register(&service, "second");
+        let read = registry(&service, &kept).unwrap();
+        assert_eq!(read.datasets.len(), 2);
+
+        // Written by another process, as a registration from the command line is.
+        register(&open(), "third");
+        let read = registry(&service, &kept).unwrap();
+        assert_eq!(read.datasets.len(), 3);
+        assert!(Arc::ptr_eq(&read, &registry(&service, &kept).unwrap()));
     }
 }

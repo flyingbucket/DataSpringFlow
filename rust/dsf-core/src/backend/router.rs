@@ -372,6 +372,15 @@ impl StackedBackend {
     pub fn list_all_metadata(&self) -> BackendResult<Vec<ScopedMetaData>> {
         self.list_scoped(crate::view::Scope::All)
     }
+    /// Changes whenever a registry that `list_all_metadata` reads has been
+    /// written, by this process or another.
+    pub fn change_stamp(&self) -> BackendResult<Vec<i64>> {
+        let mut stamp = vec![self.private_be.data_version()?];
+        if let Some((_, db)) = &self.local_global_be {
+            stamp.push(db.data_version()?);
+        }
+        Ok(stamp)
+    }
     pub(crate) fn list_scoped(
         &self,
         scope: crate::view::Scope,

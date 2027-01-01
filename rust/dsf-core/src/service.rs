@@ -532,6 +532,11 @@ impl DSFService {
     pub fn list_all_metadata(&self) -> Result<Vec<ScopedMetaData>> {
         self.backend.list_all_metadata()
     }
+    /// Equal stamps mean `list_all_metadata` would answer the same: a caller
+    /// that keeps the list can ask this, which reads no rows, before every use.
+    pub fn change_stamp(&self) -> Result<Vec<i64>> {
+        Ok(self.backend.change_stamp()?)
+    }
     pub fn check_is_referenced(&self, id: &str) -> Result<ReferenceReport> {
         validate_dataset_id(id)?;
         self.backend.check_is_referenced(id)

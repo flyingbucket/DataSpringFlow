@@ -29,6 +29,36 @@ pub struct Registry {
     pub links: usize,
 }
 
+/// The registry as last read, with the stamp it had then. Reading every
+/// registration takes longer than everything else a page does, so it is done
+/// again only after a registry has been written.
+#[derive(Default)]
+pub struct Kept(std::sync::Mutex<Option<(Vec<i64>, std::sync::Arc<Registry>)>>);
+
+impl Kept {
+    pub fn read(
+        &self,
+        service: &dsf_core::service::DSFService,
+    ) -> Result<std::sync::Arc<Registry>, dsf_core::DsfError> {
+        // Held while reading: requests arriving together read the registry once.
+        let mut kept = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // The stamp is taken first. A write that lands while the rows are read
+        // leaves the older stamp beside them, and the next request reads again.
+        let stamp = service.change_stamp()?;
+        if let Some((known, registry)) = kept.as_ref()
+            && *known == stamp
+        {
+            return Ok(registry.clone());
+        }
+        let registry = std::sync::Arc::new(Registry::new(service.list_all_metadata()?));
+        *kept = Some((stamp, registry.clone()));
+        Ok(registry)
+    }
+}
+
 impl Registry {
     pub fn new(rows: Vec<ScopedMetaData>) -> Self {
         // StackedBackend lists private entries first. Match query_meta and

@@ -77,6 +77,9 @@ pub struct SqliteBackend {
     pool: Pool<SqliteConnectionManager>,
     pub previous_version: usize,
     readonly: bool,
+    /// Opened by the first `data_version` and kept: SQLite counts commits per
+    /// connection, so only answers from the same connection can be compared.
+    watch: std::sync::Mutex<Option<Connection>>,
 }
 
 // Leaving WAL needs exclusive access, and SQLite does not call the busy handler
@@ -160,9 +163,38 @@ impl SqliteBackend {
             pool,
             readonly,
             previous_version,
+            watch: Default::default(),
         };
         drop(backend.conn()?);
         Ok(backend)
+    }
+
+    /// A number that differs after any connection, in this process or another,
+    /// has committed to the database. Equal answers mean nothing was written
+    /// in between, so what was read then is still what the database holds.
+    pub fn data_version(&self) -> BackendResult<i64> {
+        let mut watch = self
+            .watch
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if watch.is_none() {
+            let c = Connection::open_with_flags(
+                &self.cfg.db_path,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            c.busy_timeout(self.busy_timeout())?;
+            *watch = Some(c);
+        }
+        let version =
+            watch
+                .as_ref()
+                .expect("opened above")
+                .pragma_query_value(None, "data_version", |row| row.get(0));
+        if version.is_err() {
+            // Not kept after a failure: the next call opens the database again.
+            *watch = None;
+        }
+        Ok(version?)
     }
 
     pub(crate) fn busy_timeout(&self) -> Duration {

@@ -37,11 +37,12 @@ impl DatasetList {
 #[derive(Template, WebTemplate)]
 #[template(path = "index.html")]
 pub struct IndexView {
-    pub registry: Registry,
+    pub registry: std::sync::Arc<Registry>,
     pub list: DatasetList,
 }
 impl IndexView {
-    pub fn new(registry: Registry) -> Self {
+    pub fn new(registry: impl Into<std::sync::Arc<Registry>>) -> Self {
+        let registry = registry.into();
         let list = DatasetList::new(&registry, &Find::default(), None);
         Self { registry, list }
     }

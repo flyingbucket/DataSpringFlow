@@ -225,11 +225,12 @@ pub struct GraphQuery {
 type Error = (StatusCode, &'static str);
 
 pub async fn show(
+    axum::Extension(kept): axum::Extension<Arc<crate::registry::Kept>>,
     State(s): State<Arc<DSFService>>,
     Query(q): Query<GraphQuery>,
 ) -> Result<Json<Graph>, Error> {
     tokio::task::spawn_blocking(move || {
-        let registry = crate::web_wrapper::registry(&s)?;
+        let registry = crate::web_wrapper::registry(&s, &kept)?;
         let Some(view) = q.view.filter(|v| !v.is_empty()) else {
             return Ok(plain(&registry, None, NODE_LIMIT));
         };
