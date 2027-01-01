@@ -550,7 +550,7 @@ fn aggregations(args: Args, keys: Named<Expr>, at: usize) -> Parsed<Step> {
     }))
 }
 
-fn source(which: Source, args: Args, at: usize) -> Parsed<Value> {
+fn source(which: Source, args: Args) -> Parsed<Value> {
     let call = if which == Source::Datasets {
         "datasets"
     } else {
@@ -573,8 +573,8 @@ fn source(which: Source, args: Args, at: usize) -> Parsed<Value> {
 
 fn call_builtin(name: &'static str, args: Args, at: usize) -> Parsed<Value> {
     Ok(match name {
-        "svc.datasets" => source(Source::Datasets, args, at)?,
-        "svc.files" => source(Source::Files, args, at)?,
+        "svc.datasets" => source(Source::Datasets, args)?,
+        "svc.files" => source(Source::Files, args)?,
         "col" => {
             let mut slots = bind(args, &["path"], name)?;
             match required(slots.remove(0), name, "a column name", at)? {
