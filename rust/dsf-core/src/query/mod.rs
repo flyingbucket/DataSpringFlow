@@ -11,10 +11,12 @@ mod memory;
 mod panel;
 #[cfg(test)]
 mod random;
+mod text;
 mod time;
 
 pub(crate) use exec::Session;
 pub use panel::{FilePage, FileRecord};
+pub use text::{TextError, parse as parse_text};
 
 use crate::{DsfError, backend::BackendResult as Result, view::Scope};
 use serde::{

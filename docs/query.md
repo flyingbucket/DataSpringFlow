@@ -158,6 +158,29 @@ dsf collect by-month.yaml --json
 dsf collect --view by-month --json   # 执行已保存视图的查询
 ```
 
+### 直接写查询文本 { #expr }
+
+`--expr` 接受用上面的算子写成的查询文本，不需要 Python，也不需要先写成文件：
+
+```bash
+dsf collect --expr 'svc.datasets().filter(col("extra.source") == "lab").group_by("owner").agg(n=count())'
+dsf collect --expr 'svc.files().filter(col("size") > 0)' --plan   # 只打印解析出的查询，不执行，也不打开注册中心
+```
+
+文本由 `dsf` 自己解析成和上面一样的查询，不会执行其中任何代码。因此它只认下面这些写法，其余的会报错并指出行和列：
+
+| 能写 | 例子 |
+| --- | --- |
+| 本页的算子和表达式 | `svc.datasets("global")`、`filter`、`group_by(...).agg(...)`、`col`、`&`、`\|`、`~`、`is_in`、`q.sum` |
+| 字面量和列表 | `"raw"`、`5`、`2.5`、`True`、`[7, 8, "next"]` |
+| 常量之间的运算 | 数字的 `+ - * /`，字符串的 `+` |
+| 日期和时间 | `date(2026, 1, 1)`、`datetime(2026, 1, 1, tzinfo=timezone.utc)`、`timedelta(days=30)`，以及它们之间的加减 |
+| 先赋值再使用 | 第一行 `first = date(2026, 1, 1)`，后面的查询里写 `first` |
+
+在 Python 里，算子的参数可以是任何表达式，只要算出的值是受支持的类型。这里不行：函数调用（`len(...)`、`"A".lower()`）、推导式、`import`、`check()` 和上表以外的运算都会被拒绝，这类查询请在 Python 里运行。被接受的写法与 Python 里的结果相同，这一点由测试逐条比对。
+
+多行的链式调用可以直接换行，以 `.` 开头的行接在上一行后面。
+
 `source` 是 `datasets` 或 `files`，`scope` 可省略。步骤有 `filter`、`with_columns`、`select`、`explode`、`unique`、`group_by` 和 `check`。表达式的节点与上表同名：`col`、`lit`、`eq`、`ne`、`lt`、`le`、`gt`、`ge`、`and`、`or`、`not`、`is_null`、`is_in`、`starts_with`、`contains`、`to_timestamp`、`date_trunc`、`date_range`。聚合是 `count`、`count_distinct`、`sum`、`min`、`max`。列的顺序就是文件里键的顺序。最省事的办法是在 Python 里写好查询，再用 `json.dumps(查询.plan())` 导出。
 
 `dsf list --prefix raw --json` 仍可按 ID 前缀列出登记。

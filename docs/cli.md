@@ -14,7 +14,7 @@
 | `dsf register … --files files.jsonl` | [按完整的文件清单登记](manifests.md#file-list)，清单里带 SHA-256 的文件不读内容。加 `--measure` 则全部读取并比对 |
 | `dsf promote ID... --dry-run` | [演练从私有库转入全局库](registry.md#promote)，默认转移后删除私有登记 |
 | `dsf list --prefix raw --json` | 只列私有库中以 raw 开头的登记，`--global` 改查全局库 |
-| `dsf collect PLAN.yaml` · `dsf collect --view NAME` | [执行查询](query.md#cli)，`--json` 输出记录列表 |
+| `dsf collect PLAN.yaml` · `dsf collect --view NAME` · `dsf collect --expr '查询文本'` | [执行查询](query.md#cli)，`--json` 输出记录列表；`--expr` 直接接受[用算子写的查询文本](query.md#expr)，`--plan` 只打印解析结果 |
 | `dsf view create/list/show/files/export/delete` | [保存查询为视图](views.md)并查看它选中的数据 |
 | `dsf profile add/list/show/delete/check/require` · `dsf describe --regenerate ID` | [校验附加字段与生成说明](profiles.md) |
 | `dsf register --from datasets.jsonl --jobs 4` | [批量登记](#batch)，逐行返回处理结果 |

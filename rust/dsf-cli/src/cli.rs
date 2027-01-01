@@ -132,12 +132,20 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Run a query from a YAML or JSON plan file, or the query of a saved view
+    /// Run a query from a YAML or JSON plan file, from query text, or the query of a saved view
     Collect {
-        #[arg(required_unless_present = "view", conflicts_with = "view")]
+        #[arg(required_unless_present_any = ["view", "expr"], conflicts_with_all = ["view", "expr"])]
         file: Option<PathBuf>,
-        #[arg(long)]
+        #[arg(long, conflicts_with = "expr")]
         view: Option<String>,
+        /// A query written with the pydsf operators, for example
+        /// 'svc.datasets().filter(col("owner") == "alice")'. Only the query
+        /// operators and constants are understood; no Python runs
+        #[arg(long, value_name = "TEXT")]
+        expr: Option<String>,
+        /// Print the plan as JSON instead of running it. No registry is opened
+        #[arg(long)]
+        plan: bool,
         /// With --view: use the definition saved in the global registry
         #[arg(long, requires = "view")]
         global: bool,
@@ -453,16 +461,22 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         Commands::Collect {
             file,
             view,
+            expr,
+            plan: print_plan,
             global,
             json,
         } => {
-            let svc = service()?;
-            let plan = match (file, view) {
-                (Some(file), _) => crate::definitions::read(&file)?,
-                (None, Some(name)) => svc.view_definition(&name, global)?.plan,
-                (None, None) => unreachable!("clap requires one of them"),
+            let plan = match (file, expr, view) {
+                (Some(file), ..) => crate::definitions::read(&file)?,
+                (None, Some(text), _) => dsf_core::query::parse_text(&text)?,
+                (None, None, Some(name)) => service()?.view_definition(&name, global)?.plan,
+                (None, None, None) => unreachable!("clap requires one of them"),
             };
-            let table = svc.collect(&plan)?;
+            if print_plan {
+                println!("{}", serde_json::to_string(&plan)?);
+                return Ok(());
+            }
+            let table = service()?.collect(&plan)?;
             if json {
                 println!("{}", serde_json::to_string(&table)?);
             } else {
