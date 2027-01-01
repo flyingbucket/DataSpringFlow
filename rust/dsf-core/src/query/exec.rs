@@ -11,7 +11,13 @@ use rusqlite::{
     params_from_iter,
     types::{Value as Param, ValueRef},
 };
-use std::{cmp::Ordering, collections::HashMap, path::Path, sync::Arc, time::Duration};
+use std::{
+    cmp::Ordering,
+    collections::HashMap,
+    path::Path,
+    sync::{Arc, mpsc},
+    time::{Duration, Instant},
+};
 
 /// Both registries attached read-only to an empty in-memory database, inside one
 /// read transaction. The service's own connections are not involved.
@@ -150,12 +156,71 @@ impl Session {
         let sql = edit(compiled.select(&self.databases));
         self.query(&sql, &compiled)
     }
+
+    /// The first `keep` rows of a query and how many rows it has in all, for a
+    /// reader that shows the beginning of a result. The query is stopped once it
+    /// has run for `limit`. `check` steps are not run.
+    pub(crate) fn collect_first(
+        &self,
+        plan: &Plan,
+        keep: usize,
+        limit: Duration,
+    ) -> Result<(Table, usize)> {
+        let mut compiled = compile(plan)?;
+        if plan.source == Source::Files {
+            self.warn_without_files()?;
+        }
+        let sql = compiled.select(&self.databases);
+        let started = Instant::now();
+        // Between rows the loop below looks at the clock itself. A single step
+        // can take long too, for example one aggregation over every file, so a
+        // second thread interrupts the statement when the time is up.
+        let interrupt = self.c.get_interrupt_handle();
+        let (finished, waiting) = mpsc::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            if waiting.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
+                interrupt.interrupt();
+            }
+        });
+        let found = self.rows(&sql, &compiled, keep, Some(started + limit));
+        drop(finished);
+        let _ = watchdog.join();
+        found.map_err(|e| {
+            if started.elapsed() >= limit {
+                DsfError::QueryStopped {
+                    seconds: limit.as_secs(),
+                }
+            } else {
+                e
+            }
+        })
+    }
     fn query(&self, sql: &str, compiled: &Compiler) -> Result<Table> {
+        self.rows(sql, compiled, usize::MAX, None)
+            .map(|found| found.0)
+    }
+    /// At most `keep` rows, and the number of rows the statement returned.
+    fn rows(
+        &self,
+        sql: &str,
+        compiled: &Compiler,
+        keep: usize,
+        deadline: Option<Instant>,
+    ) -> Result<(Table, usize)> {
         let columns = compiled.columns();
         let mut stmt = self.c.prepare(sql)?;
         let mut rows = stmt.query(params_from_iter::<&[Param]>(compiled.params()))?;
         let mut out = Vec::new();
+        let mut total = 0;
         while let Some(r) = rows.next()? {
+            total += 1;
+            if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                return Err(DsfError::InvalidInput("time limit reached".into()));
+            }
+            // Rows past the kept ones are counted, not built.
+            if out.len() == keep {
+                continue;
+            }
             let mut row = Vec::with_capacity(columns.len());
             let mut i = 0;
             for (_, class) in &columns {
@@ -183,10 +248,13 @@ impl Session {
             }
             out.push(row);
         }
-        Ok(Table {
-            columns: columns.into_iter().map(|c| c.0).collect(),
-            rows: out,
-        })
+        Ok((
+            Table {
+                columns: columns.into_iter().map(|c| c.0).collect(),
+                rows: out,
+            },
+            total,
+        ))
     }
 }
 

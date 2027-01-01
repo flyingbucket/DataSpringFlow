@@ -181,6 +181,8 @@ dsf collect --expr 'svc.files().filter(col("size") > 0)' --plan   # 只打印解
 
 多行的链式调用可以直接换行，以 `.` 开头的行接在上一行后面。
 
+[Web 工作台](cli.md)的 `/query` 页面接受同样的文本。
+
 `source` 是 `datasets` 或 `files`，`scope` 可省略。步骤有 `filter`、`with_columns`、`select`、`explode`、`unique`、`group_by` 和 `check`。表达式的节点与上表同名：`col`、`lit`、`eq`、`ne`、`lt`、`le`、`gt`、`ge`、`and`、`or`、`not`、`is_null`、`is_in`、`starts_with`、`contains`、`to_timestamp`、`date_trunc`、`date_range`。聚合是 `count`、`count_distinct`、`sum`、`min`、`max`。列的顺序就是文件里键的顺序。最省事的办法是在 Python 里写好查询，再用 `json.dumps(查询.plan())` 导出。
 
 `dsf list --prefix raw --json` 仍可按 ID 前缀列出登记。

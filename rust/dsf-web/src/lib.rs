@@ -2,6 +2,7 @@ mod description;
 mod graph;
 mod grouping;
 pub mod manual;
+mod query;
 mod registry;
 mod search;
 pub mod views;

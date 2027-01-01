@@ -595,3 +595,42 @@ fn views_saved_by_earlier_versions_are_reported() {
     );
     r.svc.view_delete("old", None).unwrap();
 }
+
+#[test]
+fn a_reader_takes_the_beginning_of_a_result_within_a_time_limit() {
+    use dsf_core::DsfError;
+    use std::time::Duration;
+    let registry = Registry::new();
+    for name in ["a", "b", "c"] {
+        registry.add(name, &[("x", 1), ("y", 2)], json!({"kind": "raw"}));
+    }
+    let minute = Duration::from_secs(60);
+    let plan = dsf_core::query::parse_text(
+        r#"svc.files().filter(col("dataset.extra.kind") == "raw").select("rel_path")"#,
+    )
+    .unwrap();
+
+    // Six rows exist; the reader keeps two and still learns how many there are.
+    let (table, total) = registry.svc.collect_first(&plan, 2, minute).unwrap();
+    assert_eq!((table.rows.len(), total), (2, 6));
+    assert_eq!(table.columns, ["rel_path"]);
+    let (table, total) = registry.svc.collect_first(&plan, 100, minute).unwrap();
+    assert_eq!((table.rows.len(), total), (6, 6));
+    let (table, total) = registry.svc.collect_first(&plan, 0, minute).unwrap();
+    assert_eq!((table.rows.len(), total), (0, 6));
+    // Query text and a plan file are the same query.
+    assert_eq!(registry.svc.collect(&plan).unwrap().rows.len(), 6);
+
+    // With no time at all the query is stopped, and says so.
+    let stopped = registry
+        .svc
+        .collect_first(&plan, 2, Duration::ZERO)
+        .unwrap_err();
+    assert!(
+        matches!(stopped, DsfError::QueryStopped { seconds: 0 }),
+        "{stopped}"
+    );
+    // A query without rows has nothing to stop at; it just ends.
+    let none = dsf_core::query::parse_text(r#"svc.files().filter(col("size") > 99)"#).unwrap();
+    assert_eq!(registry.svc.collect_first(&none, 2, minute).unwrap().1, 0);
+}

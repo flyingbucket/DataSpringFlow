@@ -18,6 +18,7 @@ const scripts = {
     "graph-overlay.js": "module",
     "grouping.js": "module",
     "workspace.js": "module",
+    "query.js": "commonjs",
 };
 
 test("every first-party script parses", () => {
@@ -125,3 +126,107 @@ test("the dataset count is the only .counter a list page starts with", () => {
         assert.equal(template(name).match(/class="[^"]*\bcounter\b/g)?.length, 1, name);
     }
 });
+
+// Enough of a document for query.js: elements that hold children and text.
+function queryPage({ answer, status = 200, search = "" }) {
+    const listeners = new Map();
+    const node = (tag = "div") => ({
+        tag, children: [], dataset: {}, events: {}, hidden: false, disabled: false,
+        textContent: "", value: "", className: "", href: "", selection: null,
+        append(...items) { this.children.push(...items); },
+        replaceChildren(...items) { this.children = items; },
+        addEventListener(type, handler) { this.events[type] = handler; },
+        focus() {},
+        setSelectionRange(start, end) { this.selection = [start, end]; },
+    });
+    const head = node("thead"), body = node("tbody");
+    const result = Object.assign(node(), { hidden: true, querySelector: s => s === "thead" ? head : body });
+    const found = {
+        "#query-text": node("textarea"), "#query-run": node("button"), "#query-status": node(),
+        "#query-error": Object.assign(node(), { hidden: true }), "#query-result": result,
+    };
+    const requests = [];
+    const location = { href: "http://localhost/query" + search, search };
+    const sandbox = {
+        URL, URLSearchParams, JSON, Math, location,
+        localStorage: { getItem: () => null, setItem() {} },
+        history: { replaceState(_, __, url) { location.href = String(url); } },
+        document: {
+            addEventListener: (type, handler) => listeners.set(type, handler),
+            querySelector: selector => found[selector],
+            createElement: node,
+        },
+        fetch: async (url, options) => {
+            requests.push({ url, ...options });
+            return { ok: status === 200, status, json: async () => answer };
+        },
+    };
+    vm.runInNewContext(readFileSync(asset("query.js"), "utf8"), sandbox);
+    listeners.get("DOMContentLoaded")();
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    return { found, head, body, result, requests, location, settle };
+}
+
+test("the query box sends its text and shows the rows that come back", async () => {
+    const answer = {
+        columns: ["id", "total_bytes", "extra.market", "owner"],
+        rows: [["raw@v1", 1234567, { venue: "XNAS" }, null], ["a&b <x>@v1", 2, [1], "alice"]],
+        total: 3351,
+        seconds: 0.0412,
+    };
+    const { found, head, body, result, requests, location, settle } = queryPage({ answer });
+    found["#query-text"].value = 'svc.datasets().select("id")';
+    found["#query-run"].events.click();
+    assert.equal(found["#query-status"].textContent, "Running…");
+    await settle();
+
+    assert.deepEqual([requests[0].url, requests[0].method, JSON.parse(requests[0].body)],
+        ["/api/query", "POST", { text: 'svc.datasets().select("id")' }]);
+    assert.equal(result.hidden, false);
+    assert.deepEqual(head.children[0].children.map(th => [th.textContent, th.className]),
+        [["id", ""], ["total_bytes", "number"], ["extra.market", ""], ["owner", ""]]);
+    const [first, second] = body.children.map(tr => tr.children);
+    // An ID is a link to its dataset, with the name escaped for the address.
+    assert.equal(first[0].children[0].textContent, "raw@v1");
+    assert.equal(second[0].children[0].href, "/workspace?id=a%26b%20%3Cx%3E%40v1");
+    assert.equal(first[1].textContent, (1234567).toLocaleString());
+    assert.match(first[2].children[0].textContent, /"venue": "XNAS"/);
+    assert.equal(first[3].textContent, "—");
+    assert.equal(found["#query-status"].textContent, `first 2 of ${(3351).toLocaleString()} rows · 0.04 s`);
+    // The address carries the query, so the page can be shared.
+    assert.equal(new URL(location.href).searchParams.get("q"), 'svc.datasets().select("id")');
+    assert.equal(found["#query-run"].disabled, false);
+});
+
+test("a refused query shows its message and selects the place in the text", async () => {
+    const answer = { message: "unknown name len", line: 2, column: 11 };
+    const { found, result, settle } = queryPage({ answer, status: 400 });
+    result.hidden = false;
+    found["#query-text"].value = "svc.datasets()\n  .filter(len(1))";
+    found["#query-text"].events.keydown({ key: "Enter", ctrlKey: true, preventDefault() {} });
+    await settle();
+    assert.equal(found["#query-error"].textContent, "Line 2, column 11: unknown name len");
+    assert.equal(found["#query-error"].hidden, false);
+    assert.deepEqual(found["#query-text"].selection, [25, 26]);
+    assert.equal(found["#query-text"].value.slice(25, 28), "len");
+    // The result of an earlier query does not stay under the error.
+    assert.equal(result.hidden, true);
+
+    // A refusal without a position, such as a busy server, selects nothing.
+    const busy = queryPage({ answer: { message: "Another query is running.", line: null, column: null }, status: 429 });
+    busy.found["#query-text"].value = "svc.datasets()";
+    busy.found["#query-run"].events.click();
+    await busy.settle();
+    assert.equal(busy.found["#query-error"].textContent, "Another query is running.");
+    assert.equal(busy.found["#query-text"].selection, null);
+});
+
+test("a query in the address runs when the page opens", async () => {
+    const answer = { columns: ["n"], rows: [[1]], total: 1, seconds: 0 };
+    const { found, requests, settle } = queryPage({ answer, search: "?q=svc.datasets().agg(n%3Dcount())" });
+    await settle();
+    assert.equal(found["#query-text"].value, "svc.datasets().agg(n=count())");
+    assert.equal(requests.length, 1);
+    assert.equal(found["#query-status"].textContent, "1 row · 0.00 s");
+});
+

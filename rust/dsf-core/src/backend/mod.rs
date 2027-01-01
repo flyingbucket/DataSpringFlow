@@ -121,6 +121,11 @@ pub enum DsfError {
     /// A `check` step found that SQL and the in-memory evaluation disagree.
     #[error("{message}")]
     CheckFailed { message: String },
+    /// A query with a time limit ran longer than its reader allowed.
+    #[error(
+        "The query was stopped after {seconds} s. Narrow it with a filter, or run it in Python"
+    )]
+    QueryStopped { seconds: u64 },
     #[error(transparent)]
     Graph(#[from] DatasetGraphError),
     #[error("Invalid JSON: {0}")]

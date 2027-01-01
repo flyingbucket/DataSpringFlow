@@ -67,6 +67,18 @@ impl DSFService {
         plan.verify()?;
         self.session(plan.scope)?.collect(plan)
     }
+    /// The first `keep` rows of a query and its number of rows, stopped with
+    /// `DsfError::QueryStopped` once it has run for `limit`. For a reader that
+    /// shows the beginning of a result and must not hold all of it.
+    pub fn collect_first(
+        &self,
+        plan: &Plan,
+        keep: usize,
+        limit: std::time::Duration,
+    ) -> Result<(Table, usize)> {
+        plan.verify()?;
+        self.session(plan.scope)?.collect_first(plan, keep, limit)
+    }
     pub fn view_import(
         &self,
         def: &Definition,

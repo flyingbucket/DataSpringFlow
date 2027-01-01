@@ -1,0 +1,34 @@
+{% extends "layouts/base.html" %}
+{% block title %}Query{% endblock %}
+{% block page %}query{% endblock %}
+{% block head %}
+<script defer src="/assets/query.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Query</h1>
+    <a class="button" href="/docs/query/">Operators<svg><use href="/assets/icons.svg#arrow"/></svg></a>
+</div>
+<section class="panel query">
+    <label for="query-text">A query written with the pydsf operators. <kbd class="wide">Ctrl</kbd>+<kbd class="wide">Enter</kbd> runs it.</label>
+    <textarea id="query-text" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off">svc.datasets().group_by("owner").agg(datasets=count(), bytes=q.sum("total_bytes"))</textarea>
+    <div class="query-actions">
+        <button id="query-run" class="primary">Run</button>
+        <span id="query-status" class="hint" aria-live="polite"></span>
+    </div>
+    <p id="query-error" class="query-error" role="alert" hidden></p>
+</section>
+<section class="panel" id="query-result" hidden>
+    <div class="scroll-x"><table class="activity-table result-table"><thead></thead><tbody></tbody></table></div>
+</section>
+<details class="panel query-help">
+    <summary>What the box understands</summary>
+    <p class="hint">The text is read by the server as a query and nothing else: no Python runs. A result shows its first {{ shown }} rows, one query runs at a time, and a query is stopped after {{ seconds }} s.</p>
+    <dl class="metadata">
+        <dt>Queries</dt><dd><code>svc.datasets()</code>, <code>svc.files()</code>, with <code>scope="private"</code> or <code>"global"</code>; then <code>filter</code>, <code>with_columns</code>, <code>select</code>, <code>explode</code>, <code>unique</code>, <code>group_by(…).agg(…)</code>, <code>agg</code></dd>
+        <dt>Expressions</dt><dd><code>col("extra.key")</code>, comparisons, <code>&amp;</code> <code>|</code> <code>~</code> with each comparison in parentheses, <code>is_null()</code>, <code>is_in([…])</code>, <code>starts_with("…")</code>, <code>contains(…)</code>, <code>to_timestamp</code>, <code>date_trunc</code>, <code>date_range</code>, <code>count()</code>, <code>count_distinct</code>, <code>q.sum</code>, <code>q.min</code>, <code>q.max</code></dd>
+        <dt>Constants</dt><dd>strings, numbers, <code>True</code>, <code>False</code>, lists; <code>+ - * /</code>; <code>date(2026, 1, 1)</code>, <code>datetime(2026, 1, 1, tzinfo=timezone.utc)</code>, <code>timedelta(days=30)</code>; a name assigned on an earlier line, such as <code>first = date(2026, 1, 1)</code></dd>
+        <dt>Not here</dt><dd>anything else Python can evaluate: function calls such as <code>len(…)</code> or <code>"A".lower()</code>, comprehensions, imports. Run those queries in Python with pydsf.</dd>
+    </dl>
+</details>
+{% endblock %}
