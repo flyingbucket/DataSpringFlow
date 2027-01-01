@@ -6,6 +6,7 @@
 <meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>
 <script defer src="{{ crate::views::assets() }}/htmx.min.js"></script>
 <script defer src="{{ crate::views::assets() }}/vis-network.min.js"></script>
+<link rel="modulepreload" href="{{ crate::views::assets() }}/network.js">
 <script type="module" src="{{ crate::views::assets() }}/workspace.js"></script>
 {% endblock %}
 {% block content %}
@@ -22,10 +23,10 @@
         </div>
     </aside>
     <section id="detailed-panel" hx-history="false">
-        {% if let Some(id) = active_id %}
-        <div hx-get="/ui/panel?id={{ id|urlencode_strict }}&amp;global={{ global }}" hx-trigger="load" hx-target="#detailed-panel" hx-sync="#detailed-panel:replace">
-            <p aria-busy="true" class="empty">Loading dataset details…</p>
-        </div>
+        {% if let Some(panel) = panel %}
+        {{ panel|safe }}
+        {% else if let Some(message) = problem %}
+        <p class="empty">{{ message }}</p>
         {% else %}
         <p class="empty">Select a registered dataset to inspect its metadata.</p>
         {% endif %}

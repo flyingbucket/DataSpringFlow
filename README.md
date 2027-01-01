@@ -12,6 +12,8 @@ DataSpringFlow 是一款面向深度学习研究场景的**轻量级、非侵入
 
 v0.5.8 修复 v0.5.7 里条件行取候选值时会挡住查询的问题，其余内容相同。
 
+v0.5.9 让工作台在大注册中心上快起来：页面资源可以被浏览器长期缓存，注册中心只在被写过之后才重新读取，工作台页面一次请求就带齐详情。功能没有变化。
+
 - **不用 Python 也能写查询**：`dsf collect --expr 'svc.datasets().filter(col("extra.source") == "lab").group_by("owner").agg(n=count())'` 直接执行[用算子写的查询文本](docs/query.md#expr)。文本由 `dsf` 解析成同一种查询，不会执行其中的代码；能写的是算子、字面量、常量运算和日期，其余写法请在 Python 里运行。
 - **工作台的查询页**：`/query` 的查询框接受同样的文本，上方可以用条件行拼出查询，结果显示前 200 行。
 - **搜索框联想**：输入时在下方列出数据集 ID、附加字段的键和取值、相近的拼写。
@@ -540,7 +542,7 @@ dsf serve --docs site
 #### 工作台 `/workspace?id=name@tag`
 
 - 在侧栏搜索并选择数据集，查看元数据、文件路径、哈希、直接上游和下游引用。
-- 工作台打开时 `GET /api/dependencies?root_id=name@tag` 只读注册中心，展示上次校验的状态、时间及模式。点击 **Verify** 才会调用 `POST /api/verify?id=name@tag&mode=quick` 校验当前数据集及上游。仅使用 `dsf serve --allow-full-verify` 启动后可改选 Full。每个服务进程同时只接受一次校验，当前数据集发生变化时可查看差异。服务以启动者权限读取数据，建议仅对可信用户开放。
+- 工作台页面打开时就带着上次校验的状态、时间及模式，只读注册中心；同样的内容也可以用 `GET /api/dependencies?root_id=name@tag` 取得。点击 **Verify** 才会调用 `POST /api/verify?id=name@tag&mode=quick` 校验当前数据集及上游。仅使用 `dsf serve --allow-full-verify` 启动后可改选 Full。每个服务进程同时只接受一次校验，当前数据集发生变化时可查看差异。服务以启动者权限读取数据，建议仅对可信用户开放。
 - 点击节点进入对应工作台，点击 **View in graph** 在全局力图中定位当前数据集。
 
 - 默认使用深色主题，右上角可切换明暗并保存偏好。页面由 Askama 渲染，HTMX 局部加载详情，样式和脚本随 Rust 二进制打包，无需 Node.js 或外部 CDN。

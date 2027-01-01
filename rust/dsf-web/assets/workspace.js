@@ -49,10 +49,18 @@ async function loadPanel() {
     const result = document.querySelector("#verify-result");
     const diff = document.querySelector("#verify-diff");
     let graph;
+    // The panel brings its lineage along. The server is asked only when it
+    // could not, and after a verification, which changes what is recorded.
+    let recorded = document.querySelector("#dag-data");
     async function reload() {
-        const response = await fetch("/api/dependencies?" + new URLSearchParams({root_id:id,...scope}), { signal });
-        if (!response.ok) throw new Error("Could not load the recorded lineage.");
-        graph = await response.json();
+        if (recorded) {
+            graph = JSON.parse(recorded.textContent);
+            recorded = null;
+        } else {
+            const response = await fetch("/api/dependencies?" + new URLSearchParams({root_id:id,...scope}), { signal });
+            if (!response.ok) throw new Error("Could not load the recorded lineage.");
+            graph = await response.json();
+        }
         if (!container.isConnected) return;
         render(container, graph);
         const root = graph.nodes.find(node => node.id === id);
@@ -96,6 +104,8 @@ async function loadPanel() {
 document.addEventListener("htmx:afterSwap", event => {
     if (event.target.id === "detailed-panel") loadPanel();
 });
+// A page opened on a dataset has its panel already.
+loadPanel();
 document.addEventListener("htmx:beforeCleanupElement", event => {
     if (event.detail.elt.id === "dag-network") {
         request?.abort();

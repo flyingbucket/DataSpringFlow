@@ -25,6 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
     stamp(document);
+    // The page arrives with the mark; only the activity page keeps it current.
     const running = document.querySelector("#active-count");
     function mark(held) {
         running.textContent = held;
@@ -43,11 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
             stamp(activity);
             mark(+rows().dataset.count);
         }, 5000);
-    } else {
-        fetch("/api/activity")
-            .then(response => response.ok ? response.json() : null)
-            .then(held => held && mark(held.count))
-            .catch(() => { /* The mark is optional. */ });
     }
 
     const search = document.querySelector("#search");

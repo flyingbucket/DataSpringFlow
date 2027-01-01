@@ -107,7 +107,7 @@ pub async fn run_server(
 
     let app = Router::new()
         .route("/", get(index_ui_handler))
-        .route("/views", get(|| async { crate::grouping::Page }))
+        .route("/views", get(crate::grouping::page))
         .route("/api/views", get(crate::grouping::list))
         .route("/api/view", get(crate::grouping::show))
         .route("/api/view/files", get(crate::grouping::files))
@@ -123,11 +123,9 @@ pub async fn run_server(
         .layer(axum::Extension(crate::query::Slot::default()))
         .route("/activity", get(activity_ui_handler))
         .route("/ui/activity", get(activity_rows_ui_handler))
-        .route("/api/activity", get(activity_count_handler))
         .route("/ui/datasets", get(dataset_list_ui_handler))
         .route("/api/suggest", get(suggest_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))
-        .route("/ui/referrers", get(referrers_ui_handler))
         // ==== 核心 API 路由（保持不变） ====
         .route("/api/metadata", get(list_all_metadata_handler))
         .route("/api/dependencies", get(dependency_graph_handler))
@@ -243,8 +241,10 @@ async fn activity_ui_handler(
     axum::Extension(kept): axum::Extension<Arc<Kept>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<ActivityView, (StatusCode, &'static str)> {
+    let rows = activity(service, kept).await?;
     Ok(ActivityView {
-        rows: activity(service, kept).await?,
+        held: rows.items.len(),
+        rows,
     })
 }
 
@@ -255,13 +255,13 @@ async fn activity_rows_ui_handler(
     activity(service, kept).await
 }
 
-/// How many datasets are held, for the mark in the navigation.
-async fn activity_count_handler(
-    axum::Extension(kept): axum::Extension<Arc<Kept>>,
-    State(service): State<Arc<DSFService>>,
-) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
-    let rows = activity(service, kept).await?;
-    Ok(Json(serde_json::json!({ "count": rows.items.len() })))
+/// How many datasets are held, for the mark in the navigation of a page that
+/// does not read the registry otherwise. The mark is an extra: a registry that
+/// cannot be read leaves it out and the page is shown all the same.
+pub(crate) async fn held(service: Arc<DSFService>, kept: Arc<Kept>) -> usize {
+    tokio::task::spawn_blocking(move || registry(&service, &kept).map_or(0, |r| r.held()))
+        .await
+        .unwrap_or(0)
 }
 
 /// Completions for the word being typed in the search box. Answered from the
@@ -295,29 +295,43 @@ async fn graph_ui_handler(
 ) -> Result<GraphView, (StatusCode, &'static str)> {
     let registry = registry(&service, &kept)?;
     Ok(GraphView {
+        held: registry.held(),
         dataset_count: registry.datasets.len(),
         links: registry.links,
         limit: crate::graph::NODE_LIMIT,
     })
 }
 
+/// The workspace with the dataset its address names already in it: the page
+/// is one request, and only choosing another dataset asks for a panel.
 async fn workspace_ui_handler(
     axum::Extension(kept): axum::Extension<Arc<Kept>>,
+    axum::Extension(policy): axum::Extension<VerifyPolicy>,
     Query(params): Query<std::collections::HashMap<String, String>>,
     State(service): State<Arc<DSFService>>,
 ) -> Result<DatasetWorkspaceView, (StatusCode, &'static str)> {
     let registry = registry(&service, &kept)?;
     let active_id = params.get("id").cloned();
+    let global = params.get("global").is_some_and(|s| s == "true");
+    let (panel, problem) = match active_id.clone() {
+        None => (None, None),
+        Some(id) => match panel(service, policy.full, id, global).await {
+            Ok(Some(panel)) => (Some(panel), None),
+            Ok(None) => (None, Some("Dataset not found in this registry.")),
+            Err(_) => (None, Some("Unable to load data. Please try again.")),
+        },
+    };
     let find = Find {
-        first: active_id.clone(),
+        first: active_id,
         sidebar: true,
         ..Default::default()
     };
     Ok(DatasetWorkspaceView {
+        held: registry.held(),
         dataset_count: registry.datasets.len(),
         list: DatasetList::new(&registry, &find, None),
-        active_id,
-        global: params.get("global").is_some_and(|s| s == "true"),
+        panel,
+        problem,
     })
 }
 
@@ -330,63 +344,85 @@ struct ScopedQuery {
     global: bool,
 }
 
+/// Everything the panel of one dataset shows, read in one go: its metadata,
+/// description, referrers and recorded lineage. `None` when no registry has it.
+async fn panel(
+    service: Arc<DSFService>,
+    allow_full_verify: bool,
+    id: String,
+    global: bool,
+) -> Result<Option<DetailedPanelView>, StatusCode> {
+    // Off the async threads: the description is a file, and the rest are queries.
+    tokio::task::spawn_blocking(move || {
+        let found = global
+            .then(|| service.global_addr())
+            .transpose()
+            .and_then(|addr| Ok((service.query_meta(&id, addr.as_ref())?, addr)));
+        let (rows, addr) = match found {
+            Ok(found) => found,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => {
+                log::error!("Failed to load {id}: {err}");
+                return Err(StatusCode::INTERNAL_SERVER_ERROR);
+            }
+        };
+        let Some(row) = rows.into_iter().next() else {
+            return Ok(None);
+        };
+        let detail: MetaDetailDto = row.1.into();
+        let description =
+            description::load(std::path::Path::new(&detail.description_path), &detail.id);
+        let referrers = match service.check_is_referenced(&detail.id) {
+            Ok(rows) => Some(ReferrersView {
+                warning: rows.warning,
+                referrers: rows
+                    .into_iter()
+                    .map(|row| ReferrerDto {
+                        backend_name: row.0.to_string(),
+                        referrer_id: row.1,
+                    })
+                    .collect(),
+            }),
+            Err(err) => {
+                log::error!("Failed to load referrers for {}: {err}", detail.id);
+                None
+            }
+        };
+        let lineage = match service.saved_graph(&detail.id, addr.as_ref()) {
+            Ok(graph) => serde_json::to_string(&WebGraphResponse::from(graph))
+                .ok()
+                // Inside a script element: no text of a dataset may end it.
+                .map(|json| json.replace('<', "\\u003c")),
+            Err(err) => {
+                log::error!("Failed to build the lineage of {}: {err}", detail.id);
+                None
+            }
+        };
+        Ok(Some(DetailedPanelView {
+            allow_full_verify,
+            global,
+            detail,
+            description,
+            referrers,
+            lineage,
+        }))
+    })
+    .await
+    .unwrap_or_else(|err| {
+        log::error!("Dataset panel: {err}");
+        Err(StatusCode::INTERNAL_SERVER_ERROR)
+    })
+}
+
 async fn detailed_panel_ui_handler(
     axum::Extension(policy): axum::Extension<VerifyPolicy>,
     Query(query): Query<ScopedQuery>,
     State(service): State<Arc<DSFService>>,
 ) -> impl IntoResponse {
-    let target = query.global.then(|| service.global_addr()).transpose();
-    match target.and_then(|addr| service.query_meta(&query.id, addr.as_ref())) {
-        Ok(rows) => match rows.into_iter().next() {
-            Some(row) => {
-                let detail: MetaDetailDto = row.1.into();
-                let path = detail.description_path.clone();
-                let id = detail.id.clone();
-                let description = tokio::task::spawn_blocking(move || {
-                    description::load(std::path::Path::new(&path), &id)
-                })
-                .await
-                .unwrap_or(Err("Could not load the description."));
-                DetailedPanelView {
-                    allow_full_verify: policy.full,
-                    global: query.global,
-                    detail,
-                    description,
-                }
-                .into_response()
-            }
-            None => StatusCode::NOT_FOUND.into_response(),
-        },
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            StatusCode::NOT_FOUND.into_response()
-        }
-        Err(err) => {
-            log::error!("Failed to load {}: {err}", query.id);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
-}
-
-async fn referrers_ui_handler(
-    Query(query): Query<IdQuery>,
-    State(service): State<Arc<DSFService>>,
-) -> impl IntoResponse {
-    match service.check_is_referenced(&query.id) {
-        Ok(rows) => ReferrersView {
-            warning: rows.warning,
-            referrers: rows
-                .into_iter()
-                .map(|row| ReferrerDto {
-                    backend_name: row.0.to_string(),
-                    referrer_id: row.1,
-                })
-                .collect(),
-        }
-        .into_response(),
-        Err(err) => {
-            log::error!("Failed to load referrers for {}: {err}", query.id);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
+    match panel(service, policy.full, query.id, query.global).await {
+        Ok(Some(panel)) => panel.into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(status) => status.into_response(),
     }
 }
 
@@ -767,5 +803,73 @@ mod tests {
         let read = registry(&service, &kept).unwrap();
         assert_eq!(read.datasets.len(), 3);
         assert!(Arc::ptr_eq(&read, &registry(&service, &kept).unwrap()));
+    }
+
+    #[tokio::test]
+    async fn a_workspace_page_brings_the_panel_of_its_dataset_with_it() {
+        let root = tempfile::tempdir().unwrap();
+        let cfg = SqliteConfig::new(root.path().join("registry.db"));
+        let service = Arc::new(DSFService::new(
+            StackedBackend::new(StackedBackendConfig::new(cfg, vec![])).unwrap(),
+        ));
+        for (name, dependencies) in [("source", vec![]), ("derived", vec!["source@v1".into()])] {
+            let path = root.path().join(name);
+            std::fs::write(&path, name).unwrap();
+            service
+                .register(
+                    RegisterOptions {
+                        name: name.into(),
+                        tag: "v1".into(),
+                        path,
+                        script_path: root.path().into(),
+                        dependencies,
+                        ..Default::default()
+                    },
+                    None,
+                )
+                .unwrap();
+        }
+        let kept = Arc::new(Kept::default());
+        let open = async |id: Option<&str>| {
+            let params = id.map(|id| ("id".to_string(), id.to_string()));
+            workspace_ui_handler(
+                axum::Extension(kept.clone()),
+                axum::Extension(VerifyPolicy {
+                    full: false,
+                    slot: Arc::new(tokio::sync::Mutex::new(())),
+                }),
+                Query(params.into_iter().collect()),
+                State(service.clone()),
+            )
+            .await
+            .unwrap()
+            .to_string()
+        };
+
+        let page = open(Some("source@v1")).await;
+        // Metadata, the referrer and the recorded lineage are in the page.
+        assert!(page.contains("<dt>Dataset ID</dt><dd><code>source@v1</code></dd>"));
+        assert!(page.contains("/workspace?id=derived%40v1"));
+        let lineage = page
+            .split_once(r#"<script type="application/json" id="dag-data">"#)
+            .and_then(|(_, rest)| rest.split_once("</script>"))
+            .expect("the lineage is in the page")
+            .0;
+        let graph: WebGraphResponse = serde_json::from_str(lineage).unwrap();
+        assert_eq!(graph.nodes[0].id, "source@v1");
+        // Nothing is left for the page to ask for when it has loaded.
+        assert!(!page.contains(r#"hx-trigger="load""#));
+        assert!(page.contains(r#"<span id="active-count" hidden></span>"#));
+
+        assert!(
+            open(Some("absent@v1"))
+                .await
+                .contains("Dataset not found in this registry.")
+        );
+        assert!(
+            open(None)
+                .await
+                .contains("Select a registered dataset to inspect its metadata.")
+        );
     }
 }

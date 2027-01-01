@@ -19,8 +19,10 @@
     </section>
     <section class="panel">
         <h3>Downstream referrers</h3>
-        <div hx-get="/ui/referrers?id={{ detail.id|urlencode_strict }}" hx-trigger="load">
-            <p aria-busy="true" class="hint">Loading referrers…</p>
-        </div>
+        {% if let Some(rows) = referrers %}
+        {{ rows|safe }}
+        {% else %}
+        <p class="hint">Unable to load referrers. Please try again.</p>
+        {% endif %}
     </section>
 </div>

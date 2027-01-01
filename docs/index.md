@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">v0.5.8　/　PYTHON 3.9+　/　LINUX</p>
+<p class="eyebrow">v0.5.9　/　PYTHON 3.9+　/　LINUX</p>
 
 # DataSpringFlow 用户手册
 

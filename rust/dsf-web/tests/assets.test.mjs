@@ -45,7 +45,7 @@ test("no script declares the same function twice at one level", () => {
 });
 
 // The smallest page app.js can run on: the elements it looks up, by selector.
-function page({ held = 0, suggestions = [] } = {}) {
+function page({ suggestions = [] } = {}) {
     const listeners = new Map();
     const holder = { children: [], append(...items) { this.children.push(...items); } };
     const element = (extra = {}) => ({
@@ -96,7 +96,6 @@ function page({ held = 0, suggestions = [] } = {}) {
         setInterval() {},
         fetch: async url => {
             requests.push(url);
-            if (url === "/api/activity") return { ok: true, json: async () => ({ count: held }) };
             if (url.startsWith("/api/suggest")) return { ok: true, json: async () => suggestions };
             return { ok: true, text: async () => '<a class="dataset-card"></a><button id="more" data-total="3" hidden></button>' };
         },
@@ -128,15 +127,11 @@ test("typing in the search box replaces the list and the dataset count", async (
     assert.equal(found[".counter"].textContent, "3");
 });
 
-test("the navigation mark shows how many datasets are held, and hides at none", async () => {
-    const busy = page({ held: 2 });
-    await busy.settle();
-    assert.equal(busy.found["#active-count"].textContent, 2);
-    assert.equal(busy.found["#active-count"].hidden, false);
-
-    const idle = page({ held: 0 });
-    await idle.settle();
-    assert.equal(idle.found["#active-count"].hidden, true);
+test("the navigation mark comes with the page, and no page asks for it", async () => {
+    const { requests, settle } = page();
+    await settle();
+    assert.deepEqual(requests, []);
+    assert.match(template("layouts/base.html"), /id="active-count"\{% if held == 0 %\} hidden\{% endif %\}>\{% if held > 0 %\}\{\{ held \}\}/);
 });
 
 test("the dataset count is the only .counter a list page starts with", () => {

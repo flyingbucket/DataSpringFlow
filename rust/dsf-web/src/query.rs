@@ -24,11 +24,16 @@ pub const TIME_LIMIT: Duration = Duration::from_secs(20);
 #[derive(Template, WebTemplate)]
 #[template(path = "query.html")]
 pub struct Page {
+    held: usize,
     shown: usize,
     seconds: u64,
 }
-pub async fn page() -> Page {
+pub async fn page(
+    axum::Extension(kept): axum::Extension<Arc<crate::registry::Kept>>,
+    State(service): State<Arc<DSFService>>,
+) -> Page {
     Page {
+        held: crate::web_wrapper::held(service, kept).await,
         shown: SHOWN,
         seconds: TIME_LIMIT.as_secs(),
     }

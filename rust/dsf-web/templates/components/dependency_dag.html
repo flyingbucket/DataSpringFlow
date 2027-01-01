@@ -9,6 +9,7 @@
 <div id="dag-network" data-id="{{ detail.id }}" data-global="{{ global }}" class="canvas">
     <p class="empty" aria-busy="true">Loading recorded verification results…</p>
 </div>
+{% if let Some(json) = lineage %}<script type="application/json" id="dag-data">{{ json|safe }}</script>{% endif %}
 <div class="legend">
     <span class="healthy">Healthy</span><span class="broken">Broken</span>
     <span class="broken-deps">Broken dependencies</span><span class="in-use">Busy</span>

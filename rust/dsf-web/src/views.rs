@@ -39,18 +39,26 @@ impl DatasetList {
 pub struct IndexView {
     pub registry: std::sync::Arc<Registry>,
     pub list: DatasetList,
+    /// Datasets held now, for the mark in the navigation. Every page has it.
+    pub held: usize,
 }
 impl IndexView {
     pub fn new(registry: impl Into<std::sync::Arc<Registry>>) -> Self {
         let registry = registry.into();
         let list = DatasetList::new(&registry, &Find::default(), None);
-        Self { registry, list }
+        let held = registry.held();
+        Self {
+            registry,
+            list,
+            held,
+        }
     }
 }
 
 #[derive(Template, WebTemplate)]
 #[template(path = "graph.html")]
 pub struct GraphView {
+    pub held: usize,
     pub dataset_count: usize,
     pub links: usize,
     /// Nodes one graph shows at most.
@@ -61,10 +69,13 @@ pub struct GraphView {
 #[derive(Template, WebTemplate)]
 #[template(path = "workspace.html")]
 pub struct DatasetWorkspaceView {
-    pub global: bool,
+    pub held: usize,
     pub dataset_count: usize,
     pub list: DatasetList,
-    pub active_id: Option<String>,
+    /// The dataset the address names, already rendered.
+    pub panel: Option<DetailedPanelView>,
+    /// Shown in its place when the dataset could not be shown.
+    pub problem: Option<&'static str>,
 }
 
 // 核心详情面板视图（父视图）
@@ -75,6 +86,11 @@ pub struct DetailedPanelView {
     pub allow_full_verify: bool,
     pub description: crate::description::Preview,
     pub detail: MetaDetailDto,
+    /// `None` when they could not be looked up.
+    pub referrers: Option<ReferrersView>,
+    /// The recorded lineage as JSON for the page script, which asks the
+    /// server for it only when this is missing or after a verification.
+    pub lineage: Option<String>,
 }
 
 // 详细基本元数据视图
@@ -126,5 +142,6 @@ impl ActivityRows {
 #[derive(Template, WebTemplate)]
 #[template(path = "activity.html")]
 pub struct ActivityView {
+    pub held: usize,
     pub rows: ActivityRows,
 }

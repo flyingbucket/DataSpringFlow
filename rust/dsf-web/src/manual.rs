@@ -11,6 +11,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::{
     Extension,
+    extract::State,
     http::{StatusCode, Uri, header},
     response::{IntoResponse, Redirect, Response},
 };
@@ -30,12 +31,14 @@ pub struct Manual {
 #[derive(Template, WebTemplate)]
 #[template(path = "manual_missing.html")]
 struct Missing {
+    held: usize,
     extensions: String,
 }
 
 #[derive(Template, WebTemplate)]
 #[template(path = "manual_extensions.html")]
 struct Extensions {
+    held: usize,
     names: Vec<String>,
     directory: String,
 }
@@ -116,7 +119,12 @@ async fn page(root: &Path, prefix: &str, rest: &str) -> Response {
     }
 }
 
-pub async fn serve(Extension(manual): Extension<Arc<Manual>>, uri: Uri) -> Response {
+pub async fn serve(
+    Extension(manual): Extension<Arc<Manual>>,
+    Extension(kept): Extension<Arc<crate::registry::Kept>>,
+    State(service): State<Arc<dsf_core::service::DSFService>>,
+    uri: Uri,
+) -> Response {
     let Some(rest) = uri.path().strip_prefix("/docs/") else {
         // Relative links in the pages need the trailing slash.
         return Redirect::permanent("/docs/").into_response();
@@ -127,6 +135,7 @@ pub async fn serve(Extension(manual): Extension<Arc<Manual>>, uri: Uri) -> Respo
     if let Some(rest) = rest.strip_prefix("x/") {
         if rest.is_empty() {
             return Extensions {
+                held: crate::web_wrapper::held(service, kept).await,
                 names: extension_names(&manual.extensions),
                 directory: manual.extensions.display().to_string(),
             }
@@ -146,6 +155,7 @@ pub async fn serve(Extension(manual): Extension<Arc<Manual>>, uri: Uri) -> Respo
         None => (
             StatusCode::NOT_FOUND,
             Missing {
+                held: crate::web_wrapper::held(service, kept).await,
                 extensions: manual.extensions.display().to_string(),
             },
         )
@@ -231,8 +241,20 @@ mod tests {
         fs::write(extensions.join("handbook/index.html"), "other manual").unwrap();
         fs::write(extensions.join("handbook/reference/index.html"), "api").unwrap();
 
-        async fn get(manual: &Arc<Manual>, path: &str) -> (StatusCode, String, String) {
-            let response = serve(Extension(manual.clone()), path.parse().unwrap()).await;
+        // The pages of the workbench around a manual carry the activity mark.
+        use dsf_core::backend::{SqliteConfig, StackedBackend, StackedBackendConfig};
+        let cfg = SqliteConfig::new(dir.path().join("registry.db"));
+        let service = Arc::new(dsf_core::service::DSFService::new(
+            StackedBackend::new(StackedBackendConfig::new(cfg, vec![])).unwrap(),
+        ));
+        let get = async |manual: &Arc<Manual>, path: &str| -> (StatusCode, String, String) {
+            let response = serve(
+                Extension(manual.clone()),
+                Extension(Default::default()),
+                State(service.clone()),
+                path.parse().unwrap(),
+            )
+            .await;
             let status = response.status();
             let location = response
                 .headers()
@@ -247,7 +269,7 @@ mod tests {
                 location,
                 String::from_utf8_lossy(&body).into_owned(),
             )
-        }
+        };
         let manual = Arc::new(Manual {
             main: Some(main),
             extensions,

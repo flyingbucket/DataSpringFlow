@@ -3,6 +3,8 @@
 {% block page %}graph{% endblock %}
 {% block head %}
 <script defer src="{{ crate::views::assets() }}/vis-network.min.js"></script>
+<link rel="modulepreload" href="{{ crate::views::assets() }}/network.js">
+<link rel="modulepreload" href="{{ crate::views::assets() }}/graph-overlay.js">
 <script type="module" src="{{ crate::views::assets() }}/graph.js"></script>
 {% endblock %}
 {% block content %}

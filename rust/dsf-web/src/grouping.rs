@@ -14,7 +14,17 @@ use std::sync::Arc;
 
 #[derive(Template, WebTemplate)]
 #[template(path = "grouping.html")]
-pub struct Page;
+pub struct Page {
+    held: usize,
+}
+pub async fn page(
+    axum::Extension(kept): axum::Extension<Arc<crate::registry::Kept>>,
+    State(service): State<Arc<DSFService>>,
+) -> Page {
+    Page {
+        held: crate::web_wrapper::held(service, kept).await,
+    }
+}
 
 #[derive(serde::Deserialize)]
 pub struct ViewQuery {

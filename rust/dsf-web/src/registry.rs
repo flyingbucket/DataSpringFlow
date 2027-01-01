@@ -110,6 +110,11 @@ impl Registry {
 
     /// The datasets an operation holds right now, the most recent first. One
     /// without a start time comes last: nothing says how long it has been held.
+    /// How many datasets an operation holds now.
+    pub fn held(&self) -> usize {
+        self.datasets.iter().filter(|d| d.status != "free").count()
+    }
+
     pub fn active(&self) -> Vec<Dataset> {
         let mut held: Vec<Dataset> = self
             .datasets
@@ -314,6 +319,7 @@ mod tests {
     fn empty_registry_renders_an_empty_state_on_both_pages() {
         let index = IndexView::new(Registry::new(vec![])).render().unwrap();
         let graph = GraphView {
+            held: 0,
             dataset_count: 0,
             links: 0,
             limit: 300,

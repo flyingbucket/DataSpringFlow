@@ -19,7 +19,7 @@
                 <a href="/graph"><svg><use href="{{ crate::views::assets() }}/icons.svg#graph"/></svg>Dependency graph</a>
                 <a href="/workspace"><svg><use href="{{ crate::views::assets() }}/icons.svg#workspace"/></svg>Workspace</a>
                 <a href="/query"><svg><use href="{{ crate::views::assets() }}/icons.svg#search"/></svg>Query</a>
-                <a href="/activity"><svg><use href="{{ crate::views::assets() }}/icons.svg#refresh"/></svg>Activity<span id="active-count" hidden></span></a>
+                <a href="/activity"><svg><use href="{{ crate::views::assets() }}/icons.svg#refresh"/></svg>Activity<span id="active-count"{% if held == 0 %} hidden{% endif %}>{% if held > 0 %}{{ held }}{% endif %}</span></a>
                 <a href="/docs/"><svg><use href="{{ crate::views::assets() }}/icons.svg#list"/></svg>Docs</a>
                 <a href="/docs/x/"><svg><use href="{{ crate::views::assets() }}/icons.svg#layers"/></svg>More docs</a>
             </nav>
