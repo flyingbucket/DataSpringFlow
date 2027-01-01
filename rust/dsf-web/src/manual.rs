@@ -267,6 +267,8 @@ mod tests {
         let (status, _, list) = get(&manual, "/docs/x/").await;
         assert_eq!(status, StatusCode::OK);
         assert!(list.contains(r#"href="/docs/x/handbook/""#), "{list}");
+        // The navigation leads here: nothing in the main manual links to it.
+        assert!(list.contains(r#"<a href="/docs/x/"><svg>"#), "{list}");
         for missing in [
             "/docs/x/absent/",
             "/docs/x/handbook/absent.html",
