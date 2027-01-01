@@ -196,8 +196,10 @@ test("the query box sends its text and shows the rows that come back", async () 
     assert.equal(found["#query-status"].textContent, "Running…");
     await settle();
 
-    assert.deepEqual([requests[0].url, requests[0].method, JSON.parse(requests[0].body)],
-        ["/api/query", "POST", { text: 'svc.datasets().select("id")' }]);
+    // A query only reads: it is a GET with the text in the address.
+    assert.equal(requests[0].method, undefined);
+    const asked = new URL(requests[0].url, "http://localhost");
+    assert.deepEqual([asked.pathname, asked.searchParams.get("q")], ["/api/query", 'svc.datasets().select("id")']);
     assert.equal(result.hidden, false);
     assert.deepEqual(head.children[0].children.map(th => [th.textContent, th.className]),
         [["id", ""], ["total_bytes", "number"], ["extra.market", ""], ["owner", ""], ["dataset.created_at", ""]]);
@@ -238,6 +240,24 @@ test("a refused query shows its message and selects the place in the text", asyn
     await busy.settle();
     assert.equal(busy.found["#query-error"].textContent, "Another query is running.");
     assert.equal(busy.found["#query-text"].selection, null);
+});
+
+test("a query too long for an address goes in a body, and a refusal of that says why", async () => {
+    const text = `svc.datasets().filter(col("name").is_in([${Array.from({ length: 700 }, (_, i) => `"set${i}"`).join(", ")}]))`;
+    const sent = queryPage({ answer: { columns: ["n"], rows: [[1]], total: 1, seconds: 0 } });
+    sent.found["#query-text"].value = text;
+    sent.found["#query-run"].events.click();
+    await sent.settle();
+    assert.deepEqual([sent.requests[0].url, sent.requests[0].method, JSON.parse(sent.requests[0].body)],
+        ["/api/query", "POST", { text }]);
+    assert.equal(sent.found["#query-status"].textContent, "1 row · 0.00 s");
+
+    // A gateway that lets only GET through answers with a page, not with a message.
+    const refused = queryPage({ answer: null, status: 405 });
+    refused.found["#query-text"].value = text;
+    refused.found["#query-run"].events.click();
+    await refused.settle();
+    assert.match(refused.found["#query-error"].textContent, /too long to send through this address .*405/);
 });
 
 test("a query in the address runs when the page opens", async () => {

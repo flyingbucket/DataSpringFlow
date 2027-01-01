@@ -3,7 +3,12 @@
 //! `dsf_core::query::parse_text` for what the text may contain.
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::{Extension, Json, extract::State, http::StatusCode};
+use axum::{
+    Extension, Json,
+    extract::{Query, State},
+    http::{HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
+};
 use dsf_core::{
     DsfError,
     query::{Value, parse_text},
@@ -154,6 +159,31 @@ fn refuse(status: StatusCode, message: impl Into<String>) -> Refused {
     )
 }
 
+/// The query in the address: `GET /api/query?q=<text>`.
+#[derive(serde::Deserialize)]
+pub struct Asked {
+    #[serde(default)]
+    q: String,
+}
+
+/// A query only reads, so it is a `GET`: that passes a gateway that lets
+/// nothing else through. The answer is the registry at this moment, and no
+/// cache may keep it.
+pub async fn ask(
+    slot: Extension<Slot>,
+    service: State<Arc<DSFService>>,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let mut response = run(slot, service, Json(Request { text: asked.q }))
+        .await
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// The same for a text too long for an address, in the body.
 pub async fn run(
     Extension(slot): Extension<Slot>,
     State(service): State<Arc<DSFService>>,
@@ -397,6 +427,41 @@ mod tests {
         assert_eq!(
             ask(&slot, &service, "svc.datasets()").await.unwrap().total,
             1
+        );
+    }
+
+    #[tokio::test]
+    async fn a_query_in_the_address_answers_like_one_in_the_body_and_is_not_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let service = service(root.path(), &["raw", "derived"]);
+        let slot = Slot::default();
+        let text = r#"svc.datasets().filter(col("name") == "raw").select("id", "tag")"#;
+        let get = |q: &str| {
+            super::ask(
+                Extension(slot.clone()),
+                State(service.clone()),
+                Query(Asked { q: q.into() }),
+            )
+        };
+
+        let response = get(text).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let posted = ask(&slot, &service, text).await.unwrap();
+        assert_eq!(answer["rows"], serde_json::to_value(&posted.rows).unwrap());
+        assert_eq!(answer["total"], 1);
+
+        // Without a text it is refused as an empty text is, and that is not kept either.
+        let response = get("").await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(
+            ask(&slot, &service, "").await.unwrap_err().0,
+            StatusCode::BAD_REQUEST
         );
     }
 }

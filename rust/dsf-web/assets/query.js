@@ -102,14 +102,20 @@ document.addEventListener("DOMContentLoaded", () => {
         else address.searchParams.delete("q");
         history.replaceState(null, "", address);
         try {
-            const response = await fetch("/api/query", {
+            // A query only reads, so it is asked for with GET, which every proxy
+            // lets through. Only a text too long for an address goes in a body.
+            const asked = "/api/query?" + new URLSearchParams({ q: text });
+            const long = asked.length > 6000;
+            const response = await (long ? fetch("/api/query", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ text }),
-            });
+            }) : fetch(asked));
             const answer = await response.json().catch(() => null);
             if (response.ok && answer) show(answer);
-            else refuse(answer?.message ? answer : { message: `The server answered ${response.status}.` });
+            else if (answer?.message) refuse(answer);
+            else if (long) refuse({ message: `This query is too long to send through this address (the server answered ${response.status}). Shorten it.` });
+            else refuse({ message: `The server answered ${response.status}.` });
         } catch {
             refuse({ message: "The server could not be reached." });
         } finally {
