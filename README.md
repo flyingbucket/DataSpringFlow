@@ -481,6 +481,7 @@ dsf serve --docs site
 - 用户手册、Python API 和 Rust API 参考，与运行中的版本一致。安装包把它放在数据目录的 `docs/` 下：全局安装是 `/var/lib/dataspringflow/docs`，个人安装是 `~/.local/share/dataspringflow/docs`。
 - 全局安装的 `dsf` 只读取全局目录里的手册；个人安装的先找个人目录，再找全局目录。
 - 没有安装手册时，页面会说明如何补上。从源码运行时可用 `dsf serve --docs site` 指向 `mkdocs build` 的输出。
+- 别的包的手册放在同一数据目录的 `docs.d/<名字>/` 下，在 `/docs/x/<名字>/` 下提供，`/docs/x/` 列出已安装的。升级 `dsf` 不会动 `docs.d/`。
 
 #### 全局概览 `/`
 

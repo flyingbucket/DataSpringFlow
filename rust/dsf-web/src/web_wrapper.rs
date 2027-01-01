@@ -49,7 +49,7 @@ pub async fn run_server(
     host: IpAddr,
     port: u16,
     allow_full_verify: bool,
-    manual: Option<std::path::PathBuf>,
+    manual: crate::manual::Manual,
 ) -> anyhow::Result<()> {
     let shared_service = Arc::new(service);
 
@@ -75,7 +75,7 @@ pub async fn run_server(
         .route("/docs", get(crate::manual::serve))
         .route("/docs/", get(crate::manual::serve))
         .route("/docs/{*page}", get(crate::manual::serve))
-        .layer(axum::Extension(Arc::new(crate::manual::Manual(manual))))
+        .layer(axum::Extension(Arc::new(manual)))
         // 静态资源路由
         .nest_service("/assets", get(static_handler))
         .layer(axum::Extension(VerifyPolicy {

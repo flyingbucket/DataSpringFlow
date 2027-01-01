@@ -869,27 +869,38 @@ fn handle_delete(id: &str, force: bool, yes: bool, global: bool) -> Result<()> {
 /// The manual `dsf serve` hosts: the given directory, or the one the installer
 /// placed beside the registry. The system CLI never serves pages out of a home
 /// directory.
-fn manual_dir(explicit: Option<PathBuf>) -> Result<Option<PathBuf>> {
+///
+/// Manuals of other packages are the subdirectories of `docs.d` in the same
+/// data directory. The installer replaces `docs` as a whole, so they cannot
+/// live inside it.
+fn manual_dir(explicit: Option<PathBuf>) -> Result<dsf_web::manual::Manual> {
     let built = |dir: &std::path::Path| dir.join("index.html").is_file();
-    if let Some(dir) = explicit {
-        if !built(&dir) {
-            bail!(
-                "{} holds no index.html. Pass the output of mkdocs build.",
-                dir.display()
-            );
-        }
-        return Ok(Some(dir));
-    }
-    let global = PathBuf::from("/var/lib/dataspringflow/docs");
-    let own = directories::BaseDirs::new().map(|b| b.data_dir().join("dataspringflow/docs"));
+    let global = PathBuf::from("/var/lib/dataspringflow");
+    let own = directories::BaseDirs::new().map(|b| b.data_dir().join("dataspringflow"));
     let system =
         std::env::current_exe().is_ok_and(|exe| exe == PathBuf::from("/usr/local/bin/dsf"));
-    let candidates = if system {
+    let data_dirs: Vec<PathBuf> = if system {
         vec![global]
     } else {
         own.into_iter().chain([global]).collect()
     };
-    Ok(candidates.into_iter().find(|dir| built(dir)))
+    let extensions = data_dirs
+        .iter()
+        .map(|dir| dir.join("docs.d"))
+        .find(|dir| dir.is_dir())
+        .unwrap_or_else(|| data_dirs[0].join("docs.d"));
+    let main = match explicit {
+        Some(dir) if built(&dir) => Some(dir),
+        Some(dir) => bail!(
+            "{} holds no index.html. Pass the output of mkdocs build.",
+            dir.display()
+        ),
+        None => data_dirs
+            .iter()
+            .map(|dir| dir.join("docs"))
+            .find(|dir| built(dir)),
+    };
+    Ok(dsf_web::manual::Manual { main, extensions })
 }
 
 async fn handle_serve(
@@ -897,7 +908,7 @@ async fn handle_serve(
     port: u16,
     allow_full_verify: bool,
     jobs: Option<usize>,
-    manual: Option<PathBuf>,
+    manual: dsf_web::manual::Manual,
 ) -> anyhow::Result<()> {
     let mut backend = build_backend_auto()?;
     if let Some(n) = jobs {
@@ -911,10 +922,14 @@ async fn handle_serve(
             "Warning: {host} exposes an unauthenticated registry. Restrict access with a firewall or authenticated proxy."
         );
     }
-    match &manual {
+    match &manual.main {
         Some(dir) => println!("Manual under /docs/ from {}", dir.display()),
         None => println!("No manual installed: /docs/ explains how to add one"),
     }
+    println!(
+        "Manuals of other packages under /docs/x/ from {}",
+        manual.extensions.display()
+    );
     run_server(service, host, port, allow_full_verify, manual).await?;
 
     Ok(())

@@ -1,7 +1,7 @@
 mod description;
 mod graph;
 mod grouping;
-mod manual;
+pub mod manual;
 mod registry;
 pub mod views;
 pub mod web_wrapper;
