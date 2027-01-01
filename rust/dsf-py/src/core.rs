@@ -44,6 +44,8 @@ pub enum PyDataSetBusyStatus {
     Modifying,
     Deleting,
     Creating,
+    Registering,
+    Verifying,
 }
 
 impl fmt::Debug for PyDataSetBusyStatus {
@@ -54,6 +56,8 @@ impl fmt::Debug for PyDataSetBusyStatus {
             PyDataSetBusyStatus::Modifying => "DataSetBusyStatus.Modifying",
             PyDataSetBusyStatus::Deleting => "DataSetBusyStatus.Deleting",
             PyDataSetBusyStatus::Creating => "DataSetBusyStatus.Creating",
+            PyDataSetBusyStatus::Registering => "DataSetBusyStatus.Registering",
+            PyDataSetBusyStatus::Verifying => "DataSetBusyStatus.Verifying",
         };
         write!(f, "{}", s)
     }
@@ -67,6 +71,8 @@ impl From<DataSetBusyStatus> for PyDataSetBusyStatus {
             DataSetBusyStatus::Modifying => PyDataSetBusyStatus::Modifying,
             DataSetBusyStatus::Deleting => PyDataSetBusyStatus::Deleting,
             DataSetBusyStatus::Creating => PyDataSetBusyStatus::Creating,
+            DataSetBusyStatus::Registering => PyDataSetBusyStatus::Registering,
+            DataSetBusyStatus::Verifying => PyDataSetBusyStatus::Verifying,
         }
     }
 }
@@ -79,6 +85,8 @@ impl From<PyDataSetBusyStatus> for DataSetBusyStatus {
             PyDataSetBusyStatus::Modifying => DataSetBusyStatus::Modifying,
             PyDataSetBusyStatus::Deleting => DataSetBusyStatus::Deleting,
             PyDataSetBusyStatus::Creating => DataSetBusyStatus::Creating,
+            PyDataSetBusyStatus::Registering => DataSetBusyStatus::Registering,
+            PyDataSetBusyStatus::Verifying => DataSetBusyStatus::Verifying,
         }
     }
 }

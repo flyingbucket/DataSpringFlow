@@ -81,6 +81,13 @@ const STEPS: &[&str] = &[r#"CREATE TABLE IF NOT EXISTS datasets (
     // caller's note about where a supplied digest comes from. Existing rows keep NULL.
     "ALTER TABLE files ADD COLUMN digest_origin TEXT CHECK(digest_origin IN ('provided','measured'));
     ALTER TABLE files ADD COLUMN digest_source TEXT;",
+    // v12: busy states registering and verifying, which older versions cannot
+    // read. A registration in progress is a placeholder row with an empty hash;
+    // removing it keeps the checkpoints, so an interrupted registration resumes.
+    "DROP TRIGGER clear_checkpoints;
+     CREATE TRIGGER clear_checkpoints AFTER DELETE ON datasets WHEN OLD.hash<>'' BEGIN
+       DELETE FROM hash_checkpoints WHERE dataset_id=OLD.id;
+     END;",
 ];
 pub const VERSION: usize = STEPS.len();
 fn version(c: &Connection) -> BackendResult<usize> {

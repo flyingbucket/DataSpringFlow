@@ -242,3 +242,118 @@ fn references_are_exact_and_read_only_connections_work() {
     assert_eq!(reader.check_is_referenced("axb@v1").unwrap(), ["child@v1"]);
     assert!(reader.save_metadata(&m).is_err());
 }
+
+#[test]
+fn an_abandoned_first_registration_is_a_placeholder_that_unlock_removes() {
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("hold.db");
+    let backend = SqliteBackend::new(SqliteConfig::new(db.clone())).unwrap();
+    let pending = MetaData {
+        hash: String::new(),
+        dependencies: vec![],
+        ..create_dummy_metadata("pending", "v1")
+    };
+    let held = backend
+        .hold(&pending, DataSetBusyStatus::Registering)
+        .unwrap()
+        .expect("nobody holds it");
+    let shown = backend.get_metadata("pending@v1").unwrap();
+    assert_eq!(shown.busy_status, DataSetBusyStatus::Registering);
+    assert_eq!(shown.busy_owner, held.busy_owner);
+    assert!(shown.hash.is_empty());
+    // Someone else registering the same name waits for this one.
+    assert!(
+        backend
+            .hold(&pending, DataSetBusyStatus::Registering)
+            .unwrap()
+            .is_none()
+    );
+
+    // What was hashed so far is kept for the next attempt.
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute(
+        "INSERT INTO hash_checkpoints VALUES ('pending@v1',x'2f',x'61',1,1,1,zeroblob(32),NULL)",
+        [],
+    )
+    .unwrap();
+    backend.unlock(&shown).unwrap();
+    assert!(backend.get_metadata("pending@v1").is_err());
+    let kept: i64 = conn
+        .query_row("SELECT count(*) FROM hash_checkpoints", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(kept, 1);
+
+    // A registration whose process is gone is taken over, a running one is not.
+    backend
+        .hold(&pending, DataSetBusyStatus::Registering)
+        .unwrap()
+        .unwrap();
+    let host = backend
+        .get_metadata("pending@v1")
+        .unwrap()
+        .busy_owner
+        .unwrap();
+    let host = host.rsplit_once(':').unwrap().0.to_string();
+    for (owner, taken) in [
+        (format!("{host}:4194999"), true),
+        ("someone@elsewhere:4194999".to_string(), false),
+    ] {
+        conn.execute("UPDATE datasets SET busy_owner=?", [&owner])
+            .unwrap();
+        let again = backend
+            .hold(&pending, DataSetBusyStatus::Registering)
+            .unwrap();
+        assert_eq!(again.is_some(), taken, "{owner}");
+    }
+    conn.execute("DELETE FROM datasets", []).unwrap();
+
+    // Marking it free has nothing to go back to either.
+    backend
+        .hold(&pending, DataSetBusyStatus::Registering)
+        .unwrap()
+        .unwrap();
+    backend
+        .mark_status("pending@v1", DataSetBusyStatus::Free)
+        .unwrap();
+    assert!(backend.get_metadata("pending@v1").is_err());
+}
+
+#[test]
+fn hold_leaves_a_held_dataset_and_a_missing_one_alone() {
+    let dir = tempdir().unwrap();
+    let backend = SqliteBackend::new(SqliteConfig::new(dir.path().join("hold.db"))).unwrap();
+    let meta = MetaData {
+        dependencies: vec![],
+        ..create_dummy_metadata("kept", "v1")
+    };
+    // Registered datasets are marked, never created: this one does not exist.
+    assert!(
+        backend
+            .hold(&meta, DataSetBusyStatus::Verifying)
+            .unwrap()
+            .is_none()
+    );
+    assert!(backend.get_metadata("kept@v1").is_err());
+
+    backend.save_metadata(&meta).unwrap();
+    backend
+        .mark_status("kept@v1", DataSetBusyStatus::Reading)
+        .unwrap();
+    assert!(
+        backend
+            .hold(&meta, DataSetBusyStatus::Verifying)
+            .unwrap()
+            .is_none()
+    );
+    backend
+        .mark_status("kept@v1", DataSetBusyStatus::Free)
+        .unwrap();
+    let held = backend
+        .hold(&meta, DataSetBusyStatus::Verifying)
+        .unwrap()
+        .unwrap();
+    backend.unlock(&held).unwrap();
+    let after = backend.get_metadata("kept@v1").unwrap();
+    assert_eq!(after.busy_status, DataSetBusyStatus::Free);
+    assert_eq!(after.hash, meta.hash);
+}

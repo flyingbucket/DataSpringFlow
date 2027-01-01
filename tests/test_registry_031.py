@@ -74,10 +74,14 @@ DSFService().register('raw', 'v1', 'data', '.', jobs=1, sha256=True, progress=st
             [sys.executable, "-c", child], env=self.env, cwd=self.root, timeout=20
         )
         self.assertEqual(p.returncode, 73)
-        self.assertFalse((self.root / "descriptions/raw@v1.md").exists())
+        self.assertFalse((self.root / "descriptions/raw@v1").with_suffix(".md").exists())
         conn = sqlite3.connect(self.db)
         self.addCleanup(conn.close)
-        self.assertEqual(conn.execute("select count(*) from datasets").fetchone(), (0,))
+        # What it showed while hashing stays, and the next attempt takes it over.
+        self.assertEqual(
+            conn.execute("select hash, busy_status from datasets").fetchall(),
+            [("", "registering")],
+        )
         self.assertEqual(
             conn.execute("select size from hash_checkpoints").fetchall(), [(3,)]
         )
@@ -169,7 +173,7 @@ DSFService().register('raw', 'v1', 'data', '.', jobs=1, sha256=True, progress=st
         self.assertEqual(row.extra, {"n": 5})
         self.assertEqual(row.mtime_ns, 50_000_000_000)
         self.cli("verify", "raw@v1")
-        template = self.root / "descriptions/raw@v1.md"
+        template = (self.root / "descriptions/raw@v1").with_suffix(".md")
         self.assertTrue(template.exists())
         self.cli("delete", "raw@v1", "--yes")
         self.assertFalse(template.exists())

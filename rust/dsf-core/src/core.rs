@@ -121,10 +121,7 @@ impl MetaData {
         listed: Option<&[merkle::ListedFile]>,
         measure: bool,
     ) -> BackendResult<Vec<FileRow>> {
-        if !matches!(
-            self.busy_status,
-            DataSetBusyStatus::Free | DataSetBusyStatus::Reading
-        ) {
+        if !self.busy_status.is_shared() {
             return Err(DsfError::Busy {
                 id: self.id(),
                 status: self.busy_status,
@@ -239,8 +236,17 @@ pub enum DataSetBusyStatus {
     Modifying,
     Deleting,
     Creating,
+    /// dsf is building or replacing the baseline: register, update.
+    Registering,
+    /// dsf is reading every file to compare it with the baseline.
+    Verifying,
 }
 impl DataSetBusyStatus {
+    /// Shared holds only read the data: the baseline may still be verified or
+    /// refreshed. Every other hold is exclusive and fences content operations.
+    pub fn is_shared(&self) -> bool {
+        matches!(self, Self::Free | Self::Reading | Self::Verifying)
+    }
     pub fn as_str(&self) -> &'static str {
         match self {
             DataSetBusyStatus::Free => "free",
@@ -248,6 +254,8 @@ impl DataSetBusyStatus {
             DataSetBusyStatus::Modifying => "modifying",
             DataSetBusyStatus::Deleting => "deleting",
             DataSetBusyStatus::Creating => "creating",
+            DataSetBusyStatus::Registering => "registering",
+            DataSetBusyStatus::Verifying => "verifying",
         }
     }
 }
@@ -267,6 +275,8 @@ impl std::str::FromStr for DataSetBusyStatus {
             "modifying" => Ok(DataSetBusyStatus::Modifying),
             "deleting" => Ok(DataSetBusyStatus::Deleting),
             "creating" => Ok(DataSetBusyStatus::Creating),
+            "registering" => Ok(DataSetBusyStatus::Registering),
+            "verifying" => Ok(DataSetBusyStatus::Verifying),
             _ => Err(()),
         }
     }
@@ -285,6 +295,8 @@ impl DataSetStatus {
             DataSetStatus::Busy(DataSetBusyStatus::Modifying) => "busy_modifying",
             DataSetStatus::Busy(DataSetBusyStatus::Deleting) => "busy_deleting",
             DataSetStatus::Busy(DataSetBusyStatus::Creating) => "busy_creating",
+            DataSetStatus::Busy(DataSetBusyStatus::Registering) => "busy_registering",
+            DataSetStatus::Busy(DataSetBusyStatus::Verifying) => "busy_verifying",
         }
     }
 }
@@ -355,6 +367,15 @@ impl Default for DataSetVerifyRes {
         }
     }
 }
+/// Ends a mark made by `hold`. One that cannot be removed stays visible as
+/// activity, where `dsf unlock` clears it.
+pub(crate) fn release(backend: Option<BackendRef>, held: Option<&MetaData>) {
+    if let (Some(be), Some(held)) = (backend, held)
+        && let Err(e) = be.unlock(held)
+    {
+        log::warn!("Could not release {}: {e}", held.id());
+    }
+}
 impl DSFDataSet {
     pub(crate) fn load_from_id(id: &str, backend: BackendRef) -> BackendResult<Self> {
         let metadata = backend.get_metadata(id)?;
@@ -386,10 +407,7 @@ impl DSFDataSet {
             dep_status: deps.to_vec(),
             ..Default::default()
         };
-        if !matches!(
-            m.busy_status,
-            DataSetBusyStatus::Free | DataSetBusyStatus::Reading
-        ) {
+        if !m.busy_status.is_shared() {
             result.status = DataSetStatus::Busy(m.busy_status);
         } else {
             let old = if let Some(be) = backend
@@ -399,8 +417,18 @@ impl DSFDataSet {
             } else {
                 Vec::new()
             };
-            let (hash, rows) =
-                FileMerkleTree::new(m.path.clone())?.calculate_as(m.merkle_version, &old, opts)?;
+            // Shown as activity while every file is read. A reader that cannot
+            // write the registry verifies unmarked.
+            let held = match backend {
+                Some(be) if opts.mode == VerifyMode::Full => {
+                    be.hold(m, DataSetBusyStatus::Verifying).unwrap_or_default()
+                }
+                _ => None,
+            };
+            let measured = FileMerkleTree::new(m.path.clone())
+                .and_then(|tree| tree.calculate_as(m.merkle_version, &old, opts));
+            release(backend, held.as_ref());
+            let (hash, rows) = measured?;
             result.status = if hashres_to_hex(hash) != m.hash {
                 if show_diff {
                     result.diff = Some(DiffReport::between(&old, &rows));
@@ -448,13 +476,18 @@ impl DSFDataSet {
             opts.mode = VerifyMode::Full;
         }
         let before = m.clone();
-        let rows = m.refresh(
-            &be.list_files(&m.id())?,
-            opts,
-            Some(be.db_path()?),
-            None,
-            false,
-        )?;
+        let old = be.list_files(&m.id())?;
+        let db = be.db_path()?;
+        // Nobody else replaces the baseline meanwhile. A dataset that is being
+        // read keeps the mark of its reader.
+        let held = if m.busy_status == DataSetBusyStatus::Free {
+            be.hold(m, DataSetBusyStatus::Registering)?
+        } else {
+            None
+        };
+        let rows = m.refresh(&old, opts, Some(db), None, false);
+        release(Some(be), held.as_ref());
+        let rows = rows?;
         m.last_verified_at = m.updated_at;
         m.last_verify_status = Some("healthy".into());
         m.last_verify_mode = Some(opts.mode.as_str().into());

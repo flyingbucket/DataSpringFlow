@@ -22,8 +22,12 @@ pub(crate) fn fmt_query(s: DataSetStatus) -> String {
 
         DataSetStatus::Busy(busy) => match busy {
             DataSetBusyStatus::Free => format!("{}", "Free".cyan()),
-            DataSetBusyStatus::Reading => format!("Occupied({})", busy.as_str().cyan()),
-            DataSetBusyStatus::Modifying | DataSetBusyStatus::Creating => {
+            DataSetBusyStatus::Reading | DataSetBusyStatus::Verifying => {
+                format!("Occupied({})", busy.as_str().cyan())
+            }
+            DataSetBusyStatus::Modifying
+            | DataSetBusyStatus::Creating
+            | DataSetBusyStatus::Registering => {
                 format!("Occupied({})", busy.as_str().magenta())
             }
             DataSetBusyStatus::Deleting => format!("Occupied({})", busy.as_str().red()),

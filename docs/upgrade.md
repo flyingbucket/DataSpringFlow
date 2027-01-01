@@ -1,5 +1,20 @@
 # 升级与备份
 
+## 从 v0.5.9 升级到 v0.5.10
+
+Schema 从 v11 升到 v12。新版本第一次以可写方式打开注册中心时自动迁移，并先在数据库旁生成 `.bak-v11` 备份。迁移只替换一个触发器，不改任何登记，很快完成。
+
+**所有环境要一起升级。** v12 的注册中心 0.5.9 及更早的版本打不开，会提示结构版本过新。升级前停掉正在运行的 `dsf`（包括 `dsf serve`）和使用 `pydsf` 的作业，换上新的 CLI，再给每个 Python 环境换上新的包（`dsf venv-install` 或 `dsf venv-install --uv`）。
+
+这一版的变化：
+
+- **新增占用状态 `registering` 和 `verifying`**，Python 里是 `BusyStatus.Registering` 和 `BusyStatus.Verifying`。dsf 在登记、更新基线期间自己标 `registering`，在完整校验期间标 `verifying`，结束时解除，所以这些操作现在会出现在活动面板上。细节见[占用不会自动过期](verification.md#busy)。
+- **首次登记期间数据集已经可见**：它是一行 `hash` 为空、状态为 `registering` 的占位记录，出现在列表、查询和 `pydsf` 的结果里。读取方应像对待 `creating` 一样跳过它。登记完成后它变成正常登记；登记失败时它被删除。
+- **登记中途被杀**会留下这行占位记录。在同一台主机上重新登记即可：dsf 发现留下它的进程已经不在，会接手并从已算过的摘要续跑。占位记录来自另一台主机时无法判断进程是否还在，同名登记会提示占用，确认后运行 `dsf unlock ID` 再登记。0.5.9 及以前这种情况不留痕迹。
+- `mark_status(id, BusyStatus.Free)` 作用在占位记录上时删除它。
+- 只有读权限的账号做完整校验时不标记，行为和以前相同。
+- **概览页的统计卡片可以点击**：Root datasets 和 Derived datasets 相当于在下方列表里选中对应类型，再点一次恢复全部；Dependencies 打开依赖图。Total datasets 不变。
+
 ## 从 v0.5.8 升级到 v0.5.9
 
 Schema 仍是 v11，不迁移数据库，也不生成备份。换上新的 CLI 后重启 `dsf serve`。Python 接口没有变化，命令行没有变化。

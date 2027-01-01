@@ -290,6 +290,8 @@ impl DSFService {
         validate_name_tag(&opts.name, &opts.tag)?;
         let id = format!("{}@{}", opts.name, opts.tag);
         match be.get_metadata(&id) {
+            // A first registration under way, or one that stopped: `hold` tells.
+            Ok(m) if m.hash.is_empty() => {}
             Ok(m) if m.busy_status != DataSetBusyStatus::Free => {
                 return Err(DsfError::Busy {
                     id,
@@ -330,8 +332,32 @@ impl DSFService {
             WriteMode::Create
         };
         options.mode = VerifyMode::Full;
-        let (meta, files) =
-            MetaData::new_with_registry(opts, description, options, Some(be.db_path()?))?;
+        // Shown as activity from here on. A first registration has no row yet,
+        // so `hold` puts a placeholder there; both are gone before the write.
+        let held = be
+            .hold(
+                &MetaData {
+                    name: opts.name.clone(),
+                    tag: opts.tag.clone(),
+                    path: opts.path.clone(),
+                    script_path: opts.script_path.clone(),
+                    description_path: description.clone(),
+                    owner: crate::utils::get_username()?,
+                    merkle_version: crate::merkle::VERSION,
+                    ..Default::default()
+                },
+                DataSetBusyStatus::Registering,
+            )?
+            .ok_or_else(|| match be.get_metadata(&id) {
+                Ok(m) if m.busy_status != DataSetBusyStatus::Free => DsfError::Busy {
+                    id: id.clone(),
+                    status: m.busy_status,
+                },
+                _ => DsfError::Changed { id: id.clone() },
+            })?;
+        let measured = MetaData::new_with_registry(opts, description, options, Some(be.db_path()?));
+        crate::core::release(Some(be), Some(&held));
+        let (meta, files) = measured?;
         let mut created = false;
         if auto {
             let content = self

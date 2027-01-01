@@ -44,13 +44,19 @@ class BusyStatus(int, Enum):
     Reading : BusyStatus
         读取中，允许校验和更新，不允许覆盖登记。
     Creating, Modifying, Deleting : BusyStatus
-        创建、修改或删除中。阻止更新及覆盖，校验会报告 Busy。"""
+        创建、修改或删除中。阻止更新及覆盖，校验会报告 Busy。
+    Registering : BusyStatus
+        正在建立或更换基线。阻止更新及覆盖，校验会报告 Busy。
+    Verifying : BusyStatus
+        正在对照基线做完整校验。与 Reading 相同，不阻止校验和更新。"""
 
     Free = 0
     Reading = 1
     Modifying = 2
     Deleting = 3
     Creating = 4
+    Registering = 5
+    Verifying = 6
 
 class DataSetVerifyRes:
     """单次校验的返回对象。通常从服务方法获取。

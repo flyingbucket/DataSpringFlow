@@ -347,7 +347,7 @@ class Profiles(RegistryCase):
         db.close()
         self.cli("list")
         self.cli("migrate")
-        for path, version in [(self.private, 11), (str(self.private) + ".bak-v9", 9)]:
+        for path, version in [(self.private, 12), (str(self.private) + ".bak-v9", 9)]:
             with sqlite3.connect(path) as db:
                 self.assertEqual(
                     db.execute("PRAGMA user_version").fetchone(), (version,)

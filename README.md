@@ -14,6 +14,8 @@ v0.5.8 修复 v0.5.7 里条件行取候选值时会挡住查询的问题，其�
 
 v0.5.9 让工作台在大注册中心上快起来：页面资源可以被浏览器长期缓存，注册中心只在被写过之后才重新读取，工作台页面一次请求就带齐详情。功能没有变化。
 
+v0.5.10 让 dsf 自己的耗时操作出现在活动面板上：登记和更新基线期间标为 `registering`，完整校验期间标为 `verifying`，结束时自动解除。Schema 升到 v12，所有环境里的 CLI 和 `pydsf` 要一起升级，参阅[升级与备份](docs/upgrade.md)。
+
 - **不用 Python 也能写查询**：`dsf collect --expr 'svc.datasets().filter(col("extra.source") == "lab").group_by("owner").agg(n=count())'` 直接执行[用算子写的查询文本](docs/query.md#expr)。文本由 `dsf` 解析成同一种查询，不会执行其中的代码；能写的是算子、字面量、常量运算和日期，其余写法请在 Python 里运行。
 - **工作台的查询页**：`/query` 的查询框接受同样的文本，上方可以用条件行拼出查询，结果显示前 200 行。
 - **搜索框联想**：输入时在下方列出数据集 ID、附加字段的键和取值、相近的拼写。
@@ -525,6 +527,7 @@ dsf serve --docs site
 #### 活动面板 `/activity`
 
 - 每行是一个正被占用的数据集：操作种类、数据集、占用者、开始时间和所在后端，最近开始的排在前面。
+- 调用方用 `mark_status` 标的占用和 dsf 自己标的都在这里：登记、更新基线时是 `registering`，完整校验时是 `verifying`。首次登记在算完摘要之前就会出现。
 - 页面每 5 秒刷新一次，标签页不在前台时暂停。导航栏的数字是当前被占用的数据集数。
 - 占用超过 12 小时的标为 **long held**：进程没有释放就退出时，标记会留在登记里，面板不会自动清除它。
 - 面板读的是登记里的占用字段，不是连接列表：注册中心不记录谁连着它。
@@ -589,7 +592,7 @@ dsf serve --docs site
 - `Broken`：数据损坏或不一致
 - `BrokenDeps`：依赖项有问题
 - `Unverified`：未校验状态
-- `BusyCreating/Reading/Modifying/Deleting`：忙碌状态（占用中）
+- `BusyCreating/Reading/Modifying/Deleting/Registering/Verifying`：忙碌状态（占用中）
 
 ---
 

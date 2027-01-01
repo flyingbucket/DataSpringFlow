@@ -287,7 +287,7 @@ class Views(RegistryCase):
         self.cli("migrate")
         backup = Path(str(self.private) + ".bak-v8")
         self.assertTrue(backup.is_file())
-        for dbpath, version in ((backup, 8), (self.private, 11)):
+        for dbpath, version in ((backup, 8), (self.private, 12)):
             with sqlite3.connect(dbpath) as conn:
                 self.assertEqual(
                     conn.execute("pragma user_version").fetchone(), (version,)

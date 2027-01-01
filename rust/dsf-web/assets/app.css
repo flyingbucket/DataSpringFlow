@@ -143,7 +143,7 @@ h1 .tag { white-space: normal; overflow-wrap: anywhere }
 .kind::before, .legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--type) }
 .busy { display: inline-flex; align-items: center; gap: 5px; color: var(--amber); text-transform: capitalize; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 20px; padding: 0 8px; font-size: 12px; font-weight: 500; white-space: nowrap }
 .busy i { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
-.busy.reading { color: var(--teal) }
+.busy.reading, .busy.verifying { color: var(--teal) }
 .busy.creating { color: var(--mint) }
 .busy.deleting { color: var(--red) }
 .sidebar-item .busy { margin-left: auto }

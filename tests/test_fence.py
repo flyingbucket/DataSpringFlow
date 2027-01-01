@@ -163,6 +163,29 @@ class TestConcurrencyFenceE2E(unittest.TestCase):
             "纯读栅栏 (Reading) 逻辑异常，不应阻断合法的读操作和健康验证",
         )
 
+    def test_04_registering_fences_and_verifying_shares(self):
+        """Registering 阻止基线更新；Verifying 与 Reading 一样不阻止"""
+        target_id = "test_raw@v1"
+        self.assertEqual((BusyStatus.Registering, BusyStatus.Verifying), (5, 6))
+
+        self.service.mark_status(target_id, BusyStatus.Registering)
+        self.assertEqual(
+            self.service.verify_self(target_id).status,
+            DatasetStatus.Busy(BusyStatus.Registering),
+        )
+        with self.assertRaisesRegex(RuntimeError, "busy status: registering"):
+            self.service.update_merkle(target_id)
+
+        self.service.mark_status(target_id, BusyStatus.Verifying)
+        self.service.update_merkle(target_id)
+        self.assertEqual(
+            self.service.verify_self(target_id).status, DatasetStatus.Healthy
+        )
+        # dsf 只解除自己标的占用，调用方的标记留着。
+        meta = self.service.query_meta(target_id)[0].metadata
+        self.assertEqual(meta.busy_status, BusyStatus.Verifying)
+        self.service.mark_status(target_id, BusyStatus.Free)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

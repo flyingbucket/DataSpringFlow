@@ -74,6 +74,15 @@ pub trait DatasetBackend {
     fn unlock(&self, _: &MetaData) -> BackendResult<()> {
         Err(unsupported())
     }
+    /// Marks an operation of dsf itself on a dataset nobody holds, and returns
+    /// the mark for `unlock`. `None`: the dataset is held already, and the mark
+    /// of its holder stays. Given a registration without a hash, a dataset that
+    /// is not registered yet gets a placeholder: a row with an empty hash, which
+    /// `unlock` removes again. A placeholder whose process on this host is gone
+    /// is taken over.
+    fn hold(&self, _: &MetaData, _: DataSetBusyStatus) -> BackendResult<Option<MetaData>> {
+        Ok(None)
+    }
     fn relocate(&self, _: &MetaData, _: &Path, _: Option<&[FileRow]>) -> BackendResult<()> {
         Err(unsupported())
     }

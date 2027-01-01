@@ -326,6 +326,26 @@ fn read_files(c: &Connection, id: &str) -> BackendResult<Vec<FileRow>> {
 fn missing(id: &str) -> BackendError {
     BackendError::DatasetNotFound { id: id.into() }
 }
+/// Who holds a dataset: the account, the host and the process.
+fn holder() -> BackendResult<String> {
+    Ok(format!(
+        "{}@{}:{}",
+        crate::utils::get_username()?,
+        whoami::hostname().map_err(io::Error::other)?,
+        std::process::id()
+    ))
+}
+/// Whether the process behind a holder is gone. Only a process of this host
+/// can be looked up; one that cannot is taken to be running.
+fn abandoned(holder: &str) -> bool {
+    let Some((who, pid)) = holder.rsplit_once(':') else {
+        return false;
+    };
+    let here = whoami::hostname().ok();
+    who.rsplit_once('@').map(|(_, host)| host) == here.as_deref()
+        && pid.parse::<u32>().is_ok()
+        && !Path::new("/proc").join(pid).exists()
+}
 fn updated(n: usize, id: &str) -> BackendResult<()> {
     if n == 0 { Err(missing(id)) } else { Ok(()) }
 }
@@ -399,12 +419,11 @@ impl SqliteBackend {
                 )
                 .optional()?;
             if let Some(s) = old {
-                let status = s
+                let status: DataSetBusyStatus = s
                     .parse()
                     .map_err(|_| BackendError::InvalidInput(format!("Unknown busy status {s}")))?;
                 if status != DataSetBusyStatus::Free
-                    && !(matches!(mode, WriteMode::Update(_))
-                        && status == DataSetBusyStatus::Reading)
+                    && !(matches!(mode, WriteMode::Update(_)) && status.is_shared())
                 {
                     return Err(BackendError::Busy { id, status });
                 }
@@ -575,20 +594,75 @@ impl DatasetBackend for SqliteBackend {
     fn db_path(&self) -> BackendResult<&Path> {
         Ok(&self.cfg.db_path)
     }
+    fn hold(&self, m: &MetaData, status: DataSetBusyStatus) -> BackendResult<Option<MetaData>> {
+        let held = MetaData {
+            busy_status: status,
+            busy_owner: Some(holder()?),
+            busy_since: Some(crate::utils::now()),
+            ..m.clone()
+        };
+        let id = m.id();
+        let conn = self.writable()?;
+        let mut marked = conn.execute(
+            "UPDATE datasets SET busy_status=?,busy_owner=?,busy_since=?
+             WHERE id=? AND busy_status IS NULL",
+            params![status.as_str(), held.busy_owner, held.busy_since, id],
+        )?;
+        // No baseline yet: a first registration. Nothing is checked or cleared
+        // here, the registration itself does that when it is written.
+        if marked == 0 && m.hash.is_empty() {
+            marked = conn.execute(
+                "INSERT OR IGNORE INTO datasets(id,name,tag,hash,path,description_path,script_path,
+                 owner,merkle_version,created_at,updated_at,busy_status,busy_owner,busy_since)
+                 VALUES (?,?,?,'',?,?,?,?,?,?,?,?,?,?)",
+                params![
+                    id,
+                    m.name,
+                    m.tag,
+                    path_text(&m.path)?,
+                    path_text(&m.description_path)?,
+                    path_text(&m.script_path)?,
+                    m.owner,
+                    m.merkle_version,
+                    held.busy_since,
+                    held.busy_since,
+                    status.as_str(),
+                    held.busy_owner,
+                    held.busy_since
+                ],
+            )?;
+            // A registration that stopped without cleaning up: take it over.
+            if marked == 0 {
+                let left: Option<Option<String>> = conn
+                    .query_row(
+                        "SELECT busy_owner FROM datasets WHERE id=? AND hash=''",
+                        [&id],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(owner) = left
+                    && owner.as_deref().is_none_or(|o| abandoned(o))
+                {
+                    marked = conn.execute(
+                        "UPDATE datasets SET busy_status=?,busy_owner=?,busy_since=?
+                         WHERE id=? AND hash='' AND busy_owner IS ?",
+                        params![status.as_str(), held.busy_owner, held.busy_since, id, owner],
+                    )?;
+                }
+            }
+        }
+        Ok((marked == 1).then_some(held))
+    }
     fn mark_status(&self, id: &str, status: DataSetBusyStatus) -> BackendResult<()> {
         let busy = status != DataSetBusyStatus::Free;
-        let owner = if busy {
-            Some(format!(
-                "{}@{}:{}",
-                crate::utils::get_username()?,
-                whoami::hostname().map_err(io::Error::other)?,
-                std::process::id()
-            ))
-        } else {
-            None
-        };
+        let owner = if busy { Some(holder()?) } else { None };
+        let conn = self.writable()?;
+        // A placeholder has no registration to go back to.
+        if !busy && conn.execute("DELETE FROM datasets WHERE id=? AND hash=''", [id])? == 1 {
+            return Ok(());
+        }
         updated(
-            self.writable()?.execute(
+            conn.execute(
                 "UPDATE datasets SET busy_status=?,busy_owner=?,busy_since=? WHERE id=?",
                 params![
                     busy.then(|| status.as_str()),
@@ -688,8 +762,17 @@ impl DatasetBackend for SqliteBackend {
         Ok(())
     }
     fn unlock(&self, m: &MetaData) -> BackendResult<()> {
+        let conn = self.writable()?;
+        if conn.execute(
+            "DELETE FROM datasets WHERE id=? AND hash='' AND coalesce(busy_status,'free')=?
+             AND busy_owner IS ? AND busy_since IS ?",
+            params![m.id(), m.busy_status.as_str(), m.busy_owner, m.busy_since],
+        )? == 1
+        {
+            return Ok(());
+        }
         unchanged(
-            self.writable()?.execute(
+            conn.execute(
                 "UPDATE datasets SET busy_status=NULL,busy_owner=NULL,busy_since=NULL
              WHERE id=? AND coalesce(busy_status,'free')=? AND busy_owner IS ? AND busy_since IS ?",
                 params![m.id(), m.busy_status.as_str(), m.busy_owner, m.busy_since],
@@ -743,7 +826,7 @@ impl DatasetBackend for SqliteBackend {
             self.writable()?.execute(
                 "UPDATE datasets SET last_verified_at=?,last_verify_status=?,last_verify_mode=?
              WHERE id=? AND hash=? AND path=? AND merkle_version=? AND content_updated_at IS ?
-             AND coalesce(busy_status,'free') IN ('free','reading')",
+             AND coalesce(busy_status,'free') IN ('free','reading','verifying')",
                 params![
                     at,
                     status,

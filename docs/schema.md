@@ -1,10 +1,14 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v11 · Merkle v2 与 v3 · v0.5.9**
+**SQLite Schema v12 · Merkle v2 与 v3 · v0.5.10**
 
 已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 
-三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 11 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+三个版本号分别管理表结构、内容摘要算法和软件发布。`PRAGMA user_version` 等于 12 的数据库里仍可存在 `merkle_version = 1` 的旧登记。遇到这种组合请看[升级指南](upgrade.md)。
+
+## v12：登记中和校验中
+
+v12 不增减列。`busy_status` 多了 `registering` 和 `verifying` 两个取值，由 dsf 在登记、更新基线和完整校验期间自己写入并清除；旧版本不认识它们，所以结构版本加一。首次登记在算摘要期间是一行占位记录：`hash` 为空字符串，`busy_status` 是 `registering`，没有文件行；登记完成时它被真正的登记替换，失败或 `dsf unlock` 时被删除；进程被杀留下的，由本机的下一次同名登记接手。触发器 `clear_checkpoints` 改为只在删除有基线的登记时清除续跑记录，删除占位记录不清除，被打断的登记重试时可以续跑。
 
 ## v11：文件摘要的来源
 
@@ -66,7 +70,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 | `last_verified_at` | INTEGER? | 上次保存校验结果或成功更新基线的 UTC Unix 秒 |
 | `last_verify_status` | TEXT? | `healthy`、`broken` 或 `broken_deps`。尚未校验时为空 |
 | `last_verify_mode` | TEXT? | `quick` 或 `full`，记录实际使用的模式 |
-| `busy_status` | TEXT? | `reading`、`creating`、`modifying`、`deleting`。空闲通常存 NULL，Python 映射为 `BusyStatus.Free` |
+| `busy_status` | TEXT? | `reading`、`creating`、`modifying`、`deleting`、`registering`、`verifying`。空闲通常存 NULL，Python 映射为 `BusyStatus.Free` |
 | `busy_owner` | TEXT? | 占用者，格式为 `用户名@主机:进程号` |
 | `busy_since` | INTEGER? | 占用开始的 UTC Unix 秒。恢复 Free 时清空占用者和时间 |
 
@@ -115,7 +119,7 @@ Python 通过 `svc.query_meta(id)[0].metadata` 访问[MetaData](reference/types.
 >>> import sqlite3
 >>> db = sqlite3.connect(demo.db.as_uri() + "?mode=ro", uri=True)
 >>> db.execute("PRAGMA user_version").fetchone()
-(11,)
+(12,)
 >>> db.execute("SELECT child_id, parent_id FROM dataset_deps").fetchall()
 [('clean@v1', 'raw@v1')]
 >>> sql = """

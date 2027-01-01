@@ -2,7 +2,7 @@ site_name: DataSpringFlow
 # A build that dsf serve hosts under /docs/ sets these two, so that no page
 # points at the public site.
 site_url: !ENV [DSF_DOCS_SITE_URL, 'https://flyingbucket.github.io/DataSpringFlow/']
-site_description: DataSpringFlow v0.5.9使用指南、元数据结构与 Python API 参考
+site_description: DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考
 repo_url: https://github.com/flyingbucket/DataSpringFlow
 repo_name: flyingbucket/DataSpringFlow
 edit_uri: ""

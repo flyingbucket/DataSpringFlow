@@ -300,3 +300,156 @@ fn test_service_mark_status_persistence_and_recovery() {
         .unwrap();
     assert_eq!(res.status, DataSetStatus::Healthy);
 }
+
+fn options(name: &str, base: &Path) -> RegisterOptions {
+    let (path, script_path, desc_path) = create_dummy_req_files(base, name);
+    RegisterOptions {
+        name: name.to_string(),
+        tag: "v1".to_string(),
+        path,
+        description_path: Some(desc_path),
+        script_path,
+        ..Default::default()
+    }
+}
+
+/// The busy status of a dataset each time the hashing reports progress.
+fn seen_while<T>(
+    service: &DSFService,
+    id: &str,
+    run: impl FnOnce(dsf_core::merkle::HashOptions<'_>) -> T,
+) -> (T, Vec<Option<DataSetBusyStatus>>) {
+    let seen = std::sync::Mutex::new(Vec::new());
+    let watch = |_| {
+        let now = service.query_meta(id, None).ok();
+        seen.lock()
+            .unwrap()
+            .push(now.and_then(|rows| rows.first().map(|row| row.1.busy_status)));
+        Ok(())
+    };
+    let result = run(dsf_core::merkle::HashOptions {
+        progress: Some(&watch),
+        ..Default::default()
+    });
+    (result, seen.into_inner().unwrap())
+}
+
+fn status(service: &DSFService, id: &str) -> DataSetBusyStatus {
+    service.query_meta(id, None).unwrap()[0].1.busy_status
+}
+
+#[test]
+fn dsf_marks_its_own_registration_update_and_full_verification() {
+    let tmp = tempdir().unwrap();
+    let service = setup_test_service(tmp.path());
+    let id = "own@v1";
+
+    // A first registration is visible before it has a baseline.
+    let (result, seen) = seen_while(&service, id, |hash| {
+        service.register_with(options("own", tmp.path()), None, hash)
+    });
+    result.unwrap();
+    assert!(!seen.is_empty());
+    assert!(
+        seen.iter()
+            .all(|s| *s == Some(DataSetBusyStatus::Registering))
+    );
+    assert_eq!(status(&service, id), DataSetBusyStatus::Free);
+    assert!(!service.query_meta(id, None).unwrap()[0].1.hash.is_empty());
+
+    let (result, seen) = seen_while(&service, id, |hash| service.update_with(id, None, hash));
+    result.unwrap();
+    assert!(
+        seen.iter()
+            .all(|s| *s == Some(DataSetBusyStatus::Registering))
+    );
+    assert_eq!(status(&service, id), DataSetBusyStatus::Free);
+
+    let (result, seen) = seen_while(&service, id, |hash| {
+        service.verify_self_with(id, false, None, hash)
+    });
+    assert_eq!(result.unwrap().status, DataSetStatus::Healthy);
+    assert!(!seen.is_empty());
+    assert!(
+        seen.iter()
+            .all(|s| *s == Some(DataSetBusyStatus::Verifying))
+    );
+    assert_eq!(status(&service, id), DataSetBusyStatus::Free);
+}
+
+#[test]
+fn a_failed_first_registration_leaves_nothing_behind() {
+    let tmp = tempdir().unwrap();
+    let service = setup_test_service(tmp.path());
+    let (result, _) = seen_while(&service, "gone@v1", |hash| {
+        let stop = |_| Err(std::io::Error::other("stopped"));
+        service.register_with(
+            options("gone", tmp.path()),
+            None,
+            dsf_core::merkle::HashOptions {
+                progress: Some(&stop),
+                ..hash
+            },
+        )
+    });
+    assert!(result.is_err());
+    assert!(service.query_meta("gone@v1", None).is_err());
+    service
+        .register(options("gone", tmp.path()), None)
+        .expect("the name is free again");
+}
+
+#[test]
+fn dsf_keeps_the_mark_of_a_reader_and_ends_only_its_own() {
+    let tmp = tempdir().unwrap();
+    let service = setup_test_service(tmp.path());
+    let id = "read@v1";
+    service.register(options("read", tmp.path()), None).unwrap();
+    service
+        .mark_status(id, DataSetBusyStatus::Reading, None)
+        .unwrap();
+
+    let (result, seen) = seen_while(&service, id, |hash| service.update_with(id, None, hash));
+    result.unwrap();
+    let (result, verified) = seen_while(&service, id, |hash| {
+        service.verify_self_with(id, false, None, hash)
+    });
+    assert_eq!(result.unwrap().status, DataSetStatus::Healthy);
+    assert!(
+        seen.iter()
+            .chain(&verified)
+            .all(|s| *s == Some(DataSetBusyStatus::Reading))
+    );
+    assert_eq!(status(&service, id), DataSetBusyStatus::Reading);
+}
+
+#[test]
+fn registering_fences_and_verifying_shares() {
+    let tmp = tempdir().unwrap();
+    let service = setup_test_service(tmp.path());
+    let id = "held@v1";
+    service.register(options("held", tmp.path()), None).unwrap();
+
+    service
+        .mark_status(id, DataSetBusyStatus::Registering, None)
+        .unwrap();
+    assert_eq!(
+        service.verify_self(id, false, None).unwrap().status,
+        DataSetStatus::Busy(DataSetBusyStatus::Registering)
+    );
+    assert!(service.update_merkle(id, None).is_err());
+    let mut again = options("held", tmp.path());
+    again.overwrite = true;
+    assert!(service.register(again, None).is_err());
+    assert_eq!(status(&service, id), DataSetBusyStatus::Registering);
+
+    service
+        .mark_status(id, DataSetBusyStatus::Verifying, None)
+        .unwrap();
+    assert_eq!(
+        service.verify_self(id, false, None).unwrap().status,
+        DataSetStatus::Healthy
+    );
+    service.update_merkle(id, None).unwrap();
+    assert_eq!(status(&service, id), DataSetBusyStatus::Verifying);
+}

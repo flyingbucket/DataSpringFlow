@@ -1,6 +1,6 @@
 # Python API 参考
 
-`pip` 安装的发行包名是 `dataspringflow`，导入名是 `pydsf`。本参考基于 **v0.5.9**，新增[查询算子](reference/query.md)，取代 `find`、`find_files` 和 `group`。已有的 [SHA-256 选项](manifests.md#sha256) 继续可用。各方法依次列出调用签名、参数、返回值、可能的异常、注意事项和可复现的交互示例。
+`pip` 安装的发行包名是 `dataspringflow`，导入名是 `pydsf`。本参考基于 **v0.5.10**，新增[查询算子](reference/query.md)，取代 `find`、`find_files` 和 `group`。已有的 [SHA-256 选项](manifests.md#sha256) 继续可用。各方法依次列出调用签名、参数、返回值、可能的异常、注意事项和可复现的交互示例。
 
 [准备示例环境](examples/index.md){ .md-button .md-button--primary }
 [查看字段字典](schema.md){ .md-button }
