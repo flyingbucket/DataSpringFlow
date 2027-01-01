@@ -200,6 +200,8 @@ fn string(text: &str, start: usize) -> Parsed<(String, usize)> {
                     't' => '\t',
                     'r' => '\r',
                     '0' => '\0',
+                    'b' => '\u{8}',
+                    'f' => '\u{c}',
                     'x' | 'u' | 'U' => {
                         let hex: String = chars.by_ref().take(digits).map(|x| x.1).collect();
                         let code = (hex.len() == digits)

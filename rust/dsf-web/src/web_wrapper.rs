@@ -66,6 +66,7 @@ pub async fn run_server(
         .route("/workspace", get(workspace_ui_handler))
         .route("/query", get(crate::query::page))
         .route("/api/query", post(crate::query::run))
+        .route("/api/query/fields", get(query_fields_handler))
         .layer(axum::Extension(crate::query::Slot::default()))
         .route("/activity", get(activity_ui_handler))
         .route("/ui/activity", get(activity_rows_ui_handler))
@@ -135,6 +136,23 @@ async fn dataset_list_ui_handler(
     .await
     .map_err(|err| {
         log::error!("Dataset search: {err}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not load the registry.",
+        )
+    })?
+}
+
+/// The columns and metadata keys the condition builder offers.
+async fn query_fields_handler(
+    State(service): State<Arc<DSFService>>,
+) -> Result<Json<Vec<crate::fields::Field>>, (StatusCode, &'static str)> {
+    tokio::task::spawn_blocking(move || {
+        registry(&service).map(|registry| Json(crate::fields::fields(&registry)))
+    })
+    .await
+    .map_err(|err| {
+        log::error!("Query fields: {err}");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "Could not load the registry.",

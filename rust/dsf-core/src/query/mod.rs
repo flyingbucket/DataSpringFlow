@@ -459,6 +459,32 @@ const FILE_COLUMNS: &[(&str, Class)] = &[
     ("digest_source", Class::Text),
     ("extra", Class::Object),
 ];
+/// The columns a query over `source` starts with, and the kind of value each
+/// holds: `text`, `number`, `bool`, `array` or `object`. For a reader that
+/// offers them; the compiler uses the same table.
+pub fn columns(source: Source) -> Vec<(String, &'static str)> {
+    source_columns(source)
+        .into_iter()
+        .map(|(name, class)| {
+            let kind = match class {
+                Class::Bool => "bool",
+                Class::Number => "number",
+                Class::Text => "text",
+                Class::Array => "array",
+                Class::Object => "object",
+            };
+            (name, kind)
+        })
+        .collect()
+}
+/// The column that reads one key of the extra metadata, given the keys from
+/// the top down. `None` when a key cannot be written as a column.
+pub fn extra_column(keys: &[String]) -> Option<String> {
+    let mut parts = vec!["extra".to_owned()];
+    parts.extend(keys.iter().cloned());
+    let column = canonical(&parts);
+    (parse_path(&column).ok()? == parts).then_some(column)
+}
 fn source_columns(source: Source) -> Vec<(String, Class)> {
     match source {
         Source::Datasets => DATASET_COLUMNS

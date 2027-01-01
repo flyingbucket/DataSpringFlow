@@ -22,11 +22,18 @@ document.addEventListener("DOMContentLoaded", () => {
         return before + [...(text.split("\n")[line - 1] ?? "")].slice(0, column - 1).join("").length;
     }
 
+    // Columns that hold Unix seconds, in datasets and, with a prefix, in files.
+    const moment = column => /(^|\.)(created_at|updated_at|last_verified_at|mtime)$/.test(column);
+
     function cell(value, column) {
         const td = document.createElement("td");
         if (value === null) {
             td.className = "null";
             td.textContent = "—";
+        } else if (typeof value === "number" && moment(column)) {
+            // Shown in the reader's own zone; the number stays within reach.
+            td.textContent = new Date(value * 1000).toLocaleString();
+            td.title = `${value} (Unix seconds)`;
         } else if (typeof value === "number") {
             td.className = "number";
             td.textContent = value.toLocaleString();
@@ -53,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const th = document.createElement("th");
             th.textContent = column;
             // A heading sits over its numbers.
-            if (rows.some(row => typeof row[i] === "number")) th.className = "number";
+            if (!moment(column) && rows.some(row => typeof row[i] === "number")) th.className = "number";
             head.append(th);
         });
         result.querySelector("thead").replaceChildren(head);

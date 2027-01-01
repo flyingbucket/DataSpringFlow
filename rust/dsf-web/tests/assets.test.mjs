@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import vm from "node:vm";
 
 const asset = name => new URL(`../assets/${name}`, import.meta.url);
@@ -19,6 +20,7 @@ const scripts = {
     "grouping.js": "module",
     "workspace.js": "module",
     "query.js": "commonjs",
+    "query-builder.js": "commonjs",
 };
 
 test("every first-party script parses", () => {
@@ -132,7 +134,7 @@ function queryPage({ answer, status = 200, search = "" }) {
     const listeners = new Map();
     const node = (tag = "div") => ({
         tag, children: [], dataset: {}, events: {}, hidden: false, disabled: false,
-        textContent: "", value: "", className: "", href: "", selection: null,
+        textContent: "", value: "", className: "", href: "", title: "", selection: null,
         append(...items) { this.children.push(...items); },
         replaceChildren(...items) { this.children = items; },
         addEventListener(type, handler) { this.events[type] = handler; },
@@ -148,7 +150,7 @@ function queryPage({ answer, status = 200, search = "" }) {
     const requests = [];
     const location = { href: "http://localhost/query" + search, search };
     const sandbox = {
-        URL, URLSearchParams, JSON, Math, location,
+        URL, URLSearchParams, JSON, Math, Date, location,
         localStorage: { getItem: () => null, setItem() {} },
         history: { replaceState(_, __, url) { location.href = String(url); } },
         document: {
@@ -169,8 +171,8 @@ function queryPage({ answer, status = 200, search = "" }) {
 
 test("the query box sends its text and shows the rows that come back", async () => {
     const answer = {
-        columns: ["id", "total_bytes", "extra.market", "owner"],
-        rows: [["raw@v1", 1234567, { venue: "XNAS" }, null], ["a&b <x>@v1", 2, [1], "alice"]],
+        columns: ["id", "total_bytes", "extra.market", "owner", "dataset.created_at"],
+        rows: [["raw@v1", 1234567, { venue: "XNAS" }, null, 1767225600], ["a&b <x>@v1", 2, [1], "alice", null]],
         total: 3351,
         seconds: 0.0412,
     };
@@ -184,7 +186,7 @@ test("the query box sends its text and shows the rows that come back", async () 
         ["/api/query", "POST", { text: 'svc.datasets().select("id")' }]);
     assert.equal(result.hidden, false);
     assert.deepEqual(head.children[0].children.map(th => [th.textContent, th.className]),
-        [["id", ""], ["total_bytes", "number"], ["extra.market", ""], ["owner", ""]]);
+        [["id", ""], ["total_bytes", "number"], ["extra.market", ""], ["owner", ""], ["dataset.created_at", ""]]);
     const [first, second] = body.children.map(tr => tr.children);
     // An ID is a link to its dataset, with the name escaped for the address.
     assert.equal(first[0].children[0].textContent, "raw@v1");
@@ -192,6 +194,9 @@ test("the query box sends its text and shows the rows that come back", async () 
     assert.equal(first[1].textContent, (1234567).toLocaleString());
     assert.match(first[2].children[0].textContent, /"venue": "XNAS"/);
     assert.equal(first[3].textContent, "—");
+    // A time is shown as a date, with the stored number in its title.
+    assert.equal(first[4].textContent, new Date(1767225600000).toLocaleString());
+    assert.equal(first[4].title, "1767225600 (Unix seconds)");
     assert.equal(found["#query-status"].textContent, `first 2 of ${(3351).toLocaleString()} rows · 0.04 s`);
     // The address carries the query, so the page can be shared.
     assert.equal(new URL(location.href).searchParams.get("q"), 'svc.datasets().select("id")');
@@ -228,5 +233,86 @@ test("a query in the address runs when the page opens", async () => {
     assert.equal(found["#query-text"].value, "svc.datasets().agg(n=count())");
     assert.equal(requests.length, 1);
     assert.equal(found["#query-status"].textContent, "1 row · 0.00 s");
+});
+
+// The condition builder writes pydsf text. Its pure part is loaded without a page.
+function builder() {
+    const sandbox = { JSON, String, Number, Error };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(readFileSync(asset("query-builder.js"), "utf8"), sandbox);
+    return sandbox.dsfBuilder;
+}
+// The dsf built just before these tests run, in CI and in local checks.
+const cli = [
+    process.env.DSF_TEST_CLI,
+    process.env.CARGO_TARGET_DIR && `${process.env.CARGO_TARGET_DIR}/debug/dsf`,
+    new URL("../../target/debug/dsf", import.meta.url).pathname,
+].find(path => path && existsSync(path));
+const parse = text => spawnSync(cli, ["collect", "--expr", text, "--plan"], { encoding: "utf8" });
+
+test("each comparison is written as the manual writes it", () => {
+    const { condition, compose } = builder();
+    const row = (column, comparison, value, kind) => condition({ column, comparison, value, kind });
+    assert.equal(row("extra.market.venue", "eq", "XNAS", "text"), 'col("extra.market.venue") == "XNAS"');
+    assert.equal(row("owner", "ne", " alice ", "text"), 'col("owner") != "alice"');
+    assert.equal(row("total_bytes", "gt", "1e6", "number"), 'col("total_bytes") > 1000000');
+    assert.equal(row("file_count", "le", "-3", "number"), 'col("file_count") <= -3');
+    assert.equal(row("created_at", "ge", "2026-01-05", "time"), 'col("created_at") >= date(2026, 1, 5)');
+    assert.equal(row("created_at", "lt", "1767225600", "time"), 'col("created_at") < 1767225600');
+    assert.equal(row("extra.ok", "eq", "TRUE", "bool"), 'col("extra.ok") == True');
+    assert.equal(row("name", "starts", "raw", "text"), 'col("name").starts_with("raw")');
+    assert.equal(row("extra.symbols", "has", "AAPL", "array"), 'col("extra.symbols").contains("AAPL")');
+    assert.equal(row("extra.depths", "has", "10", "array"), 'col("extra.depths").contains(10)');
+    assert.equal(row("tag", "in", "v1, v2 ,", "text"), 'col("tag").is_in(["v1", "v2"])');
+    assert.equal(row("extra.market.book_depth", "in", "10, full, \"1\"", "mixed"), 'col("extra.market.book_depth").is_in([10, "full", "1"])');
+    assert.equal(row("extra.note", "null", "", "text"), 'col("extra.note").is_null()');
+    assert.equal(row("extra.note", "notnull", "ignored", "text"), '~col("extra.note").is_null()');
+    // Metadata whose kind is not known: the value decides, and quotes force text.
+    assert.equal(row("extra.k", "eq", "7", "mixed"), 'col("extra.k") == 7');
+    assert.equal(row("extra.k", "eq", "\'7\'", "mixed"), 'col("extra.k") == "7"');
+    assert.equal(row("extra.k", "eq", "false", undefined), 'col("extra.k") == False');
+    assert.equal(row("tag", "eq", "7", "text"), 'col("tag") == "7"');
+
+    for (const [column, comparison, value, kind, message] of [
+        ["", "eq", "x", "text", /choose a field/],
+        ["tag", "eq", "  ", "text", /a value is needed/],
+        ["total_bytes", "gt", "big", "number", /big is not a number/],
+        ["created_at", "ge", "yesterday", "time", /not a date/],
+        ["extra.ok", "eq", "maybe", "bool", /neither true nor false/],
+        ["tag", "in", " , ", "text", /a value is needed/],
+        ["tag", "like", "x", "text", /choose a comparison/],
+    ]) assert.throws(() => row(column, comparison, value, kind), message);
+
+    assert.equal(compose([]), "svc.datasets()");
+    assert.equal(compose(["A"], true), "svc.datasets().filter(A)");
+    assert.equal(compose(["A", "B"]), "svc.datasets().filter(\n    A,\n    B,\n)");
+    assert.equal(compose(["A", "B", "C"], true), "svc.datasets().filter(\n    (A)\n    | (B)\n    | (C)\n)");
+});
+
+test("what the builder writes is a query the server accepts, with the value intact", { skip: !cli && "no dsf binary built" }, () => {
+    const { condition, compose } = builder();
+    const awkward = ['say "hi"', "it's", "back\\slash", "tab\there", "line\nbreak", "中文 and é", "\u0008\u000c\u001f", "{% raw %}", "</script>"];
+    for (const value of awkward) {
+        const written = compose([condition({ column: 'extra."a.b"', comparison: "eq", value, kind: "text" })]);
+        const parsed = parse(written);
+        assert.equal(parsed.status, 0, `${written}\n${parsed.stderr}`);
+        const [column, constant] = JSON.parse(parsed.stdout).steps[0].filter.eq;
+        assert.deepEqual([column.col, constant.lit], ['extra."a.b"', value.trim()], written);
+    }
+    const all = compose([
+        condition({ column: "extra.market.venue", comparison: "in", value: "XNAS, XNYS", kind: "text" }),
+        condition({ column: "created_at", comparison: "ge", value: "2026-01-05", kind: "time" }),
+        condition({ column: "extra.symbols", comparison: "has", value: "AAPL", kind: "array" }),
+        condition({ column: "extra.note", comparison: "notnull", kind: "text" }),
+    ]);
+    assert.equal(JSON.parse(parse(all).stdout).steps[0].filter.and.length, 4, parse(all).stderr);
+    const any = compose([
+        condition({ column: "owner", comparison: "eq", value: "alice", kind: "text" }),
+        condition({ column: "total_bytes", comparison: "gt", value: "10", kind: "number" }),
+        condition({ column: "name", comparison: "starts", value: "raw", kind: "text" }),
+    ], true);
+    // (a | b) | c, as Python groups it.
+    const filter = JSON.parse(parse(any).stdout).steps[0].filter;
+    assert.deepEqual([filter.or.length, filter.or[0].or.length], [2, 2], parse(any).stderr);
 });
 

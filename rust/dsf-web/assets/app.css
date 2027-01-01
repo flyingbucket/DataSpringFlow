@@ -140,6 +140,14 @@ h1 .tag { white-space: normal; overflow-wrap: anywhere }
 .busy.deleting { color: var(--red) }
 .sidebar-item .busy { margin-left: auto }
 #active-count { color: var(--amber); background: var(--raised); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; font-size: 12px; font-weight: 500 }
+#builder select, .builder-row input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; min-height: 36px; color: var(--text) }
+#builder .hint select { min-height: 28px; margin: 0 2px }
+.builder-row { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(130px, auto) minmax(160px, 2fr) 36px; gap: 8px; margin-top: 8px }
+.builder-row input:focus, #builder select:focus { outline: none; border-color: var(--mint) }
+.builder-row .value[hidden] { display: block; visibility: hidden }
+.builder-row .remove { min-height: 36px; padding: 0; color: var(--muted) }
+.builder-row .remove svg, #builder-add svg { width: 15px; height: 15px }
+#builder-add { gap: 6px; padding: 0 14px }
 .query label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 10px }
 kbd.wide { display: inline-block; width: auto; padding: 0 5px }
 #query-text { display: block; width: 100%; min-height: 120px; resize: vertical; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 13px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; tab-size: 4; white-space: pre; overflow: auto }
@@ -149,11 +157,14 @@ kbd.wide { display: inline-block; width: auto; padding: 0 5px }
 .query-actions .primary:disabled { cursor: wait; opacity: .65 }
 .query-error { margin-top: 12px; color: var(--red); font-size: 14px; overflow-wrap: anywhere }
 .scroll-x { overflow-x: auto }
-.result-table td { white-space: pre-wrap; max-width: 520px; vertical-align: top; overflow-wrap: break-word }
-.result-table .number { text-align: right; font-variant-numeric: tabular-nums }
-.result-table .json { max-height: 7.5em; overflow: auto; font: 12px/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--muted) }
-.result-table .null { color: var(--subtle) }
-.result-table a { color: var(--mint) }
+/* As wide as its columns need: a result with many columns scrolls sideways
+   instead of breaking every value into a few letters per line. */
+.activity-table.result-table { width: max-content; min-width: 100% }
+.activity-table.result-table td { white-space: pre-wrap; max-width: 420px; vertical-align: top; overflow-wrap: break-word }
+.activity-table.result-table .number { text-align: right; font-variant-numeric: tabular-nums }
+.activity-table.result-table .json { min-width: 240px; max-height: 7.5em; overflow: auto; font: 12px/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--muted) }
+.activity-table.result-table .null { color: var(--subtle) }
+.activity-table.result-table a { color: var(--mint) }
 .query-help summary { cursor: pointer; font-weight: 550 }
 .query-help .hint { margin: 12px 0 16px }
 .activity-table { width: 100%; border-collapse: collapse; font-size: 14px }
