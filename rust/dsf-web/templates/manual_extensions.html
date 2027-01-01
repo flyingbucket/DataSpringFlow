@@ -5,14 +5,14 @@
 <div class="page-title"><h1>Other manuals</h1></div>
 {% if names.is_empty() %}
 <div class="empty">
-    <svg><use href="/assets/icons.svg#layers"/></svg>
+    <svg><use href="{{ crate::views::assets() }}/icons.svg#layers"/></svg>
     <strong>No other manual is installed</strong>
     <span>A package adds its manual by placing the output of <code>mkdocs build</code> in <code>{{ directory }}/NAME/</code>. It is then served under <code>/docs/x/NAME/</code>.</span>
 </div>
 {% else %}
 <section class="panel">
     {% for name in names %}
-    <a class="related" href="/docs/x/{{ name }}/">{{ name }}<svg><use href="/assets/icons.svg#arrow"/></svg></a>
+    <a class="related" href="/docs/x/{{ name }}/">{{ name }}<svg><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg></a>
     {% endfor %}
 </section>
 <p class="hint">Served from <code>{{ directory }}</code>. The main manual is under <a href="/docs/">/docs/</a>.</p>

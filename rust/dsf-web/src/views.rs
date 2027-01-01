@@ -4,6 +4,7 @@ use askama_web::WebTemplate;
 use dsf_api::{MetaDetailDto, ReferrerDto};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) use crate::web_wrapper::assets;
 
 /// Datasets shown per request on the overview and in the workspace sidebar.
 pub const LIST_PAGE: usize = 60;

@@ -1,7 +1,7 @@
 <div id="activity-rows" data-count="{{ items.len() }}">
 {% if items.is_empty() %}
 <div class="empty">
-    <svg><use href="/assets/icons.svg#layers"/></svg>
+    <svg><use href="{{ crate::views::assets() }}/icons.svg#layers"/></svg>
     <strong>Nothing is running</strong>
     <span>A dataset appears here while an operation reads, creates, modifies or deletes it.</span>
 </div>

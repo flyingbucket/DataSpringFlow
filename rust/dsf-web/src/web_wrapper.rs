@@ -23,20 +23,71 @@ use crate::views::{
 #[folder = "assets"]
 struct FrontendAssets;
 
-// 静态资源文件处理器：提供 assets 下的 js, css 物理文件
-async fn static_handler(uri: Uri) -> impl IntoResponse {
-    let path = uri.path().trim_start_matches('/');
-    match FrontendAssets::get(path) {
-        Some(content) => {
-            let mime = mime_guess::from_path(path).first_or_octet_stream();
-            (
-                [(header::CONTENT_TYPE, mime.as_ref())],
-                content.data.into_owned(),
-            )
-                .into_response()
+/// Where pages link their assets: a path that names the contents of all of
+/// them, so a browser may keep what it fetched from there for good. A build
+/// with any asset changed serves them from another path.
+pub(crate) fn assets() -> &'static str {
+    static PREFIX: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let mut names: Vec<_> = FrontendAssets::iter().collect();
+        names.sort_unstable();
+        // FNV-1a over every name and content hash: the same for the same assets.
+        let mut stamp: u64 = 0xcbf2_9ce4_8422_2325;
+        for name in names {
+            let hash = FrontendAssets::get(&name).map(|file| file.metadata.sha256_hash());
+            for byte in name.bytes().chain(hash.into_iter().flatten()) {
+                stamp = (stamp ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+            }
         }
-        None => (StatusCode::NOT_FOUND, "Static Asset Not Found").into_response(),
+        format!("/assets/{stamp:016x}")
+    });
+    &PREFIX
+}
+
+/// An asset under the path of `assets()` never changes and is kept by the
+/// browser. Under plain `/assets/` the browser asks each time and is told when
+/// its copy is still the one.
+async fn static_handler(uri: Uri, headers: axum::http::HeaderMap) -> impl IntoResponse {
+    let path = uri.path().trim_start_matches('/');
+    let stamp = assets().trim_start_matches("/assets/");
+    let named = path
+        .strip_prefix(stamp)
+        .and_then(|rest| rest.strip_prefix('/'));
+    let Some(content) = FrontendAssets::get(named.unwrap_or(path)) else {
+        return (StatusCode::NOT_FOUND, "Static Asset Not Found").into_response();
+    };
+    let mime = mime_guess::from_path(named.unwrap_or(path)).first_or_octet_stream();
+    if named.is_some() {
+        return (
+            [
+                (header::CONTENT_TYPE, mime.as_ref()),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            content.data.into_owned(),
+        )
+            .into_response();
     }
+    let hash = content.metadata.sha256_hash();
+    let tag = format!(
+        "\"{}\"",
+        hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    );
+    let kept = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(',').any(|each| each.trim() == tag));
+    let caching = [
+        (header::CACHE_CONTROL, "no-cache".to_string()),
+        (header::ETAG, tag),
+    ];
+    if kept {
+        return (StatusCode::NOT_MODIFIED, caching).into_response();
+    }
+    (
+        caching,
+        [(header::CONTENT_TYPE, mime.as_ref())],
+        content.data.into_owned(),
+    )
+        .into_response()
 }
 
 #[derive(Clone)]
@@ -611,5 +662,51 @@ mod tests {
             StatusCode::OK
         );
         assert_eq!(last_mode().as_deref(), Some("quick"));
+    }
+
+    #[tokio::test]
+    async fn assets_are_kept_under_their_stamp_and_checked_under_the_plain_path() {
+        let get = async |path: &str, known: Option<&str>| {
+            let mut headers = axum::http::HeaderMap::new();
+            if let Some(tag) = known {
+                headers.insert(header::IF_NONE_MATCH, tag.parse().unwrap());
+            }
+            static_handler(path.parse().unwrap(), headers)
+                .await
+                .into_response()
+        };
+        let text = |response: &axum::response::Response, name| {
+            response.headers()[name].to_str().unwrap().to_string()
+        };
+        // The router hands the handler the path below /assets.
+        let stamp = assets().strip_prefix("/assets").unwrap();
+        assert_eq!(stamp.len(), 17);
+
+        let kept = get(&format!("{stamp}/app.css"), None).await;
+        assert_eq!(kept.status(), StatusCode::OK);
+        assert_eq!(text(&kept, header::CONTENT_TYPE), "text/css");
+        assert!(text(&kept, header::CACHE_CONTROL).contains("immutable"));
+
+        let plain = get("/app.css", None).await;
+        assert_eq!(plain.status(), StatusCode::OK);
+        assert_eq!(text(&plain, header::CACHE_CONTROL), "no-cache");
+        let tag = text(&plain, header::ETAG);
+        assert_eq!(
+            get("/app.css", Some(&tag)).await.status(),
+            StatusCode::NOT_MODIFIED
+        );
+        assert_eq!(
+            get("/app.css", Some("\"other\"")).await.status(),
+            StatusCode::OK
+        );
+
+        // Another build's stamp is not an asset of this one.
+        for missing in ["/0000000000000000/app.css", "/missing.css"] {
+            assert_eq!(get(missing, None).await.status(), StatusCode::NOT_FOUND);
+        }
+        // Pages link to the stamped path only.
+        let page = IndexView::new(Registry::new(vec![])).to_string();
+        assert!(page.contains(&format!("{}/app.css", assets())));
+        assert!(!page.contains("\"/assets/app"));
     }
 }

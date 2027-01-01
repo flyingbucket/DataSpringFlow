@@ -11,19 +11,19 @@
 {% else %}
 <a class="dataset-card" href="/workspace?id={{ dataset.id|urlencode_strict }}">
     <div class="identity">
-        <span class="tile"><svg><use href="/assets/icons.svg#{% if root %}database{% else %}layers{% endif %}"/></svg></span>
+        <span class="tile"><svg><use href="{{ crate::views::assets() }}/icons.svg#{% if root %}database{% else %}layers{% endif %}"/></svg></span>
         <div class="summary">
             <div class="name"><strong title="{{ dataset.name }}">{{ dataset.name }}</strong><code class="tag" title="{{ dataset.tag }}">{{ dataset.tag }}</code></div>
-            <div class="owner" title="{{ dataset.owner }}"><svg><use href="/assets/icons.svg#user"/></svg><span>{{ dataset.owner }}</span></div>
+            <div class="owner" title="{{ dataset.owner }}"><svg><use href="{{ crate::views::assets() }}/icons.svg#user"/></svg><span>{{ dataset.owner }}</span></div>
         </div>
-        <svg class="open"><use href="/assets/icons.svg#arrow"/></svg>
+        <svg class="open"><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg>
     </div>
     <div class="card-meta">
         <span class="kind">{% if root %}Root{% else %}Derived{% endif %}</span>
         {% include "components/busy.html" %}
         <span class="counts">
-            <span><svg><use href="/assets/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
-            <span><svg><use href="/assets/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>
+            <span><svg><use href="{{ crate::views::assets() }}/icons.svg#up"/></svg><b>{{ dataset.dependencies.len() }}</b> upstream</span>
+            <span><svg><use href="{{ crate::views::assets() }}/icons.svg#down"/></svg><b>{{ dataset.downstream }}</b> downstream</span>
         </span>
     </div>
 </a>

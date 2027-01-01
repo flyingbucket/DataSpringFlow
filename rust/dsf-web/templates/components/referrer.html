@@ -1,7 +1,7 @@
 {% for referrer in referrers %}
 <a class="related" href="/workspace?id={{ referrer.referrer_id|urlencode_strict }}">
     <span>{{ referrer.referrer_id }}<small>{{ referrer.backend_name }}</small></span>
-    <svg><use href="/assets/icons.svg#arrow"/></svg>
+    <svg><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg>
 </a>
 {% else %}
 <p class="hint">No referrers found in the checked registries.</p>

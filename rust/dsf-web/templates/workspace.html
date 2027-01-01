@@ -4,9 +4,9 @@
 {% block head %}
 <meta name="referrer" content="no-referrer">
 <meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>
-<script defer src="/assets/htmx.min.js"></script>
-<script defer src="/assets/vis-network.min.js"></script>
-<script type="module" src="/assets/workspace.js"></script>
+<script defer src="{{ crate::views::assets() }}/htmx.min.js"></script>
+<script defer src="{{ crate::views::assets() }}/vis-network.min.js"></script>
+<script type="module" src="{{ crate::views::assets() }}/workspace.js"></script>
 {% endblock %}
 {% block content %}
 <div class="workspace">

@@ -18,7 +18,8 @@ function icon(name, cls) {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     const use = document.createElementNS(ns, "use");
-    use.setAttribute("href", "/assets/icons.svg#" + name);
+    // Beside this script, so the icons come from the same cached place.
+    use.setAttribute("href", new URL("icons.svg", import.meta.url).pathname + "#" + name);
     svg.setAttribute("aria-hidden", "true");
     if (cls) svg.setAttribute("class", cls);
     svg.append(use);

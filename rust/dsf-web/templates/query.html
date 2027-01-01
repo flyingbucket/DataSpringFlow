@@ -2,13 +2,13 @@
 {% block title %}Query{% endblock %}
 {% block page %}query{% endblock %}
 {% block head %}
-<script defer src="/assets/query.js"></script>
-<script defer src="/assets/query-builder.js"></script>
+<script defer src="{{ crate::views::assets() }}/query.js"></script>
+<script defer src="{{ crate::views::assets() }}/query-builder.js"></script>
 {% endblock %}
 {% block content %}
 <div class="page-title">
     <h1>Query</h1>
-    <a class="button" href="/docs/query/">Operators<svg><use href="/assets/icons.svg#arrow"/></svg></a>
+    <a class="button" href="/docs/query/">Operators<svg><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg></a>
 </div>
 <section class="panel" id="builder">
     <h2>Conditions</h2>
@@ -22,12 +22,12 @@
             <select class="comparison" aria-label="Comparison"></select>
             <input class="value" placeholder="Value" aria-label="Value" autocomplete="off" spellcheck="false">
             <datalist></datalist>
-            <button class="remove" aria-label="Remove this condition" title="Remove this condition"><svg><use href="/assets/icons.svg#close"/></svg></button>
+            <button class="remove" aria-label="Remove this condition" title="Remove this condition"><svg><use href="{{ crate::views::assets() }}/icons.svg#close"/></svg></button>
         </div>
     </template>
     <datalist id="builder-fields"></datalist>
     <div class="query-actions">
-        <button id="builder-add"><svg><use href="/assets/icons.svg#plus"/></svg>Add condition</button>
+        <button id="builder-add"><svg><use href="{{ crate::views::assets() }}/icons.svg#plus"/></svg>Add condition</button>
         <button id="builder-write" class="primary">Write query</button>
     </div>
     <p id="builder-problem" class="query-error" role="alert" hidden></p>

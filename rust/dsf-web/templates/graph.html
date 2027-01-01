@@ -2,19 +2,19 @@
 {% block title %}Dependency graph{% endblock %}
 {% block page %}graph{% endblock %}
 {% block head %}
-<script defer src="/assets/vis-network.min.js"></script>
-<script type="module" src="/assets/graph.js"></script>
+<script defer src="{{ crate::views::assets() }}/vis-network.min.js"></script>
+<script type="module" src="{{ crate::views::assets() }}/graph.js"></script>
 {% endblock %}
 {% block content %}
 <div class="page-title">
     <h1>Dependency graph</h1>
     <span class="hint">{{ dataset_count }} datasets · {{ links }} dependencies</span>
     <label class="filter">
-        <svg><use href="/assets/icons.svg#filter"/></svg>
+        <svg><use href="{{ crate::views::assets() }}/icons.svg#filter"/></svg>
         <select id="view" aria-label="Group datasets by a view">
             <option value="">Every dataset</option>
         </select>
-        <svg><use href="/assets/icons.svg#chevron"/></svg>
+        <svg><use href="{{ crate::views::assets() }}/icons.svg#chevron"/></svg>
     </label>
 </div>
 <nav class="trail" id="trail" aria-label="Group path"></nav>
@@ -23,13 +23,13 @@
     <div class="stage">
         <div id="network" class="canvas" data-total="{{ dataset_count }}" data-limit="{{ limit }}" aria-label="Force-directed dependency graph"></div>
         <form class="search" role="search">
-            <svg><use href="/assets/icons.svg#search"/></svg>
+            <svg><use href="{{ crate::views::assets() }}/icons.svg#search"/></svg>
             <input id="find" type="search" aria-label="Find in this graph" list="nodes" placeholder="Find in this graph…" autocomplete="off">
             <datalist id="nodes"></datalist>
         </form>
         <p id="feedback" role="status" hidden></p>
         <details class="graph-settings">
-            <summary aria-label="Graph settings" title="Graph settings"><svg><use href="/assets/icons.svg#filter"/></svg></summary>
+            <summary aria-label="Graph settings" title="Graph settings"><svg><use href="{{ crate::views::assets() }}/icons.svg#filter"/></svg></summary>
             <form id="settings">
                 <h3>Display</h3>
                 <label>Labels <input type="range" name="labels" min="0" max="100" value="75"></label>
@@ -42,9 +42,9 @@
             </form>
         </details>
         <div class="zoom">
-            <button id="plus" aria-label="Zoom in" title="Zoom in"><svg><use href="/assets/icons.svg#plus"/></svg></button>
-            <button id="minus" aria-label="Zoom out" title="Zoom out"><svg><use href="/assets/icons.svg#minus"/></svg></button>
-            <button id="fit" aria-label="Fit graph" title="Fit graph"><svg><use href="/assets/icons.svg#fit"/></svg></button>
+            <button id="plus" aria-label="Zoom in" title="Zoom in"><svg><use href="{{ crate::views::assets() }}/icons.svg#plus"/></svg></button>
+            <button id="minus" aria-label="Zoom out" title="Zoom out"><svg><use href="{{ crate::views::assets() }}/icons.svg#minus"/></svg></button>
+            <button id="fit" aria-label="Fit graph" title="Fit graph"><svg><use href="{{ crate::views::assets() }}/icons.svg#fit"/></svg></button>
         </div>
         <div class="legend">
             <span data-kind="group" id="grouped" hidden>Group</span><span data-kind="root">Root</span><span data-kind="derived">Derived</span>
@@ -53,10 +53,10 @@
         </div>
     </div>
     <aside class="inspector" id="selected" hidden>
-        <h2><span id="what">Dataset details</span> <button id="close" aria-label="Close details" title="Close details (Esc)"><svg><use href="/assets/icons.svg#close"/></svg></button></h2>
+        <h2><span id="what">Dataset details</span> <button id="close" aria-label="Close details" title="Close details (Esc)"><svg><use href="{{ crate::views::assets() }}/icons.svg#close"/></svg></button></h2>
         <h3></h3>
         <p class="hint" id="attributes"></p>
-        <a class="button primary" id="inspect"><span>Open workspace</span> <svg><use href="/assets/icons.svg#arrow"/></svg></a>
+        <a class="button primary" id="inspect"><span>Open workspace</span> <svg><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg></a>
         <div id="neighbors"></div>
     </aside>
 </section>

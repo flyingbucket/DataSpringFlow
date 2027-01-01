@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-title"><h1>Docs</h1></div>
 <div class="empty">
-    <svg><use href="/assets/icons.svg#layers"/></svg>
+    <svg><use href="{{ crate::views::assets() }}/icons.svg#layers"/></svg>
     <strong>The manual is not installed</strong>
     <span>Install a build that includes it, or start the server with <code>dsf serve --docs DIR</code>, where <code>DIR</code> is the output of <code>mkdocs build</code>.</span>
     <span>Manuals of other packages are under <a href="/docs/x/">/docs/x/</a>, served from <code>{{ extensions }}</code>.</span>

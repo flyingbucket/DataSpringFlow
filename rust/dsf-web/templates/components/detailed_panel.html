@@ -1,6 +1,6 @@
 <div class="page-title">
     <h1>{{ detail.name }} <code class="tag">{{ detail.tag }}</code>{% if global %} <span class="hint">Global</span>{% endif %}</h1>
-    <a class="button" href="/graph?id={{ detail.id|urlencode_strict }}"><svg><use href="/assets/icons.svg#graph"/></svg>View in graph</a>
+    <a class="button" href="/graph?id={{ detail.id|urlencode_strict }}"><svg><use href="{{ crate::views::assets() }}/icons.svg#graph"/></svg>View in graph</a>
 </div>
 {% include "detailed_meta.html" %}
 {% include "description.html" %}
@@ -12,7 +12,7 @@
     <section class="panel">
         <h3>Direct upstream <span class="counter">{{ detail.dependencies.len() }}</span></h3>
         {% for id in detail.dependencies %}
-        <a class="related" href="/workspace?id={{ id|urlencode_strict }}">{{ id }}<svg><use href="/assets/icons.svg#arrow"/></svg></a>
+        <a class="related" href="/workspace?id={{ id|urlencode_strict }}">{{ id }}<svg><use href="{{ crate::views::assets() }}/icons.svg#arrow"/></svg></a>
         {% else %}
         <p class="hint">This root dataset has no upstream dependencies.</p>
         {% endfor %}

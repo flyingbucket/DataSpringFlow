@@ -2,18 +2,18 @@
 {% block title %}Views{% endblock %}
 {% block page %}views{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/assets/grouping.css">
-<script type="module" src="/assets/grouping.js"></script>
+<link rel="stylesheet" href="{{ crate::views::assets() }}/grouping.css">
+<script type="module" src="{{ crate::views::assets() }}/grouping.js"></script>
 {% endblock %}
 {% block content %}
 <div class="page-title">
     <h1 id="view-title">Views</h1>
-    <button id="refresh"><svg><use href="/assets/icons.svg#refresh"/></svg>Refresh</button>
+    <button id="refresh"><svg><use href="{{ crate::views::assets() }}/icons.svg#refresh"/></svg>Refresh</button>
 </div>
 <div id="views" aria-busy="true"><p class="empty">Loading views…</p></div>
 <template id="view-search">
     <label class="search">
-        <svg><use href="/assets/icons.svg#search"/></svg>
+        <svg><use href="{{ crate::views::assets() }}/icons.svg#search"/></svg>
         <input type="search" autocomplete="off">
     </label>
 </template>
