@@ -72,6 +72,7 @@ pub async fn run_server(
         .route("/ui/activity", get(activity_rows_ui_handler))
         .route("/api/activity", get(activity_count_handler))
         .route("/ui/datasets", get(dataset_list_ui_handler))
+        .route("/api/suggest", get(suggest_handler))
         .route("/ui/panel", get(detailed_panel_ui_handler))
         .route("/ui/referrers", get(referrers_ui_handler))
         // ==== 核心 API 路由（保持不变） ====
@@ -196,6 +197,30 @@ async fn activity_count_handler(
 ) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
     let rows = activity(service).await?;
     Ok(Json(serde_json::json!({ "count": rows.items.len() })))
+}
+
+/// Completions for the word being typed in the search box. Answered from the
+/// text kept for searching; the registry is read only when that has aged.
+async fn suggest_handler(
+    axum::Extension(index): axum::Extension<Arc<crate::search::Index>>,
+    Query(find): Query<Find>,
+    State(service): State<Arc<DSFService>>,
+) -> Result<Json<Vec<crate::search::Suggestion>>, (StatusCode, &'static str)> {
+    if let Some(snapshot) = index.fresh() {
+        return Ok(Json(snapshot.suggest(&find.q)));
+    }
+    tokio::task::spawn_blocking(move || {
+        let registry = registry(&service)?;
+        Ok(Json(index.snapshot(&registry.datasets).suggest(&find.q)))
+    })
+    .await
+    .map_err(|err| {
+        log::error!("Suggestions: {err}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not load the registry.",
+        )
+    })?
 }
 
 async fn graph_ui_handler(

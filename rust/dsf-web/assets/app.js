@@ -86,9 +86,83 @@ document.addEventListener("DOMContentLoaded", () => {
         stamp(list);
         shown();
     }
+    // Completions for the word being typed, in a list under the box.
+    const offers = document.createElement("ul");
+    offers.className = "suggestions";
+    offers.setAttribute("role", "listbox");
+    offers.hidden = true;
+    search.closest(".search").append(offers);
+    const LABELS = { dataset: "dataset", spelling: "did you mean" };
+    let offered = [], active = -1, asked = 0, offerTimer;
+    function close() {
+        ++asked;
+        offers.hidden = true;
+        offered = [];
+        active = -1;
+    }
+    function pick(suggestion) {
+        const words = search.value.split(" ");
+        words[words.length - 1] = suggestion.text;
+        // A key waits for its value; anything else is a finished word.
+        const key = suggestion.kind === "key";
+        search.value = words.join(" ") + (key ? "" : " ");
+        close();
+        search.focus();
+        load();
+        if (key) suggest();
+    }
+    function highlight() {
+        [...offers.children].forEach((item, i) => item.setAttribute("aria-selected", i === active));
+    }
+    async function suggest() {
+        const mine = ++asked;
+        const response = await fetch("/api/suggest?" + new URLSearchParams({ q: search.value })).catch(() => null);
+        // An answer for what was in the box a moment ago is not for what is there now.
+        if (!response?.ok || mine !== asked) return;
+        offered = await response.json();
+        active = -1;
+        offers.replaceChildren(...offered.map(suggestion => {
+            const item = document.createElement("li");
+            item.setAttribute("role", "option");
+            const text = document.createElement("span");
+            text.textContent = suggestion.text;
+            const label = document.createElement("small");
+            const count = suggestion.datasets === null ? "" : `${suggestion.datasets.toLocaleString()} datasets`;
+            label.textContent = [LABELS[suggestion.kind] ?? (suggestion.kind === "key" ? "key" : ""), count].filter(Boolean).join(" · ");
+            item.append(text, label);
+            // mousedown, not click: the box must not lose focus first and close the list.
+            item.addEventListener("mousedown", event => {
+                event.preventDefault();
+                pick(suggestion);
+            });
+            return item;
+        }));
+        offers.hidden = !offered.length;
+    }
+    search.addEventListener("keydown", event => {
+        if (offers.hidden) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            // One step past either end is the box itself, with nothing marked.
+            active = (active + 1 + step + offered.length + 1) % (offered.length + 1) - 1;
+            highlight();
+        } else if (event.key === "Enter" && active >= 0) {
+            event.preventDefault();
+            pick(offered[active]);
+        } else if (event.key === "Escape") {
+            // A search box clears itself on Escape; here it only closes the list.
+            event.preventDefault();
+            close();
+        }
+    });
+    search.addEventListener("blur", close);
+
     function filter() {
         clearTimeout(timer);
         timer = setTimeout(load, 150);
+        clearTimeout(offerTimer);
+        offerTimer = setTimeout(suggest, 120);
     }
     shown();
     search.addEventListener("input", filter);

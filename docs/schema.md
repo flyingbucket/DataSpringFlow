@@ -1,6 +1,6 @@
 # 元数据 Schema 与字段字典
 
-**SQLite Schema v11 · Merkle v2 与 v3 · v0.5.6**
+**SQLite Schema v11 · Merkle v2 与 v3 · v0.5.7**
 
 已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读[升级说明](upgrade.md)。
 

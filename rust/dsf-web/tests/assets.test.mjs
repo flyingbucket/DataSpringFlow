@@ -33,14 +33,30 @@ test("every first-party script parses", () => {
     }
 });
 
+test("no script declares the same function twice at one level", () => {
+    // A second `function name()` in one scope silently replaces the first, and
+    // whatever called the first then runs the wrong code. Two declarations with
+    // the same name and the same indentation are taken to share a scope.
+    for (const name of ["app.js", "query.js", "query-builder.js"]) {
+        const found = [...readFileSync(asset(name), "utf8").matchAll(/^( *)(?:async )?function (\w+)\(/gm)].map(m => `${m[1].length}:${m[2]}`);
+        const repeated = found.filter((each, i) => found.indexOf(each) !== i);
+        assert.deepEqual(repeated, [], name);
+    }
+});
+
 // The smallest page app.js can run on: the elements it looks up, by selector.
-function page({ held = 0 } = {}) {
+function page({ held = 0, suggestions = [] } = {}) {
     const listeners = new Map();
+    const holder = { children: [], append(...items) { this.children.push(...items); } };
     const element = (extra = {}) => ({
         dataset: {}, hidden: false, textContent: "", value: "", title: "",
-        events: {},
+        events: {}, children: [], attributes: {},
         addEventListener(type, handler) { this.events[type] = handler; },
-        setAttribute() {}, focus() {}, remove() {},
+        setAttribute(name, value) { this.attributes[name] = String(value); },
+        append(...items) { this.children.push(...items); },
+        replaceChildren(...items) { this.children = items; },
+        closest: () => holder,
+        focus() {}, remove() {},
         querySelector: () => null, querySelectorAll: () => [],
         ...extra,
     });
@@ -73,36 +89,39 @@ function page({ held = 0 } = {}) {
             dispatchEvent() {},
             querySelector: selector => found[selector] ?? null,
             querySelectorAll: () => [],
+            createElement: () => element(),
         },
         setTimeout: handler => timers.push(handler),
         clearTimeout() {},
         setInterval() {},
         fetch: async url => {
             requests.push(url);
-            return url === "/api/activity"
-                ? { ok: true, json: async () => ({ count: held }) }
-                : { ok: true, text: async () => '<a class="dataset-card"></a><button id="more" data-total="3" hidden></button>' };
+            if (url === "/api/activity") return { ok: true, json: async () => ({ count: held }) };
+            if (url.startsWith("/api/suggest")) return { ok: true, json: async () => suggestions };
+            return { ok: true, text: async () => '<a class="dataset-card"></a><button id="more" data-total="3" hidden></button>' };
         },
     };
     sandbox.window = { addEventListener() {} };
     vm.runInNewContext(readFileSync(asset("app.js"), "utf8"), sandbox);
     listeners.get("DOMContentLoaded")();
     const settle = () => new Promise(resolve => setImmediate(resolve));
-    return { found, list, requests, timers, settle };
+    // Everything that was waiting for a pause in typing.
+    const pause = () => timers.splice(0).forEach(handler => handler());
+    return { found, list, requests, timers, settle, pause, offers: () => holder.children[0] };
 }
 
 test("typing in the search box replaces the list and the dataset count", async () => {
-    const { found, list, requests, timers, settle } = page();
+    const { found, list, requests, settle, pause } = page();
     assert.equal(found[".counter"].textContent, (12345).toLocaleString());
 
     found["#search"].value = "venue:XNAS ";
     found["#search"].events.input();
     // The request waits for a pause in typing.
     assert.equal(requests.filter(url => url.startsWith("/ui/datasets")).length, 0);
-    timers.pop()();
+    pause();
     await settle();
 
-    const asked = new URL(requests.at(-1), "http://localhost");
+    const asked = new URL(requests.findLast(url => url.startsWith("/ui/datasets")), "http://localhost");
     assert.equal(asked.pathname, "/ui/datasets");
     assert.equal(asked.searchParams.get("q"), "venue:XNAS");
     assert.match(list.innerHTML, /dataset-card/);
@@ -314,5 +333,69 @@ test("what the builder writes is a query the server accepts, with the value inta
     // (a | b) | c, as Python groups it.
     const filter = JSON.parse(parse(any).stdout).steps[0].filter;
     assert.deepEqual([filter.or.length, filter.or[0].or.length], [2, 2], parse(any).stderr);
+});
+
+test("suggestions are chosen with the keyboard or the mouse and complete the word being typed", async () => {
+    const suggestions = [
+        { text: "venue:", kind: "key", datasets: 12345 },
+        { text: "nasdaq_orders@v1", kind: "dataset", datasets: null },
+    ];
+    const { found, requests, settle, pause, offers } = page({ suggestions });
+    const box = found["#search"];
+    const key = name => box.events.keydown({ key: name, preventDefault() {} });
+    const type = async text => {
+        box.value = text;
+        box.events.input();
+        pause();
+        await settle();
+    };
+    assert.equal(offers().hidden, true);
+
+    await type("raw ven");
+    assert.equal(new URL(requests.findLast(url => url.startsWith("/api/suggest")), "http://localhost").searchParams.get("q"), "raw ven");
+    assert.equal(offers().hidden, false);
+    assert.deepEqual(offers().children.map(item => item.children.map(part => part.textContent)),
+        [["venue:", `key · ${(12345).toLocaleString()} datasets`], ["nasdaq_orders@v1", "dataset"]]);
+
+    // Down, down, down wraps past the end to nothing marked; up marks the last again.
+    const marked = () => offers().children.map(item => item.attributes["aria-selected"]);
+    key("ArrowDown");
+    assert.deepEqual(marked(), ["true", "false"]);
+    key("ArrowDown");
+    key("ArrowDown");
+    assert.deepEqual(marked(), ["false", "false"]);
+    key("ArrowUp");
+    assert.deepEqual(marked(), ["false", "true"]);
+
+    // Enter replaces the word being typed, keeps the ones before, and searches.
+    key("Enter");
+    assert.equal(box.value, "raw nasdaq_orders@v1 ");
+    assert.equal(offers().hidden, true);
+    await settle();
+    assert.equal(new URL(requests.findLast(url => url.startsWith("/ui/datasets")), "http://localhost").searchParams.get("q"), "raw nasdaq_orders@v1");
+
+    // A key is completed without a space and its values are asked for at once.
+    await type("ven");
+    offers().children[0].events.mousedown({ preventDefault() {} });
+    assert.equal(box.value, "venue:");
+    await settle();
+    assert.equal(new URL(requests.findLast(url => url.startsWith("/api/suggest")), "http://localhost").searchParams.get("q"), "venue:");
+
+    // Escape closes the list and leaves Enter alone.
+    await type("ven");
+    let kept = false;
+    box.events.keydown({ key: "Escape", preventDefault() { kept = true; } });
+    assert.equal(offers().hidden, true);
+    // The browser would otherwise clear a search box on Escape.
+    assert.equal(kept, true);
+    key("Enter");
+    assert.equal(box.value, "ven");
+    // An answer that arrives after the box lost focus does not reopen the list.
+    box.value = "ven";
+    box.events.input();
+    pause();
+    box.events.blur();
+    await settle();
+    assert.equal(offers().hidden, true);
 });
 

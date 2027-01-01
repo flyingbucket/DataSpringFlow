@@ -33,6 +33,35 @@ pub struct Entry {
 pub struct Snapshot {
     entries: HashMap<String, Entry>,
     vocabulary: Vec<String>,
+    /// Dataset IDs in registry order, as written.
+    ids: Vec<String>,
+    /// The keys of the extra metadata, the most used first.
+    keys: Vec<Key>,
+}
+
+/// One key of the extra metadata, and the values it takes.
+struct Key {
+    /// Keys from the top down joined by dots, as written and lowercased.
+    path: String,
+    lower: String,
+    datasets: usize,
+    /// The most frequent values as written, with how many datasets hold each.
+    values: Vec<(String, usize)>,
+}
+
+/// Values remembered per key. A key that holds something different in every
+/// dataset, such as a job number, is not worth completing.
+const MAX_VALUES: usize = 300;
+
+/// What the search box can offer for the word being typed.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Suggestion {
+    /// The word to put in place of the one being typed.
+    pub text: String,
+    /// `dataset`, `key`, `value` or `spelling`.
+    pub kind: &'static str,
+    /// Datasets behind a key or a value.
+    pub datasets: Option<usize>,
 }
 
 #[derive(Default)]
@@ -75,6 +104,17 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 }
 
 impl Index {
+    /// The text kept, when it is recent enough to answer without the registry.
+    pub fn fresh(&self) -> Option<Arc<Snapshot>> {
+        let kept = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        kept.as_ref()
+            .filter(|(built, _)| built.elapsed() < FRESH)
+            .map(|(_, snapshot)| snapshot.clone())
+    }
+
     /// The text to search, compared with the registry at most every `FRESH`.
     pub fn snapshot(&self, datasets: &[Dataset]) -> Arc<Snapshot> {
         // Held while building: two searches arriving together read the files once.
@@ -153,8 +193,177 @@ impl Snapshot {
         Self {
             entries,
             vocabulary,
+            ids: datasets.iter().map(|d| d.id.clone()).collect(),
+            keys: keys(datasets),
         }
     }
+
+    /// Completions for the last word of `typed`: dataset IDs and metadata keys
+    /// that contain it, after `key:` the values of that key, and a nearby
+    /// spelling when the word occurs nowhere.
+    pub fn suggest(&self, typed: &str) -> Vec<Suggestion> {
+        // A finished word, or none, has nothing to complete.
+        let Some(word) = typed.split(' ').next_back().filter(|w| !w.is_empty()) else {
+            return Vec::new();
+        };
+        let word = word.to_lowercase();
+        if let Some((key, value)) = word.split_once(':') {
+            // The values of every key this names: `venue` and `market.venue` alike.
+            let mut found: Vec<(&str, &str, usize)> = Vec::new();
+            for named in self.keys.iter().filter(|k| names(&k.lower, key)) {
+                let last = named.path.rsplit('.').next().unwrap_or(&named.path);
+                for (held, datasets) in &named.values {
+                    // A value with a space cannot be typed as one word of a search.
+                    if held.to_lowercase().contains(value) && !held.contains(char::is_whitespace) {
+                        found.push((last, held, *datasets));
+                    }
+                }
+            }
+            found.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(b.1)));
+            found.dedup_by(|a, b| a.1.eq_ignore_ascii_case(b.1));
+            return found
+                .into_iter()
+                .take(SUGGESTED_VALUES)
+                .map(|(key, value, datasets)| Suggestion {
+                    text: format!("{key}:{value}"),
+                    kind: "value",
+                    datasets: Some(datasets),
+                })
+                .collect();
+        }
+        let mut out: Vec<Suggestion> = Vec::new();
+        let mut seen = HashSet::new();
+        for key in &self.keys {
+            let last = key.path.rsplit('.').next().unwrap_or(&key.path);
+            // Keys are offered by their last part, which is what a search matches.
+            if last.to_lowercase().contains(&word) && seen.insert(last.to_lowercase()) {
+                out.push(Suggestion {
+                    text: format!("{last}:"),
+                    kind: "key",
+                    datasets: Some(key.datasets),
+                });
+            }
+            if out.len() == SUGGESTED_KEYS {
+                break;
+            }
+        }
+        let ids = self
+            .ids
+            .iter()
+            .filter(|id| id.to_lowercase().contains(&word))
+            .take(SUGGESTED_IDS);
+        out.extend(ids.map(|id| Suggestion {
+            text: id.clone(),
+            kind: "dataset",
+            datasets: None,
+        }));
+        // Nothing holds the word as typed: offer what it may have been meant to be.
+        if out.is_empty() && !self.occurs(&word) {
+            let near = Query::parse(&word).tolerant(self);
+            out.extend(
+                near.0
+                    .into_iter()
+                    .flat_map(|w| w.near)
+                    .take(3)
+                    .map(|text| Suggestion {
+                        text,
+                        kind: "spelling",
+                        datasets: None,
+                    }),
+            );
+        }
+        out
+    }
+
+    fn occurs(&self, word: &str) -> bool {
+        self.entries
+            .values()
+            .any(|entry| entry.extra.contains(word) || entry.description.contains(word))
+    }
+}
+
+const SUGGESTED_KEYS: usize = 4;
+const SUGGESTED_IDS: usize = 6;
+const SUGGESTED_VALUES: usize = 10;
+
+/// Whether a search word `key` names the metadata key at `path`: the whole
+/// path or its last parts, as `Entry::pair` matches.
+fn names(path: &str, key: &str) -> bool {
+    path == key
+        || path
+            .strip_suffix(key)
+            .is_some_and(|rest| rest.ends_with('.'))
+}
+
+/// A leaf value as a reader would type it.
+fn shown(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Number(_) | serde_json::Value::Bool(_) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+fn leaves(prefix: &str, value: &serde_json::Value, out: &mut HashSet<(String, Option<String>)>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, value) in map {
+                leaves(&format!("{prefix}.{key}"), value, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            out.insert((prefix.to_owned(), None));
+            for item in items {
+                leaves(prefix, item, out);
+            }
+        }
+        serde_json::Value::Null => {}
+        leaf => {
+            out.insert((prefix.to_owned(), None));
+            out.insert((prefix.to_owned(), shown(leaf)));
+        }
+    }
+}
+
+/// Every key of the extra metadata with its most frequent values.
+fn keys(datasets: &[Dataset]) -> Vec<Key> {
+    let mut counts: HashMap<String, (usize, HashMap<String, usize>)> = HashMap::new();
+    for dataset in datasets {
+        // Once per dataset, however often a list repeats a value.
+        let mut found = HashSet::new();
+        for (key, value) in &dataset.extra {
+            leaves(key, value, &mut found);
+        }
+        for (path, value) in found {
+            let entry = counts.entry(path).or_default();
+            match value {
+                None => entry.0 += 1,
+                Some(value) if entry.1.len() < MAX_VALUES || entry.1.contains_key(&value) => {
+                    *entry.1.entry(value).or_default() += 1;
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    let mut keys: Vec<Key> = counts
+        .into_iter()
+        .map(|(path, (datasets, values))| {
+            let mut values: Vec<(String, usize)> = values.into_iter().collect();
+            values.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            Key {
+                lower: path.to_lowercase(),
+                path,
+                datasets,
+                values,
+            }
+        })
+        .collect();
+    keys.sort_by(|a, b| {
+        b.datasets
+            .cmp(&a.datasets)
+            .then_with(|| a.path.cmp(&b.path))
+    });
+    keys
 }
 
 /// Whether `a` becomes `b` with at most `limit` single-character edits.
@@ -376,6 +585,92 @@ mod tests {
         // Without the text only the ID and the owner answer, as before.
         assert_eq!(found(&registry, None, "totalview"), [] as [&str; 0]);
         assert_eq!(found(&registry, None, "alice plain"), ["plain"]);
+    }
+
+    #[test]
+    fn the_word_being_typed_is_completed_from_ids_keys_values_and_spellings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(&path, "Consolidated quotes").unwrap();
+        let market = |venue: &str, kind: &str| serde_json::json!({"market": {"venue": venue, "data_type": kind}});
+        let mut rows = vec![
+            row("nasdaq_orders", market("XNAS", "orders"), &path),
+            row("nasdaq_depth", market("XNAS", "depth"), Path::new("")),
+            row("nyse_orders", market("XNYS", "orders"), Path::new("")),
+            row(
+                "other",
+                serde_json::json!({"venue": "local desk", "symbols": ["AAPL", "AAPL", "MSFT"], "job": 7}),
+                Path::new(""),
+            ),
+        ];
+        rows.extend((0..MAX_VALUES + 5).map(|i| {
+            row(
+                &format!("n{i}"),
+                serde_json::json!({"serial": format!("s{i}")}),
+                Path::new(""),
+            )
+        }));
+        let registry = Registry::new(rows);
+        let snapshot = Index::default().snapshot(&registry.datasets);
+        let offered = |typed: &str| -> Vec<(String, &'static str, Option<usize>)> {
+            snapshot
+                .suggest(typed)
+                .into_iter()
+                .map(|s| (s.text, s.kind, s.datasets))
+                .collect()
+        };
+        let texts =
+            |typed: &str| -> Vec<String> { offered(typed).into_iter().map(|s| s.0).collect() };
+
+        // Keys by their last part, then the IDs that contain the word.
+        assert_eq!(offered("ven"), [("venue:".into(), "key", Some(3))]);
+        assert_eq!(texts("ORD"), ["nasdaq_orders@v1", "nyse_orders@v1"]);
+        assert_eq!(
+            texts("first nasdaq"),
+            ["nasdaq_orders@v1", "nasdaq_depth@v1"]
+        );
+        // After the colon, the values of every key the word names, most used first.
+        assert_eq!(
+            offered("venue:"),
+            [
+                ("venue:XNAS".into(), "value", Some(2)),
+                ("venue:XNYS".into(), "value", Some(1))
+            ]
+        );
+        assert_eq!(texts("market.venue:xny"), ["venue:XNYS"]);
+        assert_eq!(texts("data_type:o"), ["data_type:orders"]);
+        // Each value once per dataset; numbers as typed.
+        assert_eq!(
+            offered("symbols:")[0],
+            ("symbols:AAPL".into(), "value", Some(1))
+        );
+        assert_eq!(texts("job:"), ["job:7"]);
+        assert_eq!(texts("nokey:x"), [] as [&str; 0]);
+        // A word that occurs nowhere gets a nearby spelling; one that occurs gets none.
+        assert_eq!(
+            offered("consolidatde"),
+            [("consolidated".into(), "spelling", None)]
+        );
+        assert_eq!(texts("consolidated"), [] as [&str; 0]);
+        // Nothing to complete after a space or in an empty box.
+        assert_eq!(texts("venue:XNAS "), [] as [&str; 0]);
+        assert_eq!(texts(""), [] as [&str; 0]);
+        // Bounded: IDs, and the values remembered for a key that never repeats.
+        assert_eq!(
+            texts("n").iter().filter(|t| t.ends_with("@v1")).count(),
+            SUGGESTED_IDS
+        );
+        assert_eq!(texts("serial:").len(), SUGGESTED_VALUES);
+        assert_eq!(
+            snapshot
+                .keys
+                .iter()
+                .find(|k| k.path == "serial")
+                .unwrap()
+                .values
+                .len(),
+            MAX_VALUES
+        );
     }
 
     #[test]
