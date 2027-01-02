@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -1585,10 +1585,7 @@
 
 
 <a href="#pydsf.DSFService.query_dependency_graph" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">query_dependency_graph</span><span class="p">(</span>
-    <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-    <span class="n">verify</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"quick"</span><span class="p">,</span> <span class="s2">"full"</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">query_dependency_graph</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">verify</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s1">&#39;quick&#39;</span><span class="p">,</span> <span class="s1">&#39;full&#39;</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1663,11 +1660,11 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_dependency_graph</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">((</span><span class="n">n</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">n</span><span class="p">[</span><span class="s2">"status"</span><span class="p">])</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">])</span>
-<span class="go">[('clean@v1', 'unverified'), ('raw@v1', 'unverified')]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">e</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span> <span class="n">e</span><span class="p">[</span><span class="s2">"target"</span><span class="p">])</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">"edges"</span><span class="p">]]</span>
-<span class="go">[('clean@v1', 'raw@v1')]</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_dependency_graph</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">((</span><span class="n">n</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span> <span class="n">n</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">&quot;nodes&quot;</span><span class="p">])</span>
+<span class="go">[(&#39;clean@v1&#39;, &#39;unverified&#39;), (&#39;raw@v1&#39;, &#39;unverified&#39;)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">e</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">],</span> <span class="n">e</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">graph</span><span class="p">[</span><span class="s2">&quot;edges&quot;</span><span class="p">]]</span>
+<span class="go">[(&#39;clean@v1&#39;, &#39;raw@v1&#39;)]</span>
 </code></pre></div>
     <p>两项都已有基线，尚无独立校验记录。图中的边读作“clean 依赖 raw”。</p>
 
@@ -1684,9 +1681,7 @@
 
 
 <a href="#pydsf.DSFService.reference_report" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">reference_report</span><span class="p">(</span>
-    <span class="n">target_id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="ScopedId (pydsf.pydsf.ScopedId)" href="../types/#pydsf.ScopedId">ScopedId</a></span><span class="p">],</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">reference_report</span><span class="p">(</span><span class="n">target_id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="ScopedId (pydsf.pydsf.ScopedId)" href="../types/#pydsf.ScopedId">ScopedId</a></span><span class="p">],</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1737,9 +1732,9 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">refs</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">reference_report</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">refs</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">reference_report</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">],</span> <span class="n">warning</span>
-<span class="go">(['clean@v1'], None)</span>
+<span class="go">([&#39;clean@v1&#39;], None)</span>
 </code></pre></div>
     <p>示例只使用私有库。查询全局 ID 且未启用审计时，第二项会提示未包含其他用户的私有登记。</p>
 
@@ -1807,8 +1802,8 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)]</span>
-<span class="go">['clean@v1']</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">svc</span><span class="o">.</span><span class="n">check_is_referenced</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)]</span>
+<span class="go">[&#39;clean@v1&#39;]</span>
 </code></pre></div>
     <p>返回直接下游，方向与 <code>MetaData.dependencies</code> 相反。</p>
 

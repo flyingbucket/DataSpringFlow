@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["views","web_wrapper"]};
+window.SIDEBAR_ITEMS = {"mod":["manual","views","web_wrapper"]};

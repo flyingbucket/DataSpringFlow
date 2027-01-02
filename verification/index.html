@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -767,7 +767,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#busy" class="md-nav__link">
     <span class="md-ellipsis">
       
         占用不会自动过期
@@ -1601,7 +1601,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#busy" class="md-nav__link">
     <span class="md-ellipsis">
       
         占用不会自动过期
@@ -1685,12 +1685,12 @@
 <p>在<a href="../examples/">示例环境</a>中对同一份数据执行两种模式。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span><span class="n">mode</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>                             <span class="n">progress</span><span class="o">=</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">last</span> <span class="o">=</span> <span class="n">events</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="s2">"completed_bytes"</span><span class="p">],</span> <span class="n">last</span><span class="p">[</span><span class="s2">"bytes_read"</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">measure</span><span class="p">(</span><span class="s2">"quick"</span><span class="p">),</span> <span class="n">measure</span><span class="p">(</span><span class="s2">"full"</span><span class="p">)</span>
-<span class="go">(('quick', 11, 0), ('full', 11, 11))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="s2">&quot;completed_bytes&quot;</span><span class="p">],</span> <span class="n">last</span><span class="p">[</span><span class="s2">&quot;bytes_read&quot;</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">measure</span><span class="p">(</span><span class="s2">&quot;quick&quot;</span><span class="p">),</span> <span class="n">measure</span><span class="p">(</span><span class="s2">&quot;full&quot;</span><span class="p">)</span>
+<span class="go">((&#39;quick&#39;, 11, 0), (&#39;full&#39;, 11, 11))</span>
 </code></pre></div>
 <p>两次都处理了 11 字节，只有 Full 读取了全部内容。生产回调应只保留最新计数或按时间采样。CLI 将进度写入标准错误，非交互环境约每 30 秒输出一次，并报告起止进度。</p>
 <h2 id="_3">读懂返回状态<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
@@ -1771,15 +1771,44 @@
 </tbody>
 </table>
 <p>数据无法读取时会抛出异常。历史 Healthy 可能仍显示在页面上，需核对校验时间。只读注册中心允许在原始文件可读的前提下验证，但无法保存本次结果。</p>
-<h2 id="_5">占用不会自动过期<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<h2 id="busy">占用不会自动过期<a class="headerlink" href="#busy" title="Permanent link">&para;</a></h2>
 <p><code>mark_status</code> 是协作标记，不会拦截操作系统写入，也不提供独占锁。外部调度器应协调并发任务。一般写作业依次执行以下步骤。</p>
 <ol>
 <li>确认目标空闲并取得外部写入权，标记为 <code>Modifying</code> 或 <code>Creating</code>。</li>
 <li>完成写入并检查业务结果。失败时保留现场，避免在 <code>finally</code> 里无条件接受半成品。</li>
 <li>持有外部写入权期间，将标记恢复为 <code>Free</code>，然后执行 <code>update_merkle</code>。检查新基线后释放外部写入权。</li>
 </ol>
-<p><code>Reading</code> 允许校验和基线更新，但仍禁止覆盖登记。其他忙碌状态会阻止基线更新，校验遇到这些状态也不会保存新结果。</p>
-<p>遇到遗留标记，用 <code>dsf query ID</code> 查看 <code>busy_owner</code> 和 <code>busy_since</code>。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 <code>dsf unlock ID</code>。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。</p>
+<p>占用分两类。<code>Reading</code> 和 <code>Verifying</code> 只读数据，允许校验和基线更新，但仍禁止覆盖登记。<code>Creating</code>、<code>Modifying</code>、<code>Deleting</code> 和 <code>Registering</code> 表示数据或基线正在变，会阻止基线更新，校验遇到这些状态返回占用，也不会保存新结果。</p>
+<p><code>Registering</code> 和 <code>Verifying</code> 由 dsf 自己标记，不需要调用方动手：</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>期间的标记</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>register</code>，含覆盖登记</td>
+<td><code>Registering</code></td>
+<td>首次登记还没有基线，期间以占位记录出现，<code>hash</code> 为空</td>
+</tr>
+<tr>
+<td><code>update_merkle</code></td>
+<td><code>Registering</code></td>
+<td></td>
+</tr>
+<tr>
+<td>完整校验</td>
+<td><code>Verifying</code></td>
+<td>快速校验不标记；对注册中心只有读权限时照常校验，不标记</td>
+</tr>
+</tbody>
+</table>
+<p>操作结束时，不论成功还是失败，dsf 只解除自己标的那一个。数据集已经被别人占用时 dsf 不改那个标记：<code>Reading</code> 之下的校验和基线更新照常进行，面板上仍显示 <code>Reading</code>。一个数据集只有一个占用位，两个操作同时读它时只显示先到的那个。</p>
+<p><code>mark_status</code> 也接受这两个值。登记之后还要写文件附注或说明的上层工具，可以在 <code>register</code> 返回后标 <code>Registering</code>，写完再恢复 <code>Free</code>，这段时间里其他人不会更换基线。</p>
+<p>遇到遗留标记，用 <code>dsf query ID</code> 查看 <code>busy_owner</code> 和 <code>busy_since</code>。联系占用者并核对主机、进程和文件完整性。确认任务已停止后运行 <code>dsf unlock ID</code>。解锁只清除标记，随后应先校验，再决定恢复旧数据还是接受变更。首次登记中途被杀留下的是占位记录。在同一台主机上重新登记时，dsf 发现留下它的进程已经不在，会直接接手并续跑；来自另一台主机的用 <code>dsf unlock ID</code> 整行删除，已经算过的摘要保留。</p>
 
 
 

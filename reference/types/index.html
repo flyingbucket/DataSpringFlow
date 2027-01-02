@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -2062,8 +2062,8 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span>
-<span class="go">'raw@v1'</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">id</span><span class="p">()</span>
+<span class="go">&#39;raw@v1&#39;</span>
 </code></pre></div>
 
 
@@ -2213,9 +2213,7 @@
 
 
 <a href="#pydsf.DataSetVerifyRes" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">DataSetVerifyRes</span><span class="p">(</span>
-    <span class="n">status</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="DatasetStatus (pydsf.pydsf.DatasetStatus)" href="#pydsf.DatasetStatus">DatasetStatus</a></span><span class="p">,</span> <span class="n">dep_status</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="DatasetStatus (pydsf.pydsf.DatasetStatus)" href="#pydsf.DatasetStatus">DatasetStatus</a></span><span class="p">]</span>
-<span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">DataSetVerifyRes</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="DatasetStatus (pydsf.pydsf.DatasetStatus)" href="#pydsf.DatasetStatus">DatasetStatus</a></span><span class="p">,</span> <span class="n">dep_status</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="DatasetStatus (pydsf.pydsf.DatasetStatus)" href="#pydsf.DatasetStatus">DatasetStatus</a></span><span class="p">])</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2263,9 +2261,9 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">"clean@v1"</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_deep</span><span class="p">(</span><span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">dep_status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">mode</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">diff</span>
-<span class="go">(Healthy, [Healthy], 'full', None)</span>
+<span class="go">(Healthy, [Healthy], &#39;full&#39;, None)</span>
 </code></pre></div>
 
 
@@ -2427,6 +2425,22 @@
           –
           <div class="doc-md-description">
             <p>创建、修改或删除中。阻止更新及覆盖，校验会报告 Busy。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.BusyStatus.Registering">Registering</span></code></b>
+              (<code><a class="autorefs autorefs-internal" title="BusyStatus (pydsf.pydsf.BusyStatus)" href="#pydsf.BusyStatus">BusyStatus</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>正在建立或更换基线。阻止更新及覆盖，校验会报告 Busy。</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="pydsf.BusyStatus.Verifying">Verifying</span></code></b>
+              (<code><a class="autorefs autorefs-internal" title="BusyStatus (pydsf.pydsf.BusyStatus)" href="#pydsf.BusyStatus">BusyStatus</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>正在对照基线做完整校验。与 Reading 相同，不阻止校验和更新。</p>
           </div>
         </li>
     </ul>
@@ -2686,7 +2700,7 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">addr</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">private</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">addr</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">addr</span><span class="p">))</span>
 <span class="go">1</span>
 </code></pre></div>
 
@@ -2794,9 +2808,9 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">remote</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">remote_global</span><span class="p">(</span><span class="s2">"https://example.invalid"</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">remote</span> <span class="o">=</span> <span class="n">BackendAddr</span><span class="o">.</span><span class="n">remote_global</span><span class="p">(</span><span class="s2">&quot;https://example.invalid&quot;</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
-<span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">remote</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="n">target_backend</span><span class="o">=</span><span class="n">remote</span><span class="p">)</span>
 <span class="gp">... </span><span class="k">except</span> <span class="ne">NotImplementedError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
 <span class="go">NotImplementedError</span>
@@ -2883,9 +2897,7 @@
 
 
 <a href="#pydsf.DSFDataset.verify" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">verify</span><span class="p">(</span>
-    <span class="n">_backend_auth</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">,</span> <span class="n">_show_diff</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="DataSetVerifyRes (pydsf.pydsf.DataSetVerifyRes)" href="#pydsf.DataSetVerifyRes">DataSetVerifyRes</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">verify</span><span class="p">(</span><span class="n">_backend_auth</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">,</span> <span class="n">_show_diff</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="DataSetVerifyRes (pydsf.pydsf.DataSetVerifyRes)" href="#pydsf.DataSetVerifyRes">DataSetVerifyRes</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">

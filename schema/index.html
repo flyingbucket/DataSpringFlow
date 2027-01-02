@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -830,6 +830,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v12：登记中和校验中
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v11" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1639,6 +1650,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v12：登记中和校验中
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v11" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1805,9 +1827,11 @@
 
 
 <h1 id="schema">元数据 Schema 与字段字典<a class="headerlink" href="#schema" title="Permanent link">&para;</a></h1>
-<p><strong>SQLite Schema v11 · Merkle v2 与 v3 · v0.5.4</strong></p>
+<p><strong>SQLite Schema v12 · Merkle v2 与 v3 · v0.5.10</strong></p>
 <p>已发布的 v0.3.0 使用 Schema v6。v0.3.1 新增 SHA-256 字段、内容时间戳、链接目标类型和续跑记录。请先阅读<a href="../upgrade/">升级说明</a>。</p>
-<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 11 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
+<p>三个版本号分别管理表结构、内容摘要算法和软件发布。<code>PRAGMA user_version</code> 等于 12 的数据库里仍可存在 <code>merkle_version = 1</code> 的旧登记。遇到这种组合请看<a href="../upgrade/">升级指南</a>。</p>
+<h2 id="v12">v12：登记中和校验中<a class="headerlink" href="#v12" title="Permanent link">&para;</a></h2>
+<p>v12 不增减列。<code>busy_status</code> 多了 <code>registering</code> 和 <code>verifying</code> 两个取值，由 dsf 在登记、更新基线和完整校验期间自己写入并清除；旧版本不认识它们，所以结构版本加一。首次登记在算摘要期间是一行占位记录：<code>hash</code> 为空字符串，<code>busy_status</code> 是 <code>registering</code>，没有文件行；登记完成时它被真正的登记替换，失败或 <code>dsf unlock</code> 时被删除；进程被杀留下的，由本机的下一次同名登记接手。触发器 <code>clear_checkpoints</code> 改为只在删除有基线的登记时清除续跑记录，删除占位记录不清除，被打断的登记重试时可以续跑。</p>
 <h2 id="v11">v11：文件摘要的来源<a class="headerlink" href="#v11" title="Permanent link">&para;</a></h2>
 <p>v11 只给 <code>files</code> 表增加 <code>digest_origin</code> 和 <code>digest_source</code> 两列，已有行保持 <code>NULL</code>，不改动其他表。它们只用于<a href="../manifests/#file-list">按文件清单登记</a>的数据集。</p>
 <h2 id="profiles-profile_rules">profiles 与 profile_rules<a class="headerlink" href="#profiles-profile_rules" title="Permanent link">&para;</a></h2>
@@ -1959,7 +1983,7 @@
 <tr>
 <td><code>busy_status</code></td>
 <td>TEXT?</td>
-<td><code>reading</code>、<code>creating</code>、<code>modifying</code>、<code>deleting</code>。空闲通常存 NULL，Python 映射为 <code>BusyStatus.Free</code></td>
+<td><code>reading</code>、<code>creating</code>、<code>modifying</code>、<code>deleting</code>、<code>registering</code>、<code>verifying</code>。空闲通常存 NULL，Python 映射为 <code>BusyStatus.Free</code></td>
 </tr>
 <tr>
 <td><code>busy_owner</code></td>
@@ -2072,19 +2096,19 @@
 <h2 id="_5">只读检查实际数据库<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>在<a href="../examples/">临时环境</a>中执行。连接显式使用 <code>mode=ro</code>，不会触发 DSF 的自动迁移。业务写入请使用服务 API。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">db</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"?mode=ro"</span><span class="p">,</span> <span class="n">uri</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA user_version"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-<span class="go">(11,)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT child_id, parent_id FROM dataset_deps"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-<span class="go">[('clean@v1', 'raw@v1')]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">sql</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">demo</span><span class="o">.</span><span class="n">db</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span> <span class="o">+</span> <span class="s2">&quot;?mode=ro&quot;</span><span class="p">,</span> <span class="n">uri</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;PRAGMA user_version&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+<span class="go">(12,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;SELECT child_id, parent_id FROM dataset_deps&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+<span class="go">[(&#39;clean@v1&#39;, &#39;raw@v1&#39;)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sql</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
 <span class="gp">... </span><span class="s2">SELECT d.id, d.file_count, COUNT(f.rel_path), COALESCE(SUM(f.size), 0)</span>
 <span class="gp">... </span><span class="s2">FROM datasets AS d LEFT JOIN files AS f</span>
 <span class="gp">... </span><span class="s2">ON d.id = f.dataset_id AND f.entry_type != 1 AND f.link_dir = 0</span>
 <span class="gp">... </span><span class="s2">GROUP BY d.id ORDER BY d.id</span>
-<span class="gp">... </span><span class="s2">"""</span>
+<span class="gp">... </span><span class="s2">&quot;&quot;&quot;</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">sql</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-<span class="go">[('clean@v1', 1, 1, 11), ('raw@v1', 1, 1, 11)]</span>
+<span class="go">[(&#39;clean@v1&#39;, 1, 1, 11), (&#39;raw@v1&#39;, 1, 1, 11)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </code></pre></div>
 <p>两行的第二列和第三列一致，表示登记计数和参与统计的文件行数相符。最后的 11 是字节数。此查询只说明库内记录一致；确认磁盘仍与基线一致还需<a href="../verification/">执行校验</a>。</p>

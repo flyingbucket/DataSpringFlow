@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Agg","Expr","Literal","Source","Step","Unit","Value"],"struct":["FilePage","FileRecord","GroupBy","Named","Plan","Table"]};
+window.SIDEBAR_ITEMS = {"enum":["Agg","Expr","Literal","Source","Step","Unit","Value"],"fn":["columns","extra_column","parse_text"],"struct":["FilePage","FileRecord","GroupBy","Named","Plan","Table","TextError"]};

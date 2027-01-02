@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -1607,9 +1607,7 @@
 
 
 <a href="#pydsf.DSFService.list_files" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">list_files</span><span class="p">(</span>
-    <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="FileRow (pydsf.pydsf.FileRow)" href="../types/#pydsf.FileRow">FileRow</a></span><span class="p">]</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">list_files</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="FileRow (pydsf.pydsf.FileRow)" href="../types/#pydsf.FileRow">FileRow</a></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1677,9 +1675,9 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span><span class="p">,</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span><span class="p">,</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">rel_path</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">entry_type</span><span class="p">,</span> <span class="n">row</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">row</span><span class="o">.</span><span class="n">content_hash</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span>
-<span class="go">('day.csv', 'file', 11, '5170c3af41a1')</span>
+<span class="go">(&#39;day.csv&#39;, &#39;file&#39;, 11, &#39;5170c3af41a1&#39;)</span>
 </code></pre></div>
     <p>这里只截取 12 位便于阅读。程序比较内容时应使用完整的 64 位十六进制字符串。</p>
 
@@ -1696,11 +1694,7 @@
 
 
 <a href="#pydsf.DSFService.set_extra" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">set_extra</span><span class="p">(</span>
-    <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-    <span class="n">extra</span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">],</span>
-    <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">set_extra</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">extra</span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">],</span> <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1783,11 +1777,11 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">before</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"batch"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">after</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">after</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span> <span class="n">after</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">"batch"</span><span class="p">],</span> <span class="n">before</span><span class="o">.</span><span class="n">hash</span> <span class="o">==</span> <span class="n">after</span><span class="o">.</span><span class="n">hash</span>
-<span class="go">('lab', 8, True)</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">before</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="s2">&quot;verified&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">after</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">after</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">],</span> <span class="n">after</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">],</span> <span class="n">before</span><span class="o">.</span><span class="n">hash</span> <span class="o">==</span> <span class="n">after</span><span class="o">.</span><span class="n">hash</span>
+<span class="go">(&#39;lab&#39;, 8, True)</span>
 </code></pre></div>
     <p>原有的 source 仍在，batch 已覆盖，根哈希保持不变。</p>
 
@@ -1804,13 +1798,7 @@
 
 
 <a href="#pydsf.DSFService.set_file_extra" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">set_file_extra</span><span class="p">(</span>
-    <span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-    <span class="n">changes</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]],</span>
-    <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">merge</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">set_file_extra</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]],</span> <span class="n">target_backend</span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="BackendAddr (pydsf.pydsf.BackendAddr)" href="../types/#pydsf.BackendAddr">BackendAddr</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">merge</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1910,10 +1898,10 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">file</span><span class="p">,</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_file_extra</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="p">[{</span><span class="s2">"path"</span><span class="p">:</span> <span class="n">file</span><span class="o">.</span><span class="n">rel_path</span><span class="p">,</span> <span class="s2">"extra"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"rows"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}}])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">extra</span>
-<span class="go">{'rows': 1}</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">file</span><span class="p">,</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_file_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">[{</span><span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="n">file</span><span class="o">.</span><span class="n">rel_path</span><span class="p">,</span> <span class="s2">&quot;extra&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;rows&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">}}])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">list_files</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">extra</span>
+<span class="go">{&#39;rows&#39;: 1}</span>
 </code></pre></div>
     <p>rows 由调用者提供。DSF 不会解码 CSV 来统计业务行数。</p>
 
@@ -1996,10 +1984,10 @@
 </details>
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="s2">"clean@v1"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="n">report</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="n">group</span><span class="p">[</span><span class="s2">"b"</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">"only_a"</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">"only_b"</span><span class="p">]</span>
-<span class="go">(['day.csv'], ['train.csv'], [], [])</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="s2">&quot;clean@v1&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="n">report</span><span class="p">[</span><span class="s2">&quot;shared&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span><span class="p">[</span><span class="s2">&quot;a&quot;</span><span class="p">],</span> <span class="n">group</span><span class="p">[</span><span class="s2">&quot;b&quot;</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">&quot;only_a&quot;</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">&quot;only_b&quot;</span><span class="p">]</span>
+<span class="go">([&#39;day.csv&#39;], [&#39;train.csv&#39;], [], [])</span>
 </code></pre></div>
     <p>文件改名后仍属于同一个内容组。若要判定副本数量相同，还需比较两侧路径数。</p>
 

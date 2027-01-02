@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -695,6 +695,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="命令行">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        直接写查询文本
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1686,6 +1703,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="命令行">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        直接写查询文本
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1726,9 +1760,9 @@
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">date_range</span><span class="p">,</span> <span class="n">date_trunc</span><span class="p">,</span> <span class="n">to_timestamp</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">query</span> <span class="k">as</span> <span class="n">q</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">lab</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"extra.source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"lab"</span><span class="p">,</span> <span class="n">col</span><span class="p">(</span><span class="s2">"extra.batch"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">lab</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"total_bytes"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'id': 'raw@v1', 'total_bytes': 11}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lab</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;extra.source&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;lab&quot;</span><span class="p">,</span> <span class="n">col</span><span class="p">(</span><span class="s2">&quot;extra.batch&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lab</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="s2">&quot;total_bytes&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;id&#39;: &#39;raw@v1&#39;, &#39;total_bytes&#39;: 11}]</span>
 </code></pre></div>
 <p>结果是字典的列表，行的顺序不固定。</p>
 <h2 id="_2">可用的列<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
@@ -1867,44 +1901,44 @@
 <h3 id="python">Python 值<a class="headerlink" href="#python" title="Permanent link">&para;</a></h3>
 <p>算子的参数是普通的 Python 表达式。Python 先把它算出来，算出的值作为常量写进查询。</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">first</span> <span class="o">=</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">first</span><span class="p">,</span> <span class="n">col</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"ra"</span> <span class="o">+</span> <span class="s2">"w"</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'id': 'raw@v1'}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;created_at&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">first</span><span class="p">,</span> <span class="n">col</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;ra&quot;</span> <span class="o">+</span> <span class="s2">&quot;w&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;id&#39;: &#39;raw@v1&#39;}]</span>
 </code></pre></div>
 <p>支持 <code>str</code>、<code>int</code>、<code>float</code>、<code>bool</code>、<code>datetime.date</code> 和带时区的 <code>datetime.datetime</code>。日期按 UTC 零点换算成 Unix 秒。其他类型、不带时区的时间、<code>NaN</code> 和超出 64 位的整数会立即抛出异常，<code>None</code> 请改用 <code>is_null()</code>。表达式本身出错时（例如除以零），抛出的就是 Python 的异常。</p>
 <p>不能传入逐行执行的 Python 函数。<code>and</code>、<code>or</code>、<code>not</code> 和连续比较 <code>1 &lt; x &lt; 5</code> 作用在表达式上会抛出 <code>TypeError</code>，请用 <code>&amp;</code>、<code>|</code>、<code>~</code>。</p>
 <h2 id="rows">聚合按行计算<a class="headerlink" href="#rows" title="Permanent link">&para;</a></h2>
 <p>聚合对当前的每一行各算一次，和 pandas、Spark 一样。一条登记展开成几行以后，它的字节数就会被加几次。需要按登记去重时，自己写 <code>unique()</code>。</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"start"</span><span class="p">:</span> <span class="s2">"2026-03-31"</span><span class="p">,</span> <span class="s2">"end"</span><span class="p">:</span> <span class="s2">"2026-05-01"</span><span class="p">})</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;start&quot;</span><span class="p">:</span> <span class="s2">&quot;2026-03-31&quot;</span><span class="p">,</span> <span class="s2">&quot;end&quot;</span><span class="p">:</span> <span class="s2">&quot;2026-05-01&quot;</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">months</span> <span class="o">=</span> <span class="p">(</span>
 <span class="gp">... </span>    <span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span>
-<span class="gp">... </span>    <span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"raw"</span><span class="p">)</span>
-<span class="gp">... </span>    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">month</span><span class="o">=</span><span class="n">date_range</span><span class="p">(</span><span class="s2">"extra.start"</span><span class="p">,</span> <span class="s2">"extra.end"</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">))</span>
-<span class="gp">... </span>    <span class="o">.</span><span class="n">explode</span><span class="p">(</span><span class="s2">"month"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;raw&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">month</span><span class="o">=</span><span class="n">date_range</span><span class="p">(</span><span class="s2">&quot;extra.start&quot;</span><span class="p">,</span> <span class="s2">&quot;extra.end&quot;</span><span class="p">,</span> <span class="s2">&quot;month&quot;</span><span class="p">))</span>
+<span class="gp">... </span>    <span class="o">.</span><span class="n">explode</span><span class="p">(</span><span class="s2">&quot;month&quot;</span><span class="p">)</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"month"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">months</span><span class="o">.</span><span class="n">collect</span><span class="p">())</span>
-<span class="go">['2026-03', '2026-04']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">"total_bytes"</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'bytes': 22}]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"total_bytes"</span><span class="p">)</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">"total_bytes"</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'bytes': 11}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;month&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">months</span><span class="o">.</span><span class="n">collect</span><span class="p">())</span>
+<span class="go">[&#39;2026-03&#39;, &#39;2026-04&#39;]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;bytes&#39;: 22}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="s2">&quot;total_bytes&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;bytes&#39;: 11}]</span>
 </code></pre></div>
 <p>结束时间恰好是五月一日零点，五月不计入。这条 11 字节的登记出现在三月和四月两行里，直接求和得到 22；先去重再求和得到 11。</p>
 <h2 id="_5">查文件<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_file_extra</span><span class="p">(</span><span class="s2">"raw@v1"</span><span class="p">,</span> <span class="p">[{</span><span class="s2">"path"</span><span class="p">:</span> <span class="s2">"day.csv"</span><span class="p">,</span> <span class="s2">"extra"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"date"</span><span class="p">:</span> <span class="s2">"2026-10-05"</span><span class="p">}}])</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">set_file_extra</span><span class="p">(</span><span class="s2">&quot;raw@v1&quot;</span><span class="p">,</span> <span class="p">[{</span><span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="s2">&quot;day.csv&quot;</span><span class="p">,</span> <span class="s2">&quot;extra&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;date&quot;</span><span class="p">:</span> <span class="s2">&quot;2026-10-05&quot;</span><span class="p">}}])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">recent</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">files</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">col</span><span class="p">(</span><span class="s2">"dataset.name"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"raw"</span><span class="p">,</span> <span class="n">to_timestamp</span><span class="p">(</span><span class="s2">"extra.date"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">col</span><span class="p">(</span><span class="s2">&quot;dataset.name&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;raw&quot;</span><span class="p">,</span> <span class="n">to_timestamp</span><span class="p">(</span><span class="s2">&quot;extra.date&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">f</span><span class="p">[</span><span class="s2">"dataset.id"</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="s2">"rel_path"</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="s2">"size"</span><span class="p">])</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">recent</span><span class="o">.</span><span class="n">collect</span><span class="p">()]</span>
-<span class="go">[('raw@v1', 'day.csv', 11)]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">dated</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">files</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">~</span><span class="n">col</span><span class="p">(</span><span class="s2">"extra.date"</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">())</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">dated</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">day</span><span class="o">=</span><span class="n">date_trunc</span><span class="p">(</span><span class="s2">"day"</span><span class="p">,</span> <span class="s2">"extra.date"</span><span class="p">))</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="n">count</span><span class="p">(),</span> <span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">"size"</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'day': '2026-10-05', 'files': 1, 'bytes': 11}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">f</span><span class="p">[</span><span class="s2">&quot;dataset.id&quot;</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;rel_path&quot;</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;size&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">recent</span><span class="o">.</span><span class="n">collect</span><span class="p">()]</span>
+<span class="go">[(&#39;raw@v1&#39;, &#39;day.csv&#39;, 11)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dated</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">files</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">~</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;extra.date&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dated</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">day</span><span class="o">=</span><span class="n">date_trunc</span><span class="p">(</span><span class="s2">&quot;day&quot;</span><span class="p">,</span> <span class="s2">&quot;extra.date&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="n">count</span><span class="p">(),</span> <span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">&quot;size&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;day&#39;: &#39;2026-10-05&#39;, &#39;files&#39;: 1, &#39;bytes&#39;: 11}]</span>
 </code></pre></div>
 <p>单文件登记的相对路径是 <code>.</code>。很早以前登记、还没有保存文件清单的数据集不会出现在文件查询里，执行时日志会提示数量，对它们运行 <code>dsf update</code> 即可补上。</p>
 <h2 id="check">核对结果<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 <p>每个算子另有一份不经过 SQL 的实现：把整张表读进内存，用 Rust 逐行计算。<code>check()</code> 标记一个位置，<code>collect()</code> 时两种实现各算到这一步，比较全部的行。不一致时抛出 <code>pydsf.CheckError</code>，内容包括是第几步、两边的行数、几条只在一边出现的行，以及当时执行的 SQL。</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">check</span><span class="p">()</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">"total_bytes"</span><span class="p">))</span><span class="o">.</span><span class="n">check</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'bytes': 22}]</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">months</span><span class="o">.</span><span class="n">check</span><span class="p">()</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">bytes</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">check</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;bytes&#39;: 22}]</span>
 </code></pre></div>
 <p>核对要读入整张表，只用于调试和测试。保存为<a href="../views/">视图</a>时，<code>check()</code> 会被去掉。</p>
 <h2 id="cli">命令行<a class="headerlink" href="#cli" title="Permanent link">&para;</a></h2>
@@ -1924,10 +1958,49 @@
 dsf<span class="w"> </span>collect<span class="w"> </span>by-month.yaml<span class="w"> </span>--json
 dsf<span class="w"> </span>collect<span class="w"> </span>--view<span class="w"> </span>by-month<span class="w"> </span>--json<span class="w">   </span><span class="c1"># 执行已保存视图的查询</span>
 </code></pre></div>
+<h3 id="expr">直接写查询文本<a class="headerlink" href="#expr" title="Permanent link">&para;</a></h3>
+<p><code>--expr</code> 接受用上面的算子写成的查询文本，不需要 Python，也不需要先写成文件：</p>
+<div class="language-bash highlight"><pre><span></span><code>dsf<span class="w"> </span>collect<span class="w"> </span>--expr<span class="w"> </span><span class="s1">&#39;svc.datasets().filter(col(&quot;extra.source&quot;) == &quot;lab&quot;).group_by(&quot;owner&quot;).agg(n=count())&#39;</span>
+dsf<span class="w"> </span>collect<span class="w"> </span>--expr<span class="w"> </span><span class="s1">&#39;svc.files().filter(col(&quot;size&quot;) &gt; 0)&#39;</span><span class="w"> </span>--plan<span class="w">   </span><span class="c1"># 只打印解析出的查询，不执行，也不打开注册中心</span>
+</code></pre></div>
+<p>文本由 <code>dsf</code> 自己解析成和上面一样的查询，不会执行其中任何代码。因此它只认下面这些写法，其余的会报错并指出行和列：</p>
+<table>
+<thead>
+<tr>
+<th>能写</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本页的算子和表达式</td>
+<td><code>svc.datasets("global")</code>、<code>filter</code>、<code>group_by(...).agg(...)</code>、<code>col</code>、<code>&amp;</code>、<code>\|</code>、<code>~</code>、<code>is_in</code>、<code>q.sum</code></td>
+</tr>
+<tr>
+<td>字面量和列表</td>
+<td><code>"raw"</code>、<code>5</code>、<code>2.5</code>、<code>True</code>、<code>[7, 8, "next"]</code></td>
+</tr>
+<tr>
+<td>常量之间的运算</td>
+<td>数字的 <code>+ - * /</code>，字符串的 <code>+</code></td>
+</tr>
+<tr>
+<td>日期和时间</td>
+<td><code>date(2026, 1, 1)</code>、<code>datetime(2026, 1, 1, tzinfo=timezone.utc)</code>、<code>timedelta(days=30)</code>，以及它们之间的加减</td>
+</tr>
+<tr>
+<td>先赋值再使用</td>
+<td>第一行 <code>first = date(2026, 1, 1)</code>，后面的查询里写 <code>first</code></td>
+</tr>
+</tbody>
+</table>
+<p>在 Python 里，算子的参数可以是任何表达式，只要算出的值是受支持的类型。这里不行：函数调用（<code>len(...)</code>、<code>"A".lower()</code>）、推导式、<code>import</code>、<code>check()</code> 和上表以外的运算都会被拒绝，这类查询请在 Python 里运行。被接受的写法与 Python 里的结果相同，这一点由测试逐条比对。</p>
+<p>多行的链式调用可以直接换行，以 <code>.</code> 开头的行接在上一行后面。</p>
+<p><a href="../cli/">Web 工作台</a>的 <code>/query</code> 页面接受同样的文本。</p>
 <p><code>source</code> 是 <code>datasets</code> 或 <code>files</code>，<code>scope</code> 可省略。步骤有 <code>filter</code>、<code>with_columns</code>、<code>select</code>、<code>explode</code>、<code>unique</code>、<code>group_by</code> 和 <code>check</code>。表达式的节点与上表同名：<code>col</code>、<code>lit</code>、<code>eq</code>、<code>ne</code>、<code>lt</code>、<code>le</code>、<code>gt</code>、<code>ge</code>、<code>and</code>、<code>or</code>、<code>not</code>、<code>is_null</code>、<code>is_in</code>、<code>starts_with</code>、<code>contains</code>、<code>to_timestamp</code>、<code>date_trunc</code>、<code>date_range</code>。聚合是 <code>count</code>、<code>count_distinct</code>、<code>sum</code>、<code>min</code>、<code>max</code>。列的顺序就是文件里键的顺序。最省事的办法是在 Python 里写好查询，再用 <code>json.dumps(查询.plan())</code> 导出。</p>
 <p><code>dsf list --prefix raw --json</code> 仍可按 ID 前缀列出登记。</p>
 <h2 id="merge">合并文件附加字段<a class="headerlink" href="#merge" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s1">'{"path":"day.csv","extra":{"date":"2026-10-05"}}'</span><span class="w"> </span>&gt;<span class="w"> </span>annotations.jsonl
+<div class="language-bash highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">&#39;%s\n&#39;</span><span class="w"> </span><span class="s1">&#39;{&quot;path&quot;:&quot;day.csv&quot;,&quot;extra&quot;:{&quot;date&quot;:&quot;2026-10-05&quot;}}&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>annotations.jsonl
 dsf<span class="w"> </span>set-file-extra<span class="w"> </span>raw@v1<span class="w"> </span>--from<span class="w"> </span>annotations.jsonl<span class="w"> </span>--merge
 </code></pre></div>
 <p><code>--merge</code> 只覆盖给出的顶层键，嵌套对象整体替换，JSON 的 <code>null</code> 是一个值。省略该选项时替换指定文件的整个附加对象。批次中任意路径不存在或写入后违反<a href="../profiles/">规范</a>，整批回滚。清单中未列出的文件、根哈希和最近校验结果保持不变。Python 对应 <code>set_file_extra(..., merge=True)</code>。</p>

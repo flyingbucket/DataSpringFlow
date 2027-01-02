@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -1657,28 +1657,28 @@
 <p>安装器会初始化注册中心。已有登记时，请在运行安装器或创建 <code>DSFService</code> <strong>之前</strong>阅读<a href="../upgrade/">升级与备份</a>。</p>
 </div>
 <h2 id="_2">可选方式 · 从源码构建<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>使用预编译包可直接跳至第 1 节。若要从源码构建，请在 <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.4">v0.5.4 源码</a>根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。</p>
+<p>使用预编译包可直接跳至第 1 节。若要从源码构建，请在 <a href="https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.10">v0.5.10 源码</a>根目录执行。以下命令会把本地构建的 CLI 放到当前终端的 PATH 首位。</p>
 <div class="language-bash highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>maturin
 cargo<span class="w"> </span>build<span class="w"> </span>--manifest-path<span class="w"> </span>rust/Cargo.toml<span class="w"> </span>--locked<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>dsf
-<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/rust/target/release:</span><span class="nv">$PATH</span><span class="s2">"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/rust/target/release:</span><span class="nv">$PATH</span><span class="s2">&quot;</span>
 maturin<span class="w"> </span>develop<span class="w"> </span>--locked<span class="w"> </span>--release
 dsf<span class="w"> </span>register<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>--<span class="w"> </span>--sha256
-python<span class="w"> </span>-c<span class="w"> </span><span class="s1">'from pydsf import FileRow; print(hasattr(FileRow, "sha256"))'</span>
+python<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;from pydsf import FileRow; print(hasattr(FileRow, &quot;sha256&quot;))&#39;</span>
 </code></pre></div>
 <p>确认帮助中含有 <code>--sha256</code>，Python 输出 <code>True</code>。首次使用执行 <code>dsf init</code>，然后跳至第 2 节。</p>
 <h2 id="1-cli-python">1. 安装 CLI 与 Python 包<a class="headerlink" href="#1-cli-python" title="Permanent link">&para;</a></h2>
-<p>预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 <a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.4">v0.5.4 发布页</a> 下载安装脚本、<code>SHA256SUMS</code> 和 <code>SHA256SUMS.minisig</code>。请通过可信渠道核对<a href="https://github.com/flyingbucket/DataSpringFlow/blob/v0.5.4/scripts/release.pub">发布公钥</a>。安装 minisign 后，在同一目录用普通用户执行。</p>
+<p>预编译安装包面向 Linux x86-64、glibc 2.28 及以上环境，内含 Python 3.9+ ABI3 wheel。从 <a href="https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.10">v0.5.10 发布页</a> 下载安装脚本、<code>SHA256SUMS</code> 和 <code>SHA256SUMS.minisig</code>。请通过可信渠道核对<a href="https://github.com/flyingbucket/DataSpringFlow/blob/v0.5.10/scripts/release.pub">发布公钥</a>。安装 minisign 后，在同一目录用普通用户执行。</p>
 <div class="language-bash highlight"><pre><span></span><code>minisign<span class="w"> </span>-Vm<span class="w"> </span>SHA256SUMS<span class="w"> </span>-P<span class="w"> </span>RWQ8fPnNN37L9pKdvVSwaLOH3AsKovB5Qry3r5PCb9BtMLZryOiQtpVE<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>bash<span class="w"> </span>dsf_installer_manylinux_2_28_x86_64.sh
-<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.local/bin:</span><span class="nv">$PATH</span><span class="s2">"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin:</span><span class="nv">$PATH</span><span class="s2">&quot;</span>
 dsf<span class="w"> </span>--version
 </code></pre></div>
 <p>校验通过后再执行安装脚本。安装过程会输出多个步骤，以下是校验及版本检查的关键两行。</p>
 <div class="language-text highlight"><pre><span></span><code>dsf_installer_manylinux_2_28_x86_64.sh: OK
-dsf 0.5.4
+dsf 0.5.10
 </code></pre></div>
 <p>安装器已运行 <code>dsf init</code>。若管理员已经安装 CLI，普通用户先运行一次 <code>dsf init</code>。在受限环境中需先取得读者权限。</p>
 <h3 id="venv-install">一键安装到虚拟环境<a class="headerlink" href="#venv-install" title="Permanent link">&para;</a></h3>
@@ -1693,25 +1693,25 @@ dsf<span class="w"> </span>venv-install
 <div class="language-bash highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 dsf<span class="w"> </span>venv-install<span class="w"> </span>--uv
 </code></pre></div>
-<p>该模式执行 <code>uv add</code>，将 <code>dataspringflow</code> 加入项目依赖，更新 <code>uv.lock</code>，并同步当前激活的环境。无需在该环境中安装 pip。uv 会按项目配置解析其他依赖，离线缓存不足时请先准备项目依赖。共享项目时要确保其他机器也能访问登记的 wheel 路径，可以将 wheel 放在项目的 <code>vendor/</code> 下，再用 <code>dsf venv-install --uv --wheel vendor/dataspringflow-0.5.4-*.whl</code> 指定它。</p>
+<p>该模式执行 <code>uv add</code>，将 <code>dataspringflow</code> 加入项目依赖，更新 <code>uv.lock</code>，并同步当前激活的环境。无需在该环境中安装 pip。uv 会按项目配置解析其他依赖，离线缓存不足时请先准备项目依赖。共享项目时要确保其他机器也能访问登记的 wheel 路径，可以将 wheel 放在项目的 <code>vendor/</code> 下，再用 <code>dsf venv-install --uv --wheel vendor/dataspringflow-0.5.10-*.whl</code> 指定它。</p>
 <p>两种模式均离线查找与 <code>dsf --version</code> 匹配的 wheel。个人安装使用 <code>${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py</code>，全局安装使用 <code>/var/lib/dataspringflow/py</code>。同一目录存在多个匹配文件时请用 <code>--wheel PATH</code> 明确选择。完成时命令会用目标环境的解释器导入 <code>pydsf</code> 并核对发行包版本。</p>
 <p>使用以下命令确认安装结果。</p>
-<div class="language-bash highlight"><pre><span></span><code>python<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import pydsf, importlib.metadata as m; print(m.version("dataspringflow"))'</span>
+<div class="language-bash highlight"><pre><span></span><code>python<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;import pydsf, importlib.metadata as m; print(m.version(&quot;dataspringflow&quot;))&#39;</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.5.0
 </code></pre></div>
 <p>如果仍在使用 v0.4.0 的 CLI，可手动安装该版本的 wheel。个人安装目录是 <code>${XDG_DATA_HOME:-$HOME/.local/share}/dataspringflow/py</code>，全局安装使用 <code>/var/lib/dataspringflow/py</code>。</p>
-<div class="language-bash highlight"><pre><span></span><code><span class="nv">wheel_dir</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/py"</span>
-python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-index<span class="w"> </span><span class="s2">"</span><span class="nv">$wheel_dir</span><span class="s2">"</span>/dataspringflow-0.4.0-*.whl
+<div class="language-bash highlight"><pre><span></span><code><span class="nv">wheel_dir</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">XDG_DATA_HOME</span><span class="k">:-</span><span class="nv">$HOME</span><span class="p">/.local/share</span><span class="si">}</span><span class="s2">/dataspringflow/py&quot;</span>
+python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-index<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$wheel_dir</span><span class="s2">&quot;</span>/dataspringflow-0.4.0-*.whl
 </code></pre></div>
 <h2 id="2">2. 登记一个最小目录<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <p>以下命令在新建目录里创建 <code>data/a</code> 和生成脚本。请在同一个终端继续。示例使用 <code>manual_demo@v1</code>，重复运行时应选择一个未使用的标签。</p>
 <div class="language-bash highlight"><pre><span></span><code>mkdir<span class="w"> </span>dsf-quickstart<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>dsf-quickstart
 mkdir<span class="w"> </span>data
-<span class="nb">printf</span><span class="w"> </span><span class="s1">'printf abc &gt; data/a\n'</span><span class="w"> </span>&gt;<span class="w"> </span>prepare.sh
+<span class="nb">printf</span><span class="w"> </span><span class="s1">&#39;printf abc &gt; data/a\n&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>prepare.sh
 sh<span class="w"> </span>prepare.sh
 dsf<span class="w"> </span>register<span class="w"> </span>--name<span class="w"> </span>manual_demo<span class="w"> </span>--tag<span class="w"> </span>v1<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--path<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/data"</span><span class="w"> </span>--script-path<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/prepare.sh"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--path<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/data&quot;</span><span class="w"> </span>--script-path<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/prepare.sh&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--extra<span class="w"> </span><span class="nv">stage</span><span class="o">=</span>raw
 </code></pre></div>
 <p>标准输出如下，进度写入标准错误。</p>
@@ -1723,8 +1723,8 @@ dsf<span class="w"> </span>register<span class="w"> </span>--name<span class="w"
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">DSFService</span>
 
 <span class="n">svc</span> <span class="o">=</span> <span class="n">DSFService</span><span class="p">()</span>
-<span class="n">meta</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">"manual_demo@v1"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">meta</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">"stage"</span><span class="p">])</span>
+<span class="n">meta</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">query_meta</span><span class="p">(</span><span class="s2">&quot;manual_demo@v1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">meta</span><span class="o">.</span><span class="n">file_count</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">total_bytes</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">extra</span><span class="p">[</span><span class="s2">&quot;stage&quot;</span><span class="p">])</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">hash</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">last_verify_status</span><span class="p">)</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">svc</span><span class="o">.</span><span class="n">verify_self</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">id</span><span class="p">(),</span> <span class="n">show_diff</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="DataSpringFlow v0.5.4使用指南、元数据结构与 Python API 参考">
+        <meta name="description" content="DataSpringFlow v0.5.10使用指南、元数据结构与 Python API 参考">
       
       
       
@@ -2325,9 +2325,7 @@
 
 
 <a href="#pydsf.DSFService.datasets" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">datasets</span><span class="p">(</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"all"</span><span class="p">,</span> <span class="s2">"private"</span><span class="p">,</span> <span class="s2">"global"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"all"</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="#pydsf.query.Query">Query</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">datasets</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s1">&#39;all&#39;</span><span class="p">,</span> <span class="s1">&#39;private&#39;</span><span class="p">,</span> <span class="s1">&#39;global&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;all&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="#pydsf.query.Query">Query</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2339,7 +2337,7 @@
     <ul>
         <li class="doc-section-item field-body">
             <b><code>scope</code></b>
-              (<code>(&#39;all&#39;, &#39;private&#39;, &#39;global&#39;)</code>, 默认：
+              (<code>(<span title="all">all</span>, <span title="private">private</span>, &#39;global&#39;)</code>, 默认：
                   <code>&#34;all&#34;</code>
 )
           –
@@ -2364,8 +2362,8 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"extra.batch"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'id': 'raw@v1'}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;extra.batch&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;id&#39;: &#39;raw@v1&#39;}]</span>
 </code></pre></div>
     <p>只有 raw 写了批次号。clean 没有这个键，条件不成立。</p>
 
@@ -2382,9 +2380,7 @@
 
 
 <a href="#pydsf.DSFService.files" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">files</span><span class="p">(</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s2">"all"</span><span class="p">,</span> <span class="s2">"private"</span><span class="p">,</span> <span class="s2">"global"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"all"</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="#pydsf.query.Query">Query</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">files</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s1">&#39;all&#39;</span><span class="p">,</span> <span class="s1">&#39;private&#39;</span><span class="p">,</span> <span class="s1">&#39;global&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;all&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Query (pydsf.query.Query)" href="#pydsf.query.Query">Query</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2397,7 +2393,7 @@
     <ul>
         <li class="doc-section-item field-body">
             <b><code>scope</code></b>
-              (<code>(&#39;all&#39;, &#39;private&#39;, &#39;global&#39;)</code>, 默认：
+              (<code>(<span title="all">all</span>, <span title="private">private</span>, &#39;global&#39;)</code>, 默认：
                   <code>&#34;all&#34;</code>
 )
           –
@@ -2410,8 +2406,8 @@
 
 <p><span class="doc-section-title">示例：</span></p>
     <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydsf</span><span class="w"> </span><span class="kn">import</span> <span class="n">col</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">files</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">"dataset.name"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"raw"</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"rel_path"</span><span class="p">,</span> <span class="s2">"size"</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="go">[{'rel_path': 'day.csv', 'size': 11}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">files</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;dataset.name&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;raw&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;rel_path&quot;</span><span class="p">,</span> <span class="s2">&quot;size&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="go">[{&#39;rel_path&#39;: &#39;day.csv&#39;, &#39;size&#39;: 11}]</span>
 </code></pre></div>
 
 
@@ -2468,8 +2464,8 @@
 
 
 <p><span class="doc-section-title">示例：</span></p>
-    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">collect</span><span class="p">({</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"datasets"</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"group_by"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"agg"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="s2">"count"</span><span class="p">}}}]})</span>
-<span class="go">[{'n': 2}]</span>
+    <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">svc</span><span class="o">.</span><span class="n">collect</span><span class="p">({</span><span class="s2">&quot;source&quot;</span><span class="p">:</span> <span class="s2">&quot;datasets&quot;</span><span class="p">,</span> <span class="s2">&quot;steps&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;group_by&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;agg&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;n&quot;</span><span class="p">:</span> <span class="s2">&quot;count&quot;</span><span class="p">}}}]})</span>
+<span class="go">[{&#39;n&#39;: 2}]</span>
 </code></pre></div>
 
 
@@ -2487,12 +2483,7 @@
 
 
 <a href="#pydsf.query.Query" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Query</span><span class="p">(</span>
-    <span class="n">service</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">,</span>
-    <span class="n">source</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-    <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">"all"</span><span class="p">,</span>
-    <span class="n">steps</span><span class="p">:</span> <span class="n"><span title="tuple">tuple</span></span> <span class="o">=</span> <span class="p">(),</span>
-<span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Query</span><span class="p">(</span><span class="n">service</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">scope</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">&#39;all&#39;</span><span class="p">,</span> <span class="n">steps</span><span class="p">:</span> <span class="n"><span title="tuple">tuple</span></span> <span class="o">=</span> <span class="p">())</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2530,7 +2521,7 @@
 
 
 <a href="#pydsf.query.Query.filter" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">filter</span><span class="p">(</span><span class="o">*</span><span class="n">conditions</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">filter</span><span class="p">(</span><span class="o">*</span><span class="n">conditions</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2550,7 +2541,7 @@
 
 
 <a href="#pydsf.query.Query.with_columns" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">with_columns</span><span class="p">(</span><span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">with_columns</span><span class="p">(</span><span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2570,7 +2561,7 @@
 
 
 <a href="#pydsf.query.Query.select" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">select</span><span class="p">(</span><span class="o">*</span><span class="n">columns</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">select</span><span class="p">(</span><span class="o">*</span><span class="n">columns</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2590,7 +2581,7 @@
 
 
 <a href="#pydsf.query.Query.explode" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">explode</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">explode</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2610,7 +2601,7 @@
 
 
 <a href="#pydsf.query.Query.unique" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">unique</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">unique</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2630,9 +2621,7 @@
 
 
 <a href="#pydsf.query.Query.group_by" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">group_by</span><span class="p">(</span>
-    <span class="o">*</span><span class="n">keys</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"GroupBy"</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">group_by</span><span class="p">(</span><span class="o">*</span><span class="n">keys</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;GroupBy&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2652,7 +2641,7 @@
 
 
 <a href="#pydsf.query.Query.agg" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">agg</span><span class="p">(</span><span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">agg</span><span class="p">(</span><span class="o">**</span><span class="n">named</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2672,7 +2661,7 @@
 
 
 <a href="#pydsf.query.Query.check" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">check</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">'Query'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">check</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">&#39;Query&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2849,7 +2838,7 @@
 
 
 <a href="#pydsf.query.Expr.is_null" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">is_null</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">'Expr'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">is_null</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="s1">&#39;Expr&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2869,7 +2858,7 @@
 
 
 <a href="#pydsf.query.Expr.is_in" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">is_in</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n"><span title="typing.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="typing.Any">Any</span></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s1">'Expr'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">is_in</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n"><span title="typing.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="typing.Any">Any</span></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s1">&#39;Expr&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2889,7 +2878,7 @@
 
 
 <a href="#pydsf.query.Expr.starts_with" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">starts_with</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Expr'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">starts_with</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Expr&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2909,7 +2898,7 @@
 
 
 <a href="#pydsf.query.Expr.contains" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">contains</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Expr'</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">contains</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Expr&#39;</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -3117,11 +3106,7 @@
 
 
 <a href="#pydsf.query.date_range" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">date_range</span><span class="p">(</span>
-    <span class="n">start</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span>
-    <span class="n">end</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span>
-    <span class="n">unit</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">date_range</span><span class="p">(</span><span class="n">start</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="n">end</span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span><span class="p">],</span> <span class="n">unit</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="Expr (pydsf.query.Expr)" href="#pydsf.query.Expr">Expr</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
