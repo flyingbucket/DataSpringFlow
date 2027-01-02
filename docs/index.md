@@ -21,7 +21,7 @@ v0.5.2 用链式[查询算子](query.md)取代了字符串条件，[视图](view
 [元数据 Schema](schema.md){ .md-button }
 
 !!! warning "旧版用户请先备份"
-    v0.5.4 首次打开可写库会自动备份并迁移到 Schema v11，v0.5.0 及更早的版本无法打开升级后的库。请同步更新访问共享库的 CLI 和 Python 环境。请先读[升级指南](upgrade.md)。
+    v0.5.10 首次打开可写库会自动备份并迁移到 Schema v12，v0.5.9 及更早的版本无法打开升级后的库。请同步更新访问共享库的 CLI 和 Python 环境。请先读[升级指南](upgrade.md)。
 
 ## 从一次校验读懂结果
 
@@ -46,4 +46,4 @@ v0.5.2 用链式[查询算子](query.md)取代了字符串条件，[视图](view
 | 什么人能读全局登记，管理员能看到我的私有库吗？ | [权限矩阵与 ACL 配置](permissions.md) |
 | 如何在脚本、终端和浏览器中使用？ | [Python API 索引](api.md) · [CLI 与工作台](cli.md) |
 
-[下载 v0.5.4](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.4) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.4) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)
+[下载 v0.5.10](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.10) · [版本源码](https://github.com/flyingbucket/DataSpringFlow/tree/v0.5.10) · [报告问题](https://github.com/flyingbucket/DataSpringFlow/issues)

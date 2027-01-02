@@ -83,7 +83,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 ## 从 v0.3.x 升级
 
-运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.5.4 首次打开可写库会自动备份并从 Schema v6–v10 升级至 v11，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
+运行安装器前，请[备份各注册中心](docs/upgrade.md)。v0.5.10 首次打开可写库会自动备份并从 Schema v6–v11 升级至 v12，已有 Merkle v2 基线无需重算。请统一升级访问同一数据库的客户端。脚本中需要实际校验时，改用 `dsf verify ID` 并检查退出码。
 
 ## 从 v0.2.1 升级前必读
 
@@ -110,7 +110,7 @@ DataSpringFlow 把这种关系显式建模为 **DAG（有向无环图）**，并
 
 预编译版本基于'quay.io/pypa/manylinux_2_28_x86_64'容器编译，支持glibc 2.28及以上的各类linux系统。
 
-从 [v0.5.4 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.4) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
+从 [v0.5.10 发布页](https://github.com/flyingbucket/DataSpringFlow/releases/tag/v0.5.10) 下载安装脚本、`SHA256SUMS` 和 `SHA256SUMS.minisig`。按[安装指南](docs/start.md)核对公钥与签名，再校验安装包并赋予执行权限。
 
 ```bash
 sha256sum -c SHA256SUMS && chmod +x ./dsf_installer_manylinux_2_28_x86_64.sh
@@ -389,7 +389,7 @@ dsf register \
 
 v0.3.1 可给 `dsf register` 加 `--sha256`，或用 `svc.register(..., sha256=True)`。这会在读取普通文件计算 BLAKE3 时同步计算 SHA-256。用 `svc.list_files(id)` 的 `row.sha256` 或 CSV、JSONL 中的 `sha256` 核对供应商清单。默认关闭。详见[可运行示例](docs/manifests.md#sha256)。
 
-**升级提醒**　v0.5.4 首次打开可写库会自动升级至 Schema v11，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.5.0 及更早的客户端无法打开 v11 库。
+**升级提醒**　v0.5.10 首次打开可写库会自动升级至 Schema v12，即使本次不启用 SHA-256。先[备份数据库并协调升级客户端](docs/upgrade.md)，v0.5.9 及更早的客户端无法打开 v12 库。
 
 `--deps` 可以重复。`--deps-check` 接受下列选项。所有模式都检查依赖是否存在及是否成环，新登记自身会计算完整基线，重跑时可复用已完成文件的摘要。
 
